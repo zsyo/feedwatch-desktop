@@ -1,0 +1,93 @@
+# FeedWatch Desktop
+
+FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 原生 UI 构建的 Windows 桌面应用，用于订阅 GitHub 仓库 Releases 或 Atom 订阅源。发现新版本时，它会在屏幕右下角显示自绘的通知气泡。
+
+项目当前尚未发布正式版本。
+
+## 功能
+
+- 支持 GitHub REST（`owner/repo`）与 Atom/RSS 订阅源。
+- 我的订阅：左右分栏展示订阅列表与最新发版数据，支持关键字筛选、按名称/订阅时间/最后更新排序。
+- 发版说明：在列表中点击眼睛图标按钮弹窗查看完整发版说明，保留原始换行并支持复制；点击卡片可打开原发布页面。
+- 订阅中心：内置只读目录，一键订阅常用项目。
+- 通知气泡：牌堆样式，同批更新按来源源（feed）分卡片，默认折叠，悬停展开，最多显示 5 张卡片，超出可滚动浏览；悬停时暂停展示倒计时。
+- 通知展示时长：默认 5 秒，可在设置中心调整为 3/5/10/15/30 秒。
+- 全局 GitHub Token：可在设置中心配置，作为未单独填写 Token 的订阅的兜底；单个订阅可单独填写 Token 覆盖全局值。
+- 代理支持：可在设置中心配置 `http://` 或 `socks5h://` 代理（同时兼容 `https://`、`socks5://`）。
+- 主题：浅色、深色、跟随系统，默认浅色。
+- 托盘保活：关闭主窗口后隐藏到系统托盘，可从托盘显示窗口、立即检查或退出。
+- 关于与更新：展示项目主页与反馈入口，支持选择正式版/预览版更新渠道并从 GitHub Releases 检查更新。
+
+## 环境要求
+
+- Windows
+- Go 1.27.5 或更新版本（以 `go.mod` 为准）
+
+## 构建与运行
+
+```bash
+go build -o feedwatch.exe .
+```
+
+构建时注入版本号（关于页面显示）：
+
+```bash
+go build -ldflags "-X feedwatch/internal/ui.AppVersion=v0.1.0" -o feedwatch.exe .
+```
+
+运行：
+
+```powershell
+.\feedwatch.exe
+```
+
+## 数据存储
+
+应用不会写入 `%APPDATA%`，所有运行数据都保存在可执行文件所在目录：
+
+- 配置与订阅状态：`<exe目录>/data/feedwatch.db`（SQLite）
+- 崩溃日志：`<exe目录>/logs/crash.log`
+
+配置中的主要字段包括：
+
+- `repos`：订阅列表、独立 Token、发布范围与过滤规则
+- `github_token`：全局 GitHub Token
+- `http.proxy`：代理地址
+- `notify.duration`：通知展示时长
+- `poll`：轮询间隔、并发数与请求间隔
+- `update.channel`：更新渠道（`stable` / `prerelease`）
+- `theme`：界面主题（`light` / `dark` / `auto`）
+
+## 使用说明
+
+1. 在「我的订阅」或「订阅中心」添加订阅。
+2. GitHub 订阅可选择发布范围（仅稳定版/仅预发布/全部）；Atom 订阅可开启「仅稳定版」过滤。
+3. 如需提高 GitHub API 限额，在「设置中心 - GitHub 全局配置」填写 Token；单独订阅需要不同 Token 时再单独填写。
+4. 如需通过代理访问 GitHub，在「设置中心 - 网络代理」填写代理地址，例如 `http://127.0.0.1:7890` 或 `socks5h://127.0.0.1:1080`。
+5. 新版本通知默认展示 5 秒；鼠标悬停在通知牌堆上会展开卡片并暂停倒计时。
+
+## 开发
+
+```bash
+go fix --diff ./...
+go vet ./...
+go build ./...
+go test ./...
+```
+
+项目结构：
+
+- `main.go`：应用入口、托盘与窗口组装
+- `internal/ui`：原生界面、设置页、订阅页与通知气泡
+- `internal/app`：应用状态、配置操作、更新检查
+- `internal/config`：配置模型、默认值与校验
+- `internal/storage`：SQLite 持久化
+- `internal/watcher`：轮询、去重与通知调度
+- `internal/source`：GitHub / Atom 数据源
+- `internal/filter`：版本提取与稳定版过滤
+- `internal/notifier`：通知消息渲染与桌面通道
+- `spec/`：功能规格文档
+
+## 许可证
+
+本项目基于 [GNU General Public License v3.0](LICENSE) 授权。
