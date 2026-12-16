@@ -28,6 +28,8 @@ type Controller interface {
 	UpdateRepo(oldName string, r config.RepoConfig) error
 	RemoveRepo(name string) error
 	SetEnabled(name string, enabled bool) error
+	OpenAtLogin() bool
+	SetOpenAtLogin(open bool) error
 	SetTheme(config.Theme) error
 	SetInterval(time.Duration) error
 	GitHubToken() string
@@ -302,6 +304,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		sortDir := ui.NewSignal("desc")      // asc | desc
 		sortOpen := ui.NewSignal(false)
 		enabled := ui.NewSignal(initialEnabled)
+		openAtLogin := ui.NewSignal(ctrl.OpenAtLogin())
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
@@ -753,6 +756,14 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 									}
 								})
 							})
+							ui.Field("开机自启", func() {
+								ui.Switch(openAtLogin, "").Label("开启或关闭开机自启").OnChange(func() {
+									if err := ctrl.SetOpenAtLogin(openAtLogin.Get()); err != nil {
+										openAtLogin.Set(ctrl.OpenAtLogin())
+										ui.Current().Toast("开机自启设置失败: " + err.Error())
+									}
+								})
+							}).Description("登录系统后自动启动 FeedWatch")
 						})
 						ui.Text("间隔越短越及时，但会增加对 GitHub 的请求量。").Style(subStyle)
 					})
