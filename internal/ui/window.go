@@ -409,13 +409,20 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 				return
 			}
 			r := config.RepoConfig{
-				Name:         strings.TrimSpace(fName.Get()),
-				Type:         fType.Get(),
-				URL:          strings.TrimSpace(fURL.Get()),
-				Enabled:      true,
-				Token:        strings.TrimSpace(fToken.Get()),
-				ReleaseScope: fScope.Get(),
-				Filter:       config.FilterConfig{StableOnly: fStable.Get()},
+				Name:    strings.TrimSpace(fName.Get()),
+				Type:    fType.Get(),
+				URL:     strings.TrimSpace(fURL.Get()),
+				Enabled: true,
+			}
+			if r.Type == "github" {
+				// Release scope already decides which stable/prerelease
+				// releases are fetched, so title-based stable-only filtering
+				// is not applied on top of it.
+				r.Token = strings.TrimSpace(fToken.Get())
+				r.ReleaseScope = fScope.Get()
+				r.Filter = config.FilterConfig{StableOnly: false}
+			} else {
+				r.Filter = config.FilterConfig{StableOnly: fStable.Get()}
 			}
 			// Editing an existing repo by name preserves its enabled flag.
 			if formEdit.Get() != "" {

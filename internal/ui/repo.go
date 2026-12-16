@@ -173,14 +173,17 @@ func repoForm(
 				ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
 			})
 		})
-		ui.Field("发布范围", func() {
-			ui.SelectNamed(fScope, []string{"stable", "prerelease", "all"}, scopeName)
-		})
-		ui.Field("Token", func() {
-			ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
-		})
-		ui.Field("仅稳定版", func() {
-			ui.Switch(fStable, "")
+		ui.Show(func() bool { return fType.Get() == "github" }, func() {
+			ui.Field("发布范围", func() {
+				ui.SelectNamed(fScope, []string{"stable", "prerelease", "all"}, scopeName)
+			})
+			ui.Field("Token", func() {
+				ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
+			})
+		}, func() {
+			ui.Field("仅稳定版", func() {
+				ui.Switch(fStable, "")
+			})
 		})
 	})
 
