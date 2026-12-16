@@ -25,11 +25,11 @@ const (
 	dataDirName = "data"
 	dbFileName  = "feedwatch.db"
 
-	keyConfig       = "config"
-	keyInit         = "state_initialized"
-	keySchema       = "state_schema_version"
-	keyCreated      = "state_created_at"
-	keyUpdated      = "state_updated_at"
+	keyConfig  = "config"
+	keyInit    = "state_initialized"
+	keySchema  = "state_schema_version"
+	keyCreated = "state_created_at"
+	keyUpdated = "state_updated_at"
 )
 
 // Store owns the SQLite database and implements store.StateStore.
@@ -186,6 +186,36 @@ INSERT INTO kv(key, value) VALUES(?, ?)
 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, keyConfig, string(b))
 	if err != nil {
 		return fmt.Errorf("storage: save config: %w", err)
+	}
+	return nil
+}
+
+// RenameFeed moves the persisted state of a feed from oldName to newName in a
+// single transaction. Any existing state under newName is discarded so the
+// renamed feed keeps the history of oldName.
+func (s *Store) RenameFeed(ctx context.Context, oldName, newName string) error {
+	if oldName == newName {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("storage: begin rename feed: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM seen_id WHERE feed = ?`, newName); err != nil {
+		return fmt.Errorf("storage: clear target seen ids: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feed_state WHERE name = ?`, newName); err != nil {
+		return fmt.Errorf("storage: clear target feed state: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE feed_state SET name = ? WHERE name = ?`, newName, oldName); err != nil {
+		return fmt.Errorf("storage: rename feed state: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE seen_id SET feed = ? WHERE feed = ?`, newName, oldName); err != nil {
+		return fmt.Errorf("storage: rename seen ids: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("storage: commit rename feed: %w", err)
 	}
 	return nil
 }

@@ -25,6 +25,7 @@ import (
 type Controller interface {
 	Repos() []config.RepoConfig
 	UpsertRepo(config.RepoConfig) error
+	UpdateRepo(oldName string, r config.RepoConfig) error
 	RemoveRepo(name string) error
 	SetEnabled(name string, enabled bool) error
 	SetTheme(config.Theme) error
@@ -322,8 +323,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		fScope := ui.NewSignal("stable")
 		fStable := ui.NewSignal(true)
 		formErr := ui.NewMemo(func() string {
-			if strings.TrimSpace(fName.Get()) == "" {
+			name := strings.TrimSpace(fName.Get())
+			if name == "" {
 				return "请输入仓库名称"
+			}
+			oldName := formEdit.Get()
+			for _, r := range repos.Get() {
+				if r.Name == name && r.Name != oldName {
+					return "已存在同名订阅"
+				}
 			}
 			if strings.TrimSpace(fURL.Get()) == "" {
 				if fType.Get() == "github" {
@@ -494,15 +502,20 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			} else {
 				r.Filter = config.FilterConfig{StableOnly: fStable.Get()}
 			}
-			// Editing an existing repo by name preserves its enabled flag.
-			if formEdit.Get() != "" {
+			// Editing an existing repo preserves its enabled flag; renaming
+			// updates that same entry instead of adding another subscription.
+			oldName := formEdit.Get()
+			if oldName != "" {
 				for _, old := range ctrl.Repos() {
-					if old.Name == formEdit.Get() {
+					if old.Name == oldName {
 						r.Enabled = old.Enabled
 					}
 				}
-			}
-			if err := ctrl.UpsertRepo(r); err != nil {
+				if err := ctrl.UpdateRepo(oldName, r); err != nil {
+					c.Toast("保存失败: " + err.Error())
+					return
+				}
+			} else if err := ctrl.UpsertRepo(r); err != nil {
 				c.Toast("保存失败: " + err.Error())
 				return
 			}

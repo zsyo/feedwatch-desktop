@@ -334,6 +334,62 @@ func (a *App) CheckNow() {
 	}()
 }
 
+// UpdateRepo implements ui.Controller. It replaces the subscription named
+// oldName in place; when the name changes, the persisted feed state and
+// seen-release history move to the new name as well.
+func (a *App) UpdateRepo(oldName string, r config.RepoConfig) error {
+	r.UpdatedAt = time.Now().UTC()
+	a.mu.Lock()
+	next := a.cfg
+	next.Repos = append([]config.RepoConfig(nil), a.cfg.Repos...)
+	idx := -1
+	for i := range next.Repos {
+		if next.Repos[i].Name == oldName {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		a.mu.Unlock()
+		return fmt.Errorf("app: no such repo %q", oldName)
+	}
+	if r.Name != oldName {
+		for i := range next.Repos {
+			if i != idx && next.Repos[i].Name == r.Name {
+				a.mu.Unlock()
+				return fmt.Errorf("app: repo %q already exists", r.Name)
+			}
+		}
+	}
+	next.Repos[idx] = r
+	a.mu.Unlock()
+	if err := next.Validate(); err != nil {
+		return err
+	}
+
+	rename := func(from, to string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return a.st.RenameFeed(ctx, from, to)
+	}
+	if oldName != r.Name {
+		if err := rename(oldName, r.Name); err != nil {
+			return err
+		}
+	}
+	if err := a.st.SaveConfig(next); err != nil {
+		if oldName != r.Name {
+			_ = rename(r.Name, oldName)
+		}
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
+	return nil
+}
+
 // UpsertRepo implements ui.Controller.
 func (a *App) UpsertRepo(r config.RepoConfig) error {
 	r.UpdatedAt = time.Now().UTC()
