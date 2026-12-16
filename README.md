@@ -1,6 +1,6 @@
 # FeedWatch Desktop
 
-FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 原生 UI 构建的 Windows 桌面应用，用于订阅 GitHub 仓库 Releases 或 Atom 订阅源。发现新版本时，它会在屏幕右上角或右下角显示自绘的通知气泡（Windows 为右下角向上展开，macOS / Linux 为右上角向下展开）。
+FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 原生 UI 构建的 Windows 桌面应用，用于订阅 GitHub 仓库 Releases 或 Atom 订阅源。发现新版本时，它会在屏幕角落显示自绘的通知气泡（Windows 与 KDE 为右下角向上展开，GNOME 为顶部居中向下展开，macOS 及其他 Linux 桌面为右上角向下展开）。
 
 项目当前尚未发布正式版本。
 
@@ -10,7 +10,7 @@ FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 
 - 我的订阅：左右分栏展示订阅列表与最新发版数据，支持关键字筛选、按名称/订阅时间/最后更新排序。
 - 发版说明：在列表中点击眼睛图标按钮弹窗查看完整发版说明，保留原始换行并支持复制；点击卡片可打开原发布页面。
 - 订阅中心：内置只读目录，一键订阅常用项目。
-- 通知气泡：牌堆样式，同批更新按来源源（feed）分卡片，默认折叠，悬停展开，最多显示 5 张卡片，超出可滚动浏览；悬停时暂停展示倒计时。Windows 位于右下角并向上展开，macOS / Linux 位于右上角并向下展开。
+- 通知气泡：牌堆样式，同批更新按来源源（feed）分卡片，默认折叠，悬停展开，最多显示 5 张卡片，超出可滚动浏览；悬停时暂停展示倒计时。Windows 与 KDE 位于右下角并向上展开，GNOME 位于顶部居中并向下展开，macOS 及其他 Linux 桌面位于右上角并向下展开。
 - 通知展示时长：默认 5 秒，可在设置中心调整为 3/5/10/15/30 秒。
 - 全局 GitHub Token：可在设置中心配置，作为未单独填写 Token 的订阅的兜底；单个订阅可单独填写 Token 覆盖全局值。
 - 代理支持：可在设置中心配置 `http://` 或 `socks5h://` 代理（同时兼容 `https://`、`socks5://`）。

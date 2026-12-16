@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -151,18 +150,12 @@ type bubbleWindow struct {
 	height int
 }
 
-// bubbleExpandDown reports whether notification decks anchor to the top-right
-// and expand downward. Windows notifications sit bottom-right above the
-// taskbar and expand upward; macOS and Linux use a top-right deck.
-func bubbleExpandDown() bool {
-	return runtime.GOOS != "windows"
-}
-
 // BubbleManager creates and stacks self-drawn notification decks at the
-// screen corner matching the platform: bottom-right expanding upward on
-// Windows, top-right expanding downward on macOS and Linux. It is safe to
-// call Show from the watcher's background goroutine: mygo forwards window
-// calls to the main thread.
+// screen anchor matching the platform and desktop environment: bottom-right
+// expanding upward on Windows and KDE, top-center expanding downward on
+// GNOME, top-right expanding downward on macOS and other Linux desktops. It
+// is safe to call Show from the watcher's background goroutine: mygo forwards
+// window calls to the main thread.
 type BubbleManager struct {
 	mu       sync.Mutex
 	windows  []*bubbleWindow
@@ -198,20 +191,23 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	visible := min(len(cards), maxExpandedCards)
 	expandedHeight := visible*cardHeight + (visible-1)*cardGap
 
-	// Anchor to the platform corner and stack new decks away from that edge:
-	// bottom-right upward on Windows, top-right downward on macOS/Linux.
+	// Anchor to the platform corner and stack new decks away from that edge.
 	// WorkArea excludes the taskbar.
 	d := mygo.Screen.PrimaryDisplay()
 	wa := d.WorkArea
 	waBottom := wa.Y + wa.Height
+	anchor := bubbleAnchorForPlatform()
 	x := max(wa.X+wa.Width-bubbleWidth-bubbleMargin, wa.X)
+	if anchor == bubbleTopCenter {
+		x = max(wa.X+(wa.Width-bubbleWidth)/2, wa.X)
+	}
 	b.mu.Lock()
 	offset := 0
 	for _, existing := range b.windows {
 		offset += existing.height + bubbleGap
 	}
 	b.mu.Unlock()
-	expandDown := bubbleExpandDown()
+	expandDown := anchor.expandsDown()
 	var y, bottom int
 	if expandDown {
 		y = wa.Y + bubbleMargin + offset
@@ -351,7 +347,7 @@ func NewBubbleView(cards []sourceCard, onClick func(), onHover func(bool)) func(
 
 		collapsedView := func() {
 			peek := min(len(cards)-1, deckMaxPeek)
-			expandDown := bubbleExpandDown()
+			expandDown := bubbleAnchorForPlatform().expandsDown()
 			ui.Column().Style(s.Of(
 				s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative),
 			)).Children(func() {

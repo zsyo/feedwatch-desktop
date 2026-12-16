@@ -1,7 +1,7 @@
 // FeedWatch is a desktop app that watches GitHub repository releases and
-// shows a self-drawn notification deck when a new version appears: bottom-right
-// expanding upward on Windows, top-right expanding downward on macOS/Linux.
-// It uses mygo's native UI, with no webview.
+// shows a self-drawn notification deck when a new version appears, anchored
+// according to the platform and desktop environment. It uses mygo's native UI,
+// with no webview.
 package main
 
 import (
