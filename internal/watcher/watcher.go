@@ -116,6 +116,14 @@ func (w *Watcher) RunOnce(ctx context.Context) error {
 	if state.Feeds == nil {
 		state.Feeds = make(map[string]*domain.FeedState)
 	}
+	// Releases cached before Message existed only carry the truncated Summary.
+	// Drop validators once so the next fetch refills them with full messages.
+	for _, fs := range state.Feeds {
+		if needsMessageRefresh(fs) {
+			fs.ETag = ""
+			fs.LastModified = ""
+		}
+	}
 	now := w.now().UTC()
 
 	// Prefetch runs before the fetch workers and outside any store transaction.
@@ -361,6 +369,20 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 
 // maxStoredReleases caps how many releases are kept per feed for the UI.
 const maxStoredReleases = 50
+
+// needsMessageRefresh reports whether a feed's cached releases predate the
+// full Message field and need a fresh fetch to fill it.
+func needsMessageRefresh(fs *domain.FeedState) bool {
+	if fs == nil || len(fs.Releases) == 0 {
+		return false
+	}
+	for _, r := range fs.Releases {
+		if r.Summary != "" && r.Message == "" {
+			return true
+		}
+	}
+	return false
+}
 
 // compactReleases returns the newest releases in a lightweight form: no
 // HTML body, newest first, capped at maxStoredReleases.

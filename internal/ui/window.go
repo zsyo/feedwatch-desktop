@@ -229,25 +229,37 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		if len(cfg.Repos) > 0 {
 			initialSelected = cfg.Repos[0].Name
 		}
+		initialEnabled := false
+		for _, r := range cfg.Repos {
+			if r.Name == initialSelected {
+				initialEnabled = r.Enabled
+				break
+			}
+		}
+		initialSnapshot := domain.FeedSnapshot{}
+		if initialSelected != "" {
+			initialSnapshot = ctrl.FeedSnapshot(initialSelected)
+		}
 		selected := ui.NewSignal(initialSelected)
-		snapshot := ui.NewSignalFunc(domain.FeedSnapshot{}, func(a, b domain.FeedSnapshot) bool {
+		snapshot := ui.NewSignalFunc(initialSnapshot, func(a, b domain.FeedSnapshot) bool {
 			return reflect.DeepEqual(a, b)
 		})
-		latestTimes := ui.NewSignalFunc(map[string]time.Time{}, func(a, b map[string]time.Time) bool {
+		latestTimes := ui.NewSignalFunc(ctrl.LatestReleaseTimes(), func(a, b map[string]time.Time) bool {
 			return reflect.DeepEqual(a, b)
 		})
-		lastChecked := ui.NewSignalFunc(map[string]time.Time{}, func(a, b map[string]time.Time) bool {
+		lastChecked := ui.NewSignalFunc(ctrl.LastCheckedTimes(), func(a, b map[string]time.Time) bool {
 			return reflect.DeepEqual(a, b)
 		})
 		filter := ui.NewSignal("")
 		sortField := ui.NewSignal("updated") // name | sub | updated
 		sortDir := ui.NewSignal("desc")      // asc | desc
 		sortOpen := ui.NewSignal(false)
-		enabled := ui.NewSignal(false)
+		enabled := ui.NewSignal(initialEnabled)
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
 
 		// Draft signals for the add/edit form live for the whole view.
+		viewing := ui.NewSignal[*domain.Release](nil)
 		formOpen := ui.NewSignal(false)
 		formEdit := ui.NewSignal("") // "" means a new repo
 		fName := ui.NewSignal("")
@@ -319,10 +331,6 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		ctrl.OnUpdate(func() {
 			ctx.Post(refresh)
 		})
-		syncEnabled()
-		refreshSnapshot()
-		latestTimes.Set(ctrl.LatestReleaseTimes())
-		lastChecked.Set(ctrl.LastCheckedTimes())
 
 		visible := ui.NewMemoFunc(func() []config.RepoConfig {
 			list := append([]config.RepoConfig(nil), repos.Get()...)
@@ -579,7 +587,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 										}
 										return r.Title
 									}, func(r domain.Release) {
-										releaseRow(r)
+										releaseRow(r, viewing)
 									})
 								})
 							})
@@ -651,6 +659,54 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(440))
 			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fStable, formErr, saveForm)
+		})
+
+		// Release message dialog.
+		ui.DialogFor(viewing, func(rel *domain.Release, panel ui.Element) {
+			panel.Style(s.Width(540), s.Gap(12))
+			title := rel.Title
+			if title == "" {
+				title = rel.Version
+			}
+			if title == "" {
+				title = rel.ID
+			}
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+				ui.Text(title).Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
+				if rel.Version != "" && rel.Version != title {
+					ui.Text(rel.Version).Style(badgeStyle)
+				}
+			})
+			if t := rel.EffectiveTime(); !t.IsZero() {
+				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
+					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+				))
+			}
+			message := rel.Message
+			if strings.TrimSpace(message) == "" {
+				message = rel.Summary
+			}
+			if strings.TrimSpace(message) == "" {
+				message = "暂无发版说明"
+			}
+			ui.ScrollView().Style(s.Of(
+				s.Width(s.Fill), s.MaxHeight(360),
+				s.Padding(12), s.Radius(10),
+				s.Background(s.Palette.Surface),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill)).Children(func() {
+					ui.Text(message).Style(s.Of(
+						s.FontSize(13), s.TextColor(s.Palette.Text), s.LineHeight(1.5),
+					)).Selectable()
+				})
+			})
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End))).Children(func() {
+				if rel.URL != "" {
+					ui.Button("打开原链接").Style(primaryBtn).OnClick(func() { ui.Current().OpenURL(rel.URL) })
+				}
+				ui.PrimaryButton("关闭").Style(primaryBtn).OnClick(func() { viewing.Set(nil) })
+			})
 		})
 	}
 }

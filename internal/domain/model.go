@@ -21,6 +21,8 @@ type Release struct {
 	PublishedAt time.Time
 	UpdatedAt   time.Time
 	Summary     string
+	// Message is the full release notes as plain text with line breaks kept.
+	Message     string
 	ContentHTML string
 	IsStable    bool
 }

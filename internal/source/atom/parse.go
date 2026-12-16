@@ -136,6 +136,8 @@ var (
 	tagRe         = regexp.MustCompile(`(?s)<[^>]+>`)
 	whitespaceRe  = regexp.MustCompile(`\s+`)
 	coreRe        = regexp.MustCompile(`\d+(?:\.\d+)+`)
+	brRe          = regexp.MustCompile(`(?i)<br\s*/?>`)
+	blockTagRe    = regexp.MustCompile(`(?i)</?(p|div|li|tr|h[1-6]|ul|ol|pre|blockquote|section|article|table|thead|tbody|summary|details|hr)(\s[^>]*)?>`)
 )
 
 const maxSummaryRunes = 200
@@ -153,6 +155,38 @@ func stripHTML(s string) string {
 	return s
 }
 
+// htmlToMessage converts a release body to plain text, keeping line breaks
+// and paragraph spacing instead of collapsing them.
+func htmlToMessage(raw string) string {
+	s := scriptStyleRe.ReplaceAllString(raw, "")
+	s = brRe.ReplaceAllString(s, "\n")
+	s = blockTagRe.ReplaceAllString(s, "\n")
+	s = tagRe.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	lines := strings.Split(s, "\n")
+	out := make([]string, 0, len(lines))
+	blank := false
+	for _, line := range lines {
+		line = strings.TrimRight(line, " \t")
+		if strings.TrimSpace(line) == "" {
+			if blank || len(out) == 0 {
+				continue
+			}
+			blank = true
+			out = append(out, "")
+			continue
+		}
+		blank = false
+		out = append(out, line)
+	}
+	for len(out) > 0 && out[len(out)-1] == "" {
+		out = out[:len(out)-1]
+	}
+	return strings.Join(out, "\n")
+}
+
 func coreVersion(title string) string { return coreRe.FindString(title) }
 
 func fillBody(r *domain.Release, raw string, policy contentPolicy) {
@@ -164,8 +198,10 @@ func fillBody(r *domain.Release, raw string, policy contentPolicy) {
 		// Raw HTML is kept for future rich rendering; v1 templates use Summary.
 		r.ContentHTML = raw
 		r.Summary = stripHTML(raw)
+		r.Message = htmlToMessage(raw)
 	case policyText:
 		r.Summary = stripHTML(raw)
+		r.Message = htmlToMessage(raw)
 	case policyNone:
 		// deliberately empty
 	}
