@@ -126,6 +126,12 @@ var (
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 
+	sortOptionStyle = s.Of(
+		s.Width(s.Fill), s.Padding(6, 8), s.Radius(6),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
 	primaryBtn = s.Of(s.Radius(8))
 )
 
@@ -133,29 +139,6 @@ var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h
 
 var themeOptions = []string{
 	string(config.ThemeLight), string(config.ThemeDark), string(config.ThemeAuto),
-}
-
-var sortOptions = []string{
-	"name_asc", "name_desc", "sub_desc", "sub_asc", "upd_desc", "upd_asc",
-}
-
-func sortName(v string) string {
-	switch v {
-	case "name_asc":
-		return "名称 A→Z"
-	case "name_desc":
-		return "名称 Z→A"
-	case "sub_desc":
-		return "订阅时间 新→旧"
-	case "sub_asc":
-		return "订阅时间 旧→新"
-	case "upd_desc":
-		return "最后更新 新→旧"
-	case "upd_asc":
-		return "最后更新 旧→新"
-	default:
-		return v
-	}
 }
 
 func compareTime(a, b time.Time) int {
@@ -167,6 +150,21 @@ func compareTime(a, b time.Time) int {
 	default:
 		return 0
 	}
+}
+
+// sortOption renders one clickable choice inside the sort popover.
+func sortOption(label string, selected func() bool, onClick func()) {
+	ui.Row().Style(s.Of(
+		sortOptionStyle,
+		s.Dynamic(func() s.Attr {
+			if !selected() {
+				return s.Attr{}
+			}
+			return s.Background(s.Palette.Selection)
+		}),
+	)).OnClick(onClick).Children(func() {
+		ui.Text(label).Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Text), s.NoWrap(true)))
+	})
 }
 
 func themeName(v string) string {
@@ -238,7 +236,9 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			return reflect.DeepEqual(a, b)
 		})
 		filter := ui.NewSignal("")
-		sortBy := ui.NewSignal("upd_desc")
+		sortField := ui.NewSignal("updated") // name | sub | updated
+		sortDir := ui.NewSignal("desc")      // asc | desc
+		sortOpen := ui.NewSignal(false)
 		enabled := ui.NewSignal(false)
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
@@ -329,30 +329,31 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 				})
 			}
 			latest := latestTimes.Get()
-			switch sortBy.Get() {
-			case "name_asc":
+			asc := sortDir.Get() == "asc"
+			switch sortField.Get() {
+			case "name":
 				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+					c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+					if asc {
+						return c
+					}
+					return -c
 				})
-			case "name_desc":
+			case "sub":
 				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					return strings.Compare(strings.ToLower(b.Name), strings.ToLower(a.Name))
+					c := compareTime(a.UpdatedAt, b.UpdatedAt)
+					if asc {
+						return c
+					}
+					return -c
 				})
-			case "sub_asc":
+			default: // updated
 				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					return compareTime(a.UpdatedAt, b.UpdatedAt)
-				})
-			case "sub_desc":
-				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					return compareTime(b.UpdatedAt, a.UpdatedAt)
-				})
-			case "upd_asc":
-				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					return compareTime(latest[a.Name], latest[b.Name])
-				})
-			default: // upd_desc
-				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					return compareTime(latest[b.Name], latest[a.Name])
+					c := compareTime(latest[a.Name], latest[b.Name])
+					if asc {
+						return c
+					}
+					return -c
 				})
 			}
 			return list
@@ -440,8 +441,26 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
 							iconText(iconSearch, 14, s.Palette.TextMuted)
 							ui.TextInput(filter).Placeholder("筛选订阅...").Style(s.Grow(1))
+							sortBtn := iconButton(iconSort, "排序", s.Palette.TextMuted, func() {
+								sortOpen.Set(!sortOpen.Peek())
+							})
+							ui.Popover(sortBtn, sortOpen, func(panel ui.Element) {
+								panel.Style(s.Width(236), s.Padding(8), s.Gap(8))
+								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Start))).Children(func() {
+									ui.Column().Style(s.Of(s.Grow(1), s.Gap(2))).Children(func() {
+										ui.Text("排序方式").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(2, 8)))
+										sortOption("名称", func() bool { return sortField.Get() == "name" }, func() { sortField.Set("name") })
+										sortOption("订阅时间", func() bool { return sortField.Get() == "sub" }, func() { sortField.Set("sub") })
+										sortOption("最后更新", func() bool { return sortField.Get() == "updated" }, func() { sortField.Set("updated") })
+									})
+									ui.Column().Style(s.Of(s.Width(92), s.Gap(2))).Children(func() {
+										ui.Text("方向").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(2, 8)))
+										sortOption("正序", func() bool { return sortDir.Get() == "asc" }, func() { sortDir.Set("asc") })
+										sortOption("倒序", func() bool { return sortDir.Get() == "desc" }, func() { sortDir.Set("desc") })
+									})
+								})
+							}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 6})
 						})
-						ui.SelectNamed(sortBy, sortOptions, sortName).Style(s.Width(s.Fill))
 						ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
 							ui.Text("没有匹配的订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 						}, func() {
