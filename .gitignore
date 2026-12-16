@@ -1,0 +1,10 @@
+# Build artifacts
+/feedwatch.exe
+/feedwatch
+*.exe
+
+# Go build cache / test binaries
+*.test
+
+# Local runtime state (also stored under %APPDATA%, but keep a current-dir fallback clean)
+/data/
