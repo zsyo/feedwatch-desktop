@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"feedwatch/internal/assets"
 	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
+	"feedwatch/internal/domain"
 )
 
 // Controller is the set of actions the main window needs from the app layer.
@@ -26,6 +28,8 @@ type Controller interface {
 	SetTheme(config.Theme) error
 	SetInterval(time.Duration) error
 	CheckNow()
+	FeedSnapshot(name string) domain.FeedSnapshot
+	OnUpdate(fn func())
 }
 
 const (
@@ -92,6 +96,34 @@ var (
 		s.TextColor(s.Palette.Accent),
 	)
 
+	subsListStyle = s.Of(
+		s.Width(248), s.NoShrink(true), s.Height(s.Fill),
+		s.Padding(12), s.Gap(10),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+
+	repoItemStyle = s.Of(
+		s.Width(s.Fill), s.Padding(10), s.Gap(4), s.Radius(10),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
+	iconBtnStyle = s.Of(
+		s.Width(28), s.Height(28), s.Radius(8),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
+	releaseRowStyle = s.Of(
+		s.Width(s.Fill), s.Gap(12), s.Align(s.Center),
+		s.Padding(12, 14), s.Radius(10),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
 	primaryBtn = s.Of(s.Radius(8))
 )
 
@@ -152,11 +184,21 @@ func contentThemes() (light, dark *ui.Theme) {
 // the pages reactive afterwards.
 func NewMainView(ctrl Controller, cfg config.Config) func() {
 	return func() {
-		ui.Current().SetThemes(contentThemes())
+		ctx := ui.Current()
+		ctx.SetThemes(contentThemes())
 		page := ui.NewSignal(pageSubs)
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		initialSelected := ""
+		if len(cfg.Repos) > 0 {
+			initialSelected = cfg.Repos[0].Name
+		}
+		selected := ui.NewSignal(initialSelected)
+		snapshot := ui.NewSignalFunc(domain.FeedSnapshot{}, func(a, b domain.FeedSnapshot) bool {
+			return reflect.DeepEqual(a, b)
+		})
+		enabled := ui.NewSignal(false)
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
 
@@ -181,9 +223,57 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			}
 			return ""
 		})
-		repoCount := ui.NewMemo(func() int { return len(repos.Get()) })
 
-		refresh := func() { repos.Set(append([]config.RepoConfig(nil), ctrl.Repos()...)) }
+		syncEnabled := func() {
+			name := selected.Get()
+			on := false
+			for _, r := range repos.Get() {
+				if r.Name == name {
+					on = r.Enabled
+					break
+				}
+			}
+			enabled.Set(on)
+		}
+		refreshSnapshot := func() {
+			name := selected.Get()
+			if name == "" {
+				snapshot.Set(domain.FeedSnapshot{})
+				return
+			}
+			snapshot.Set(ctrl.FeedSnapshot(name))
+		}
+		refresh := func() {
+			next := append([]config.RepoConfig(nil), ctrl.Repos()...)
+			repos.Set(next)
+			name := selected.Get()
+			valid := false
+			for _, r := range next {
+				if r.Name == name {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				name = ""
+				if len(next) > 0 {
+					name = next[0].Name
+				}
+				selected.Set(name)
+			}
+			syncEnabled()
+			refreshSnapshot()
+		}
+		selectRepo := func(name string) {
+			selected.Set(name)
+			syncEnabled()
+			refreshSnapshot()
+		}
+		ctrl.OnUpdate(func() {
+			ctx.Post(refresh)
+		})
+		syncEnabled()
+		refreshSnapshot()
 
 		openNew := func() {
 			formEdit.Set("")
@@ -236,6 +326,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 				return
 			}
 			refresh()
+			selectRepo(r.Name)
 			formOpen.Set(false)
 			c.Toast("已保存，设置将在下一轮生效")
 		}
@@ -247,42 +338,125 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		}
 
 		subsPage := func() {
-			ui.ScrollView().Style(pageStyle).Children(func() {
-				ui.Column().Style(contentStyle).Children(func() {
-					// Header
-					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
-						ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-							ui.Text("我的订阅").Style(headlineStyle)
-							ui.Text("管理正在监听的 GitHub Releases 与 Atom 订阅源").Style(subStyle)
-						})
-						ui.PrimaryButton("立即检查").Style(primaryBtn).OnClick(func() {
+			ui.Row().Style(pageStyle).Children(func() {
+				// Left pane: subscription list.
+				ui.Column().Style(subsListStyle).Children(func() {
+					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4))).Children(func() {
+						ui.Text("我的订阅").Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
+						iconButton(iconPlus, "添加订阅", s.Palette.TextMuted, openNew)
+						iconButton(iconArrowClock, "立即检查", s.Palette.TextMuted, func() {
 							ctrl.CheckNow()
 							ui.Current().Toast("已开始检查")
 						})
 					})
-
-					// Repos card
-					ui.Column().Style(cardStyle).Children(func() {
-						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
-							ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-								ui.Text("监听的仓库").Style(sectionStyle)
-								ui.Textf("%d 个仓库", repoCount).Style(subStyle)
+					ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
+						ui.Text("还没有订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
+					}, func() {
+						ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
+							ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+								ui.For(repos, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
+									repoListItem(r, selected, selectRepo)
+								})
 							})
-							ui.Button("+ 添加仓库").Style(primaryBtn).OnClick(openNew)
+						})
+					})
+				})
+
+				// Right pane: releases of the selected subscription.
+				ui.Column().Style(s.Of(s.Grow(1), s.Height(s.Fill), s.Padding(24), s.Gap(14))).Children(func() {
+					ui.Show(func() bool { return selected.Get() == "" }, func() {
+						ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10))).Children(func() {
+							iconText(iconRss, 30, s.Palette.TextMuted)
+							ui.Text("还没有订阅").Style(s.Of(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
+							ui.Text("点击左上角 + 添加订阅，或到订阅中心一键订阅。").Style(subStyle)
+							ui.PrimaryButton("去订阅中心").Style(primaryBtn).OnClick(func() { page.Set(pageCatalog) })
+						})
+					}, func() {
+						currentRepo := func() config.RepoConfig {
+							name := selected.Get()
+							for _, r := range repos.Get() {
+								if r.Name == name {
+									return r
+								}
+							}
+							return config.RepoConfig{}
+						}
+
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(12), s.Align(s.Center))).Children(func() {
+							ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
+								ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
+									ui.Text(func() string { return currentRepo().Name }).Style(s.Of(s.FontSize(22), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.NoWrap(true)))
+									ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
+								})
+								ui.Text(func() string { return currentRepo().URL }).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
+								ui.Text(func() string {
+									snap := snapshot.Get()
+									if snap.LastChecked.IsZero() {
+										return "尚未检查"
+									}
+									text := "最近检查: " + snap.LastChecked.Local().Format("2006-01-02 15:04")
+									if snap.LastVersion != "" {
+										text += " · 最新版本: " + snap.LastVersion
+									}
+									return text
+								}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+							})
+							ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
+								ui.Switch(enabled, "").OnChange(func() {
+									if err := ctrl.SetEnabled(selected.Get(), enabled.Get()); err != nil {
+										ui.Current().Toast("启用状态更新失败: " + err.Error())
+									}
+									refresh()
+								}).Label("启用或停用该订阅")
+								iconButton(iconPencil, "编辑订阅", s.Palette.TextMuted, func() {
+									openEdit(currentRepo())
+								})
+								iconButton(iconTrash, "删除订阅", s.Palette.Danger, func() {
+									name := currentRepo().Name
+									if name == "" {
+										return
+									}
+									if err := ctrl.RemoveRepo(name); err != nil {
+										ui.Current().Toast("删除失败: " + err.Error())
+										return
+									}
+									refresh()
+									ui.Current().Toast("已删除 " + name)
+								})
+							})
 						})
 
-						ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
-							ui.Text("还没有订阅。点击「添加仓库」或在「订阅中心」一键订阅。").Style(
-								s.Of(s.TextColor(s.Palette.TextMuted), s.Padding(18, 4)),
-							)
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
+							ui.Text("发布数据").Style(sectionStyle)
+							ui.Text(func() string { return fmt.Sprintf("%d 条", len(snapshot.Get().Releases)) }).Style(subStyle)
+						})
+
+						ui.Show(func() bool { return len(snapshot.Get().Releases) == 0 }, func() {
+							ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10))).Children(func() {
+								iconText(iconRss, 26, s.Palette.TextMuted)
+								ui.Text("暂无发布数据").Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
+								ui.Text("首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。").Style(subStyle)
+								ui.Button("立即检查").Style(primaryBtn).OnClick(func() {
+									ctrl.CheckNow()
+									ui.Current().Toast("已开始检查")
+								})
+							})
 						}, func() {
-							ui.List(repos, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig, _ ui.ListRow) {
-								repoRow(ctrl, refresh, openEdit, r)
-							}).RowHeight(62).Label("仓库列表").Style(s.Width(s.Fill))
-						})
-
-						ui.Show(formOpen, func() {
-							repoForm(ctrl, refresh, formOpen, formEdit, fName, fType, fURL, fToken, fScope, fStable, formErr, saveForm)
+							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
+								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
+									ui.For(func() []domain.Release { return snapshot.Get().Releases }, func(r domain.Release) string {
+										if r.ID != "" {
+											return r.ID
+										}
+										if r.URL != "" {
+											return r.URL
+										}
+										return r.Title
+									}, func(r domain.Release) {
+										releaseRow(r)
+									})
+								})
+							})
 						})
 					})
 				})
@@ -345,6 +519,12 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 				})
 				ui.Show(func() bool { return page.Get() == pageSettings }, settingsPage)
 			})
+		})
+
+		// Add/edit subscription dialog.
+		ui.Dialog(formOpen, func(panel ui.Element) {
+			panel.Style(s.Width(440))
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fStable, formErr, saveForm)
 		})
 	}
 }

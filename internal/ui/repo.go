@@ -5,7 +5,92 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/config"
+	"feedwatch/internal/domain"
 )
+
+// iconButton is a compact icon-only button with a hover tooltip.
+func iconButton(glyph rune, tip string, color s.Color, onClick func()) ui.Element {
+	return ui.Row().Style(iconBtnStyle).Tooltip(tip).
+		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
+		OnClick(onClick).Children(func() {
+		iconText(glyph, 15, color)
+	})
+}
+
+// repoListItem renders one subscription in the left list of the "my
+// subscriptions" page. Clicking it selects the subscription on the right.
+func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect func(string)) {
+	ui.Column().Style(s.Of(
+		repoItemStyle,
+		s.Dynamic(func() s.Attr {
+			if selected.Get() != r.Name {
+				return s.Attr{}
+			}
+			return s.Background(s.Palette.Selection)
+		}),
+	)).OnClick(func() { onSelect(r.Name) }).Children(func() {
+		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
+			ui.Text(r.Name).Style(s.Of(
+				s.FontSize(14), s.FontWeight(s.Semibold),
+				s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
+			))
+			if !r.Enabled {
+				ui.Text("已停用").Style(s.Of(
+					s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
+				))
+			}
+		})
+		ui.Text(typeLabel(r.Type) + " · " + r.URL).Style(s.Of(
+			s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true),
+		))
+	})
+}
+
+// releaseRow renders one release of the selected subscription. Rows with a
+// URL open it in the system browser when clicked.
+func releaseRow(rel domain.Release) {
+	title := rel.Title
+	if title == "" {
+		title = rel.Version
+	}
+	if title == "" {
+		title = rel.ID
+	}
+	st := s.Of(releaseRowStyle)
+	if rel.URL != "" {
+		st = s.Of(st, s.Cursor(s.CursorPointer))
+	}
+	row := ui.Row().Style(st).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+				ui.Text(title).Style(s.Of(
+					s.FontSize(14), s.FontWeight(s.Semibold),
+					s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
+				))
+				if rel.Version != "" && rel.Version != title {
+					ui.Text(rel.Version).Style(badgeStyle)
+				}
+			})
+			if t := rel.EffectiveTime(); !t.IsZero() {
+				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
+					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+				))
+			}
+			if rel.Summary != "" {
+				ui.Text(rel.Summary).Style(s.Of(
+					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+					s.MaxLines(2), s.LineHeight(1.35),
+				))
+			}
+		})
+		if rel.URL != "" {
+			iconText(iconExternal, 15, s.Palette.TextMuted)
+		}
+	})
+	if rel.URL != "" {
+		row.OnClick(func() { ui.Current().OpenURL(rel.URL) })
+	}
+}
 
 // repoRow renders one repository as a horizontal card with its status and
 // edit/delete actions.
@@ -55,10 +140,8 @@ type (
 	boolSig   = *ui.Signal[bool]
 )
 
-// repoForm renders the inline add/edit form.
+// repoForm renders the add/edit subscription form, shown inside a dialog.
 func repoForm(
-	ctrl Controller,
-	refresh func(),
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
 	fName, fType, fURL, fToken, fScope strSignal,
@@ -66,50 +149,45 @@ func repoForm(
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
-	ui.Column().Style(s.Of(
-		s.Width(s.Fill), s.Padding(16), s.Gap(12), s.Radius(12),
-		s.Background(s.Palette.SurfaceHover),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-	)).Children(func() {
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
-			ui.Text(func() string {
-				if formEdit.Get() == "" {
-					return "添加仓库"
-				}
-				return "编辑仓库"
-			}).Style(s.Of(s.FontWeight(s.Semibold), s.Grow(1)))
-			ui.Button("取消").Style(primaryBtn).OnClick(func() { formOpen.Set(false) })
-		})
+	ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
+		iconText(iconRss, 17, s.Palette.Accent)
+		ui.Text(func() string {
+			if formEdit.Get() == "" {
+				return "添加订阅"
+			}
+			return "编辑订阅"
+		}).Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
+	})
 
-		ui.Form(func() {
-			ui.Field("名称", func() {
-				ui.TextInput(fName).Placeholder("例如 golang/go")
-			})
-			ui.Field("类型", func() {
-				ui.Select(fType, []string{"github", "atom"})
-			})
-			ui.Field("地址", func() {
-				ui.Show(func() bool { return fType.Get() == "github" }, func() {
-					ui.TextInput(fURL).Placeholder("owner/repo")
-				}, func() {
-					ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
-				})
-			})
-			ui.Field("发布范围", func() {
-				ui.SelectNamed(fScope, []string{"stable", "prerelease", "all"}, scopeName)
-			})
-			ui.Field("Token", func() {
-				ui.TextInput(fToken).Placeholder("可选，用于提高 GitHub API 限额").Password(true)
-			})
-			ui.Field("仅稳定版", func() {
-				ui.Switch(fStable, "")
+	ui.Form(func() {
+		ui.Field("名称", func() {
+			ui.TextInput(fName).Placeholder("例如 golang/go")
+		})
+		ui.Field("类型", func() {
+			ui.Select(fType, []string{"github", "atom"})
+		})
+		ui.Field("地址", func() {
+			ui.Show(func() bool { return fType.Get() == "github" }, func() {
+				ui.TextInput(fURL).Placeholder("owner/repo")
+			}, func() {
+				ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
 			})
 		})
+		ui.Field("发布范围", func() {
+			ui.SelectNamed(fScope, []string{"stable", "prerelease", "all"}, scopeName)
+		})
+		ui.Field("Token", func() {
+			ui.TextInput(fToken).Placeholder("可选，用于提高 GitHub API 限额").Password(true)
+		})
+		ui.Field("仅稳定版", func() {
+			ui.Switch(fStable, "")
+		})
+	})
 
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Justify(s.End))).Children(func() {
-			ui.Text(formErr).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1)))
-			ui.PrimaryButton("保存").Style(primaryBtn).OnClick(func() { saveForm(ui.Current()) })
-		})
+	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End))).Children(func() {
+		ui.Text(formErr).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1)))
+		ui.Button("取消").Style(primaryBtn).OnClick(func() { formOpen.Set(false) })
+		ui.PrimaryButton("保存").Style(primaryBtn).OnClick(func() { saveForm(ui.Current()) })
 	})
 }
 
