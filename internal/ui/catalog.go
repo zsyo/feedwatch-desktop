@@ -130,10 +130,10 @@ func catalogRow(
 		if p.Homepage != "" {
 			ui.Box().Style(s.Of(s.Radius(8), s.Padding(6), s.Cursor(s.CursorPointer))).
 				Tooltip("打开项目主页").Children(func() {
-				iconText(iconExternal, 15, s.Palette.TextMuted)
-			}).OnClick(func() {
-				ui.Current().OpenURL(p.Homepage)
-			})
+					iconText(iconExternal, 15, s.Palette.TextMuted)
+				}).OnClick(func() {
+					ui.Current().OpenURL(p.Homepage)
+				})
 		}
 
 		ui.Show(func() bool { return subscribed(p.URL) }, func() {
