@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -150,10 +151,18 @@ type bubbleWindow struct {
 	height int
 }
 
-// BubbleManager creates and stacks self-drawn notification decks in the
-// bottom-right of the primary display. It is safe to call Show from the
-// watcher's background goroutine: mygo forwards window calls to the main
-// thread.
+// bubbleExpandDown reports whether notification decks anchor to the top-right
+// and expand downward. Windows notifications sit bottom-right above the
+// taskbar and expand upward; macOS and Linux use a top-right deck.
+func bubbleExpandDown() bool {
+	return runtime.GOOS != "windows"
+}
+
+// BubbleManager creates and stacks self-drawn notification decks at the
+// screen corner matching the platform: bottom-right expanding upward on
+// Windows, top-right expanding downward on macOS and Linux. It is safe to
+// call Show from the watcher's background goroutine: mygo forwards window
+// calls to the main thread.
 type BubbleManager struct {
 	mu       sync.Mutex
 	windows  []*bubbleWindow
@@ -189,10 +198,12 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	visible := min(len(cards), maxExpandedCards)
 	expandedHeight := visible*cardHeight + (visible-1)*cardGap
 
-	// Position above the previously created bubbles, anchored bottom-right
-	// of the work area (which excludes the taskbar).
+	// Anchor to the platform corner and stack new decks away from that edge:
+	// bottom-right upward on Windows, top-right downward on macOS/Linux.
+	// WorkArea excludes the taskbar.
 	d := mygo.Screen.PrimaryDisplay()
 	wa := d.WorkArea
+	waBottom := wa.Y + wa.Height
 	x := max(wa.X+wa.Width-bubbleWidth-bubbleMargin, wa.X)
 	b.mu.Lock()
 	offset := 0
@@ -200,11 +211,20 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		offset += existing.height + bubbleGap
 	}
 	b.mu.Unlock()
-	bottom := wa.Y + wa.Height - bubbleMargin - offset
-	y := bottom - collapsedHeight
-	if y < wa.Y {
-		y = wa.Y
-		bottom = y + collapsedHeight
+	expandDown := bubbleExpandDown()
+	var y, bottom int
+	if expandDown {
+		y = wa.Y + bubbleMargin + offset
+		if y+collapsedHeight > waBottom {
+			y = max(waBottom-collapsedHeight, wa.Y)
+		}
+	} else {
+		bottom = waBottom - bubbleMargin - offset
+		y = bottom - collapsedHeight
+		if y < wa.Y {
+			y = wa.Y
+			bottom = y + collapsedHeight
+		}
 	}
 
 	var win *mygo.Window
@@ -222,7 +242,14 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		}
 		if in {
 			timer.Pause()
-			ey := max(bottom-expandedHeight, wa.Y)
+			ey := y
+			if expandDown {
+				if ey+expandedHeight > waBottom {
+					ey = max(waBottom-expandedHeight, wa.Y)
+				}
+			} else {
+				ey = max(bottom-expandedHeight, wa.Y)
+			}
 			win.SetSize(bubbleWidth, expandedHeight)
 			win.SetPosition(x, ey)
 			return
@@ -324,21 +351,30 @@ func NewBubbleView(cards []sourceCard, onClick func(), onHover func(bool)) func(
 
 		collapsedView := func() {
 			peek := min(len(cards)-1, deckMaxPeek)
+			expandDown := bubbleExpandDown()
 			ui.Column().Style(s.Of(
 				s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative),
 			)).Children(func() {
 				for i := peek; i >= 1; i-- {
+					top := (peek - i) * deckPeek
+					if expandDown {
+						top = i * deckPeek
+					}
 					ui.Box().Style(s.Of(
 						deckBackCard,
-						s.Left(i*4), s.Right(i*4), s.Top((peek-i)*deckPeek),
+						s.Left(i*4), s.Right(i*4), s.Top(top),
 					))
 				}
 				hint := ""
 				if len(cards) > 1 {
 					hint = fmt.Sprintf("还有 %d 个来源 · 悬停展开", len(cards)-1)
 				}
+				frontTop := peek * deckPeek
+				if expandDown {
+					frontTop = 0
+				}
 				sourceCardElement(cards[0], s.Of(
-					deckFrontCard, s.Top(peek*deckPeek),
+					deckFrontCard, s.Top(frontTop),
 				), hint)
 			})
 		}
