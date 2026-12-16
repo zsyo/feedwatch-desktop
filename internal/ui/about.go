@@ -43,6 +43,19 @@ func aboutAction(glyph rune, label string, onClick func()) ui.Element {
 	})
 }
 
+// aboutStaticButton gives a read-only value the same borderless button box
+// and padding as the clickable actions so right edges line up.
+func aboutStaticButton(label string) ui.Element {
+	return ui.Row().Style(s.Of(
+		s.Align(s.Center), s.Justify(s.Center), s.Padding(6, 10), s.Radius(8),
+	)).Children(func() {
+		ui.Text(label).Style(s.Of(
+			s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+			s.NoWrap(true),
+		))
+	})
+}
+
 func aboutRow(title, subtitle string, right func()) ui.Element {
 	return ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
 		ui.Column().Style(s.Of(s.Grow(1), s.Gap(2))).Children(func() {
@@ -85,9 +98,7 @@ func aboutCard(
 		})
 
 		aboutRow("当前版本", "FeedWatch 正在运行的版本号", func() {
-			ui.Text(version).Style(s.Of(
-				s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
-			))
+			aboutStaticButton(version)
 		})
 
 		aboutRow("更新渠道", "正式版仅包含稳定发布；预览版可提前体验新功能，包含预发布版本", func() {
