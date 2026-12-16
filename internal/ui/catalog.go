@@ -50,7 +50,7 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 		ui.Current().Toast("已订阅 " + p.Name)
 	}
 
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Padding(24), s.Gap(18), s.MaxWidth(920))).Children(func() {
+	ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Padding(24), s.Gap(18))).Children(func() {
 		ui.Text("订阅中心").Style(headlineStyle)
 		ui.Text("从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。").Style(subStyle)
 
@@ -130,10 +130,10 @@ func catalogRow(
 		if p.Homepage != "" {
 			ui.Box().Style(s.Of(s.Radius(8), s.Padding(6), s.Cursor(s.CursorPointer))).
 				Tooltip("打开项目主页").Children(func() {
-					iconText(iconExternal, 15, s.Palette.TextMuted)
-				}).OnClick(func() {
-					ui.Current().OpenURL(p.Homepage)
-				})
+				iconText(iconExternal, 15, s.Palette.TextMuted)
+			}).OnClick(func() {
+				ui.Current().OpenURL(p.Homepage)
+			})
 		}
 
 		ui.Show(func() bool { return subscribed(p.URL) }, func() {

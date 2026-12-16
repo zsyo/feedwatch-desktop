@@ -62,7 +62,6 @@ var (
 	contentStyle = s.Of(
 		s.Width(s.Fill), s.Grow(1),
 		s.Padding(24), s.Gap(20),
-		s.MaxWidth(860),
 	)
 
 	sidebarStyle = s.Of(
