@@ -54,11 +54,11 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 		ui.Text("订阅中心").Style(headlineStyle)
 		ui.Text("从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。").Style(subStyle)
 
-		ui.Column().Style(cardStyle).Children(func() {
+		ui.Column().Style(s.Of(cardStyle, s.Padding(10, 14))).Children(func() {
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(12), s.Align(s.Center))).Children(func() {
 				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center), s.Grow(1))).Children(func() {
 					iconText(iconSearch, 15, s.Palette.TextMuted)
-					ui.TextInput(keyword).Placeholder("搜索名称、简介或链接")
+					ui.TextInput(keyword).Placeholder("搜索名称、简介或链接").Style(s.Grow(1))
 				})
 				ui.SelectNamed(category, append([]string{""}, names...), func(v string) string {
 					if v == "" {
