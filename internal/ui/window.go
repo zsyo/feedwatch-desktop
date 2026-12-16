@@ -31,6 +31,7 @@ type Controller interface {
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
+	SetProxy(string) error
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	LatestReleaseTimes() map[string]time.Time
@@ -265,6 +266,8 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
+		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
+		savedProxy := ui.NewSignal(cfg.HTTP.Proxy)
 
 		// Draft signals for the add/edit form live for the whole view.
 		viewing := ui.NewSignal[*domain.Release](nil)
@@ -458,6 +461,21 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 				ui.Current().Toast("已清除全局 Token")
 			} else {
 				ui.Current().Toast("已保存全局 Token")
+			}
+		}
+
+		saveProxy := func() {
+			raw := strings.TrimSpace(proxyDraft.Get())
+			if err := ctrl.SetProxy(raw); err != nil {
+				ui.Current().Toast("代理保存失败: " + err.Error())
+				return
+			}
+			proxyDraft.Set(raw)
+			savedProxy.Set(raw)
+			if raw == "" {
+				ui.Current().Toast("已清除代理设置")
+			} else {
+				ui.Current().Toast("代理已保存")
 			}
 		}
 
@@ -679,6 +697,26 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 							})
 						})
 						ui.Text("鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。").Style(subStyle)
+					})
+
+					ui.Column().Style(cardStyle).Children(func() {
+						ui.Text("网络代理").Style(sectionStyle)
+						ui.Form(func() {
+							ui.Field("代理地址", func() {
+								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+									input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080").OnSubmit(saveProxy)
+									input.Style(s.Grow(1))
+									ui.Button("保存").Style(primaryBtn).OnClick(saveProxy)
+								})
+							})
+						})
+						ui.Text("支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。").Style(subStyle)
+						ui.Text(func() string {
+							if savedProxy.Get() == "" {
+								return "当前状态：未配置代理"
+							}
+							return "当前状态：使用代理 " + savedProxy.Get()
+						}).Style(subStyle)
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {

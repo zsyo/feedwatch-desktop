@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -83,6 +84,9 @@ type HTTPConfig struct {
 	RetryBaseDelay Duration `json:"retry_base_delay"`
 	Conditional    bool     `json:"conditional"`
 	UserAgent      string   `json:"user_agent"`
+	// Proxy is an optional proxy URL such as http://host:port or
+	// socks5h://host:port. Empty means direct/default transport behavior.
+	Proxy string `json:"proxy,omitempty"`
 }
 
 // NotifyConfig controls the on-screen notification bubbles.
@@ -168,6 +172,30 @@ func ApplyDefaults(c *Config) {
 	}
 }
 
+// ParseProxy validates an optional proxy address. It returns nil for an
+// empty value and otherwise a URL with a normalised lowercase scheme. The
+// supported schemes are http, https, socks5 and socks5h.
+func ParseProxy(raw string) (*url.URL, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("config: invalid proxy %q: %w", raw, err)
+	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	switch u.Scheme {
+	case "http", "https", "socks5", "socks5h":
+	default:
+		return nil, fmt.Errorf("config: proxy scheme %q is not supported (want http or socks5h)", u.Scheme)
+	}
+	if u.Host == "" {
+		return nil, fmt.Errorf("config: proxy %q is missing host", raw)
+	}
+	return u, nil
+}
+
 // Validate checks the configuration for contradictions.
 func (c Config) Validate() error {
 	switch c.Theme {
@@ -183,6 +211,9 @@ func (c Config) Validate() error {
 	}
 	if c.Notify.Duration.D() <= 0 {
 		return errors.New("config: notify.duration must be positive")
+	}
+	if _, err := ParseProxy(c.HTTP.Proxy); err != nil {
+		return err
 	}
 	seen := make(map[string]struct{}, len(c.Repos))
 	for i, r := range c.Repos {

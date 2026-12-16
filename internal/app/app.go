@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -182,6 +183,21 @@ func (a *App) LastCheckedTimes() map[string]time.Time {
 	return out
 }
 
+// buildHTTPClient returns a shared client configured with the proxy from cfg,
+// or nil when no proxy is configured so sources keep their default client.
+func buildHTTPClient(cfg config.Config) (*http.Client, error) {
+	u, err := config.ParseProxy(cfg.HTTP.Proxy)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, nil
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = http.ProxyURL(u)
+	return &http.Client{Transport: transport, Timeout: cfg.HTTP.Timeout.D()}, nil
+}
+
 // buildTasks converts repo config into watcher tasks. State persistence is
 // handled by the shared SQLite store passed to the watcher.
 func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
@@ -191,6 +207,11 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		"retry_base_delay": cfg.HTTP.RetryBaseDelay.String(),
 		"conditional":      strconv.FormatBool(cfg.HTTP.Conditional),
 		"user_agent":       cfg.HTTP.UserAgent,
+	}
+	client, err := buildHTTPClient(cfg)
+	if err != nil {
+		a.log.Error("build http client", "err", err)
+		return nil
 	}
 
 	tasks := make([]watcher.FeedTask, 0, len(cfg.Repos))
@@ -220,6 +241,7 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 			Type:    r.Type,
 			URL:     r.URL,
 			Options: opts,
+			Client:  client,
 		}, a.log)
 		if err != nil {
 			a.log.Error("build source", "feed", r.Name, "err", err)
@@ -450,6 +472,27 @@ func (a *App) SetNotifyDuration(d time.Duration) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	return nil
+}
+
+// SetProxy implements ui.Controller. An empty value disables the proxy.
+func (a *App) SetProxy(raw string) error {
+	if _, err := config.ParseProxy(raw); err != nil {
+		return err
+	}
+	proxy := strings.TrimSpace(raw)
+	a.mu.Lock()
+	next := a.cfg
+	next.HTTP.Proxy = proxy
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
 	return nil
 }
 
