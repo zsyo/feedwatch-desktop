@@ -49,15 +49,16 @@ var (
 	)
 
 	sidebarStyle = s.Of(
-		s.Width(208), s.NoShrink(true), s.Height(s.Fill),
-		s.Padding(14, 12), s.Gap(6),
+		s.Width(56), s.NoShrink(true), s.Height(s.Fill),
+		s.Padding(8, 6), s.Gap(6), s.Align(s.Center),
 		s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
 
 	navItemStyle = s.Of(
-		s.Width(s.Fill), s.Gap(10), s.Align(s.Center),
-		s.Padding(10, 12), s.Radius(9), s.Cursor(s.CursorPointer),
+		s.Width(40), s.Height(40), s.Radius(10),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 
@@ -111,9 +112,9 @@ func themeName(v string) string {
 	}
 }
 
-// navItem is one clickable sidebar row. The chosen item is highlighted via a
-// dynamic style that follows the page signal. Its label and icon switch to
-// the plain text color so they stay readable on the tinted selection fill.
+// navItem is one clickable sidebar icon. The chosen item is highlighted via a
+// dynamic style that follows the page signal; hovering shows its label as a
+// tooltip to the right.
 func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
 	selected := func() bool { return page.Get() == id }
 	ui.Row().Style(s.Of(
@@ -122,16 +123,17 @@ func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
 			if !selected() {
 				return s.Attr{}
 			}
-			return s.Of(s.Background(s.Palette.Selection), s.TextColor(s.Palette.Text))
+			return s.Background(s.Palette.Selection)
 		}),
-	)).OnClick(func() { page.Set(id) }).Children(func() {
-		iconTextColor(glyph, 17, func() s.Color {
+	)).Tooltip(label).
+		TooltipPlacement(ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 8}).
+		OnClick(func() { page.Set(id) }).Children(func() {
+		iconTextColor(glyph, 18, func() s.Color {
 			if selected() {
 				return s.Palette.Text
 			}
-			return s.Palette.Accent
+			return s.Palette.TextMuted
 		})
-		ui.Text(label).Style(s.Of(s.FontSize(14), s.NoWrap(true)))
 	})
 }
 
@@ -322,14 +324,14 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		}
 
 		ui.Row().Style(pageStyle).Children(func() {
-			// Sidebar
+			// Sidebar: icon rail with hover tooltips.
 			ui.Column().Style(sidebarStyle).Children(func() {
-				ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Padding(8, 10, 16, 10))).Children(func() {
+				ui.Row().Style(s.Of(s.Width(40), s.Height(40), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
 					iconText(iconGithub, 22, s.Palette.Accent)
-					ui.Text("FeedWatch").Style(s.Of(s.FontWeight(s.Bold), s.FontSize(16), s.TextColor(s.Palette.Text)))
 				})
 				navItem(page, pageSubs, iconCollection, "我的订阅")
 				navItem(page, pageCatalog, iconShop, "订阅中心")
+				ui.Box().Style(s.Grow(1))
 				navItem(page, pageSettings, iconGear, "设置中心")
 			})
 
