@@ -512,8 +512,13 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(12), s.Align(s.Center))).Children(func() {
 							ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
 								ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
-									ui.Text(func() string { return currentRepo().Name }).Style(s.Of(s.FontSize(22), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.NoWrap(true)))
-									ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
+									ui.Text(func() string { return currentRepo().Name }).Style(s.Of(
+										s.FontSize(22), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text),
+										s.NoWrap(true), s.FixedLineHeight(28),
+									))
+									ui.Row().Style(s.Of(s.Height(28), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
+										ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
+									})
 								})
 								ui.Text(func() string { return currentRepo().URL }).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
 								ui.Text(func() string {

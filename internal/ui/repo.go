@@ -75,15 +75,10 @@ func releaseRow(rel domain.Release, viewing *ui.Signal[*domain.Release]) {
 	}
 	row := ui.Row().Style(st).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
-				ui.Text(title).Style(s.Of(
-					s.FontSize(14), s.FontWeight(s.Semibold),
-					s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
-				))
-				if rel.Version != "" && rel.Version != title {
-					ui.Text(rel.Version).Style(badgeStyle)
-				}
-			})
+			ui.Text(title).Style(s.Of(
+				s.FontSize(14), s.FontWeight(s.Semibold),
+				s.TextColor(s.Palette.Text), s.SingleLine(true),
+			))
 			if t := rel.EffectiveTime(); !t.IsZero() {
 				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
 					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
