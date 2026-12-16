@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"maps"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -203,8 +204,12 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		}
 		opts := make(map[string]string, len(baseOpts)+3)
 		maps.Copy(opts, baseOpts)
-		if r.Token != "" {
-			opts["token"] = r.Token
+		token := strings.TrimSpace(r.Token)
+		if token == "" {
+			token = strings.TrimSpace(cfg.GitHubToken)
+		}
+		if token != "" {
+			opts["token"] = token
 		}
 		if r.ReleaseScope != "" {
 			opts["release_scope"] = r.ReleaseScope
@@ -401,6 +406,31 @@ func (a *App) SetTheme(t config.Theme) error {
 	a.cfg = next
 	a.mu.Unlock()
 	ApplyTheme(t)
+	return nil
+}
+
+// GitHubToken implements ui.Controller.
+func (a *App) GitHubToken() string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.cfg.GitHubToken
+}
+
+// SetGitHubToken implements ui.Controller. An empty token clears the global
+// fallback; per-subscription tokens keep overriding it when set.
+func (a *App) SetGitHubToken(token string) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.GitHubToken = strings.TrimSpace(token)
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
 	return nil
 }
 

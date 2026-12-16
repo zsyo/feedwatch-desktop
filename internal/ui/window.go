@@ -28,6 +28,8 @@ type Controller interface {
 	SetEnabled(name string, enabled bool) error
 	SetTheme(config.Theme) error
 	SetInterval(time.Duration) error
+	GitHubToken() string
+	SetGitHubToken(string) error
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	LatestReleaseTimes() map[string]time.Time
@@ -257,6 +259,8 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		enabled := ui.NewSignal(initialEnabled)
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
+		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
+		savedToken := ui.NewSignal(ctrl.GitHubToken())
 
 		// Draft signals for the add/edit form live for the whole view.
 		viewing := ui.NewSignal[*domain.Release](nil)
@@ -429,6 +433,21 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			selectRepo(r.Name)
 			formOpen.Set(false)
 			c.Toast("已保存，设置将在下一轮生效")
+		}
+
+		saveToken := func() {
+			token := strings.TrimSpace(tokenDraft.Get())
+			if err := ctrl.SetGitHubToken(token); err != nil {
+				ui.Current().Toast("全局 Token 保存失败: " + err.Error())
+				return
+			}
+			tokenDraft.Set(token)
+			savedToken.Set(token)
+			if token == "" {
+				ui.Current().Toast("已清除全局 Token")
+			} else {
+				ui.Current().Toast("已保存全局 Token")
+			}
 		}
 
 		categories, err := catalog.Load()
@@ -631,6 +650,26 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 							})
 						})
 						ui.Text("间隔越短越及时，但会增加对 GitHub 的请求量。").Style(subStyle)
+					})
+
+					ui.Column().Style(cardStyle).Children(func() {
+						ui.Text("GitHub 全局配置").Style(sectionStyle)
+						ui.Form(func() {
+							ui.Field("GitHub Token", func() {
+								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+									input := ui.TextInput(tokenDraft).Placeholder("ghp_...，留空则不使用认证").Password(true).OnSubmit(saveToken)
+									input.Style(s.Grow(1))
+									ui.Button("保存").Style(primaryBtn).OnClick(saveToken)
+								})
+							})
+						})
+						ui.Text("订阅未单独填写 Token 时使用此 Token 查询，用于提高 GitHub API 限额；单个订阅填写的 Token 优先。").Style(subStyle)
+						ui.Text(func() string {
+							if savedToken.Get() == "" {
+								return "当前状态：未配置全局 Token"
+							}
+							return "当前状态：已配置全局 Token"
+						}).Style(subStyle)
 					})
 				})
 			})

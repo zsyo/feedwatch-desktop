@@ -177,7 +177,7 @@ func repoForm(
 			ui.SelectNamed(fScope, []string{"stable", "prerelease", "all"}, scopeName)
 		})
 		ui.Field("Token", func() {
-			ui.TextInput(fToken).Placeholder("可选，用于提高 GitHub API 限额").Password(true)
+			ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
 		})
 		ui.Field("仅稳定版", func() {
 			ui.Switch(fStable, "")

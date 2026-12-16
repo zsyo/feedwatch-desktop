@@ -87,10 +87,11 @@ type HTTPConfig struct {
 
 // Config is the whole persisted application configuration.
 type Config struct {
-	SchemaVersion int         `json:"schema_version"`
-	Theme         Theme       `json:"theme"`
-	Poll          PollConfig  `json:"poll"`
-	HTTP          HTTPConfig  `json:"http"`
+	SchemaVersion int          `json:"schema_version"`
+	Theme         Theme        `json:"theme"`
+	GitHubToken   string       `json:"github_token,omitempty"`
+	Poll          PollConfig   `json:"poll"`
+	HTTP          HTTPConfig   `json:"http"`
 	Repos         []RepoConfig `json:"repos"`
 }
 
