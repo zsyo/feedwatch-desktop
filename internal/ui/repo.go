@@ -58,9 +58,9 @@ func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect fun
 	})
 }
 
-// releaseRow renders one release of the selected subscription. Rows with a
-// URL open it in the system browser when clicked; the view button opens the
-// full release message in a dialog.
+// releaseRow renders one release of the selected subscription. Clicking the
+// row opens its URL in the system browser; the eye icon button opens the full
+// release message in a dialog.
 func releaseRow(rel domain.Release, viewing *ui.Signal[*domain.Release]) {
 	title := rel.Title
 	if title == "" {
@@ -85,12 +85,7 @@ func releaseRow(rel domain.Release, viewing *ui.Signal[*domain.Release]) {
 				))
 			}
 		})
-		ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
-			ui.Button("查看").Style(primaryBtn).OnClick(func() { viewing.Set(&rel) })
-			if rel.URL != "" {
-				iconText(iconExternal, 15, s.Palette.TextMuted)
-			}
-		})
+		iconButton(iconEye, "查看发版说明", s.Palette.TextMuted, func() { viewing.Set(&rel) })
 	})
 	if rel.URL != "" {
 		row.OnClick(func() { ui.Current().OpenURL(rel.URL) })

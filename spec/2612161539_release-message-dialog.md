@@ -9,7 +9,7 @@
 - `domain.Release` 新增 `Message string`：完整发版说明纯文本，保留换行。
 - `atom` 与 `github` 解析的 `fillBody` 在 text/html 策略下额外生成 `Message`：移除 script/style 与 HTML 标签，`<br>` 和块级标签转换为换行，HTML 实体反转义，合并多余空行并保留原始换行与缩进；`Summary` 原有行为（200 字截断、空白折叠）保持不变。
 - `watcher` 持久化发布数据时保留 `Message`；若加载到旧缓存（有 `Summary` 但无 `Message`），清空一次 ETag/LastModified 以便下一轮抓取补齐完整说明。
-- 列表卡片 `releaseRow` 去掉摘要文本；右侧在原有外链图标旁新增「查看」按钮，点击设置当前查看的发版并通过 `ui.DialogFor` 弹出对话框。
+- 列表卡片 `releaseRow` 去掉摘要文本与打开原链接图标；右侧只保留一个眼睛图标按钮（悬停提示「查看发版说明」），点击设置当前查看的发版并通过 `ui.DialogFor` 弹出对话框。点击卡片空白处仍直接打开原发布页。
 - 弹窗展示标题、版本徽章、发布时间、可滚动的完整说明（`ui.Text` 保留 `\n` 换行，`.Selectable()` 便于复制；旧数据无 `Message` 时回退 `Summary`），底部提供「打开原链接」与「关闭」按钮；点击外部或 Esc 关闭。
 
 ## 完成标准

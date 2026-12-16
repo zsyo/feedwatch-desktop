@@ -19,6 +19,7 @@ const (
 	iconTrash       = '\uF78B' // trash3
 	iconSearch      = '\uF52A' // search
 	iconSort        = '\uF127' // arrow-down-up
+	iconEye         = '\uF341' // eye
 	iconExternal    = '\uF1C5' // box-arrow-up-right
 	iconCheckCircle = '\uF26B' // check-circle
 	iconRss         = '\uF522' // rss
