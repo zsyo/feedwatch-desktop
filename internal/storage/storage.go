@@ -41,18 +41,28 @@ type Store struct {
 // Path returns the database file path.
 func (s *Store) Path() string { return s.path }
 
-// Open opens the database at <exe dir>/data/feedwatch.db, creating the
-// directory and schema as needed.
-func Open() (*Store, error) {
+// ExeDir returns the directory containing the executable, with symlinks
+// resolved. All app-owned files live under this directory.
+func ExeDir() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("storage: executable path: %w", err)
+		return "", fmt.Errorf("storage: executable path: %w", err)
 	}
 	exe, err = filepath.EvalSymlinks(exe)
 	if err != nil {
-		return nil, fmt.Errorf("storage: resolve executable path: %w", err)
+		return "", fmt.Errorf("storage: resolve executable path: %w", err)
 	}
-	path := filepath.Join(filepath.Dir(exe), dataDirName, dbFileName)
+	return filepath.Dir(exe), nil
+}
+
+// Open opens the database at <exe dir>/data/feedwatch.db, creating the
+// directory and schema as needed.
+func Open() (*Store, error) {
+	dir, err := ExeDir()
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, dataDirName, dbFileName)
 	return OpenAt(path)
 }
 

@@ -6,5 +6,6 @@
 # Go build cache / test binaries
 *.test
 
-# Local runtime state (also stored under %APPDATA%, but keep a current-dir fallback clean)
+# Local runtime state and crash logs, both under the app directory
 /data/
+/logs/

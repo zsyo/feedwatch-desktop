@@ -5,6 +5,8 @@ package main
 
 import (
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 
@@ -18,6 +20,20 @@ import (
 var quitting bool
 
 func main() {
+	exeDir, err := storage.ExeDir()
+	if err != nil {
+		log.Fatalf("feedwatch: locate app directory: %v", err)
+	}
+	// mygo writes crash.log to PathLogs at the very start of App.Run, so the
+	// override must be set before Run. Keep every app-owned file under the
+	// installation directory instead of %APPDATA%. An overridden path is not
+	// created by mygo, so create it here.
+	logsDir := filepath.Join(exeDir, "logs")
+	if err := os.MkdirAll(logsDir, 0o755); err != nil {
+		log.Fatalf("feedwatch: create logs dir: %v", err)
+	}
+	mygo.App.SetPath(mygo.PathLogs, logsDir)
+
 	st, err := storage.Open()
 	if err != nil {
 		log.Fatalf("feedwatch: open storage: %v", err)
