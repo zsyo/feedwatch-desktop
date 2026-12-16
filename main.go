@@ -22,7 +22,24 @@ import (
 // hides it to the tray during normal use but lets App.Quit shut down cleanly.
 var quitting bool
 
+// showWindow is installed in WhenReady and shows the main window from
+// tray actions, notification cards and later launches.
+var showWindow func()
+
 func main() {
+	// Take the single instance lock before touching storage or logs: a later
+	// launch forwards its command line to this instance and exits right away.
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+	// OnSecondInstance runs on the main thread once the app is ready, but a
+	// launch arriving during startup can be queued before showWindow is
+	// installed in WhenReady. Schedule the reveal once more so it always runs
+	// after the first window setup.
+	mygo.App.OnSecondInstance(func([]string, string) {
+		mygo.App.WhenReady(func() { showWindow() })
+	})
+
 	exeDir, err := storage.ExeDir()
 	if err != nil {
 		log.Fatalf("feedwatch: locate app directory: %v", err)
@@ -59,7 +76,7 @@ func main() {
 
 		var win *desktopui.MainWindow
 
-		showWindow := func() {
+		showWindow = func() {
 			if win == nil || win.IsDestroyed() {
 				win = desktopui.NewMainWindow(a, a.Config())
 				win.OnClose(func(e *mygo.CloseEvent) {
@@ -69,6 +86,7 @@ func main() {
 					}
 				})
 			}
+			win.Restore()
 			win.Show()
 			win.Focus()
 		}
