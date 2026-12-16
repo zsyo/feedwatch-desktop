@@ -134,6 +134,33 @@ func (a *App) FeedSnapshot(name string) domain.FeedSnapshot {
 	}
 }
 
+// LatestReleaseTimes returns each feed's newest release publish time, used
+// for sorting subscriptions by their last update.
+func (a *App) LatestReleaseTimes() map[string]time.Time {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	state, err := a.st.Load(ctx)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			a.log.Error("load latest release times", "err", err)
+		}
+		return nil
+	}
+	out := make(map[string]time.Time, len(state.Feeds))
+	for name, fs := range state.Feeds {
+		var latest time.Time
+		for _, r := range fs.Releases {
+			if t := r.EffectiveTime(); t.After(latest) {
+				latest = t
+			}
+		}
+		if !latest.IsZero() {
+			out[name] = latest
+		}
+	}
+	return out
+}
+
 // buildTasks converts repo config into watcher tasks. State persistence is
 // handled by the shared SQLite store passed to the watcher.
 func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
@@ -262,6 +289,7 @@ func (a *App) CheckNow() {
 
 // UpsertRepo implements ui.Controller.
 func (a *App) UpsertRepo(r config.RepoConfig) error {
+	r.UpdatedAt = time.Now().UTC()
 	a.mu.Lock()
 	next := a.cfg
 	next.Repos = append([]config.RepoConfig(nil), a.cfg.Repos...)

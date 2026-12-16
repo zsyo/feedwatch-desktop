@@ -64,6 +64,8 @@ type RepoConfig struct {
 	Token        string       `json:"token,omitempty"`
 	ReleaseScope string       `json:"release_scope,omitempty"`
 	Filter       FilterConfig `json:"filter"`
+	// UpdatedAt is when the subscription was last added or edited.
+	UpdatedAt time.Time `json:"updated_at,omitzero"`
 }
 
 // PollConfig controls the polling loop.

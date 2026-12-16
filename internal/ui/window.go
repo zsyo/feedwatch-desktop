@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ type Controller interface {
 	SetInterval(time.Duration) error
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
+	LatestReleaseTimes() map[string]time.Time
 	OnUpdate(fn func())
 }
 
@@ -133,6 +135,40 @@ var themeOptions = []string{
 	string(config.ThemeLight), string(config.ThemeDark), string(config.ThemeAuto),
 }
 
+var sortOptions = []string{
+	"name_asc", "name_desc", "sub_desc", "sub_asc", "upd_desc", "upd_asc",
+}
+
+func sortName(v string) string {
+	switch v {
+	case "name_asc":
+		return "名称 A→Z"
+	case "name_desc":
+		return "名称 Z→A"
+	case "sub_desc":
+		return "订阅时间 新→旧"
+	case "sub_asc":
+		return "订阅时间 旧→新"
+	case "upd_desc":
+		return "最后更新 新→旧"
+	case "upd_asc":
+		return "最后更新 旧→新"
+	default:
+		return v
+	}
+}
+
+func compareTime(a, b time.Time) int {
+	switch {
+	case a.Before(b):
+		return -1
+	case a.After(b):
+		return 1
+	default:
+		return 0
+	}
+}
+
 func themeName(v string) string {
 	switch config.Theme(v) {
 	case config.ThemeLight:
@@ -198,6 +234,11 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		snapshot := ui.NewSignalFunc(domain.FeedSnapshot{}, func(a, b domain.FeedSnapshot) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		latestTimes := ui.NewSignalFunc(map[string]time.Time{}, func(a, b map[string]time.Time) bool {
+			return reflect.DeepEqual(a, b)
+		})
+		filter := ui.NewSignal("")
+		sortBy := ui.NewSignal("upd_desc")
 		enabled := ui.NewSignal(false)
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
@@ -263,6 +304,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			}
 			syncEnabled()
 			refreshSnapshot()
+			latestTimes.Set(ctrl.LatestReleaseTimes())
 		}
 		selectRepo := func(name string) {
 			selected.Set(name)
@@ -274,6 +316,49 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		})
 		syncEnabled()
 		refreshSnapshot()
+		latestTimes.Set(ctrl.LatestReleaseTimes())
+
+		visible := ui.NewMemoFunc(func() []config.RepoConfig {
+			list := append([]config.RepoConfig(nil), repos.Get()...)
+			needle := strings.ToLower(strings.TrimSpace(filter.Get()))
+			if needle != "" {
+				list = slices.DeleteFunc(list, func(r config.RepoConfig) bool {
+					return !strings.Contains(strings.ToLower(r.Name), needle) &&
+						!strings.Contains(strings.ToLower(r.URL), needle) &&
+						!strings.Contains(strings.ToLower(typeLabel(r.Type)), needle)
+				})
+			}
+			latest := latestTimes.Get()
+			switch sortBy.Get() {
+			case "name_asc":
+				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
+					return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+				})
+			case "name_desc":
+				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
+					return strings.Compare(strings.ToLower(b.Name), strings.ToLower(a.Name))
+				})
+			case "sub_asc":
+				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
+					return compareTime(a.UpdatedAt, b.UpdatedAt)
+				})
+			case "sub_desc":
+				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
+					return compareTime(b.UpdatedAt, a.UpdatedAt)
+				})
+			case "upd_asc":
+				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
+					return compareTime(latest[a.Name], latest[b.Name])
+				})
+			default: // upd_desc
+				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
+					return compareTime(latest[b.Name], latest[a.Name])
+				})
+			}
+			return list
+		}, func(a, b []config.RepoConfig) bool {
+			return reflect.DeepEqual(a, b)
+		})
 
 		openNew := func() {
 			formEdit.Set("")
@@ -352,10 +437,19 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 					ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
 						ui.Text("还没有订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 					}, func() {
-						ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
-							ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
-								ui.For(repos, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
-									repoListItem(r, selected, selectRepo)
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
+							iconText(iconSearch, 14, s.Palette.TextMuted)
+							ui.TextInput(filter).Placeholder("筛选订阅...").Style(s.Grow(1))
+						})
+						ui.SelectNamed(sortBy, sortOptions, sortName).Style(s.Width(s.Fill))
+						ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
+							ui.Text("没有匹配的订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
+						}, func() {
+							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
+								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+									ui.For(visible, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
+										repoListItem(r, selected, selectRepo)
+									})
 								})
 							})
 						})
@@ -390,15 +484,22 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 								})
 								ui.Text(func() string { return currentRepo().URL }).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
 								ui.Text(func() string {
+									repo := currentRepo()
 									snap := snapshot.Get()
+									parts := make([]string, 0, 2)
+									if !repo.UpdatedAt.IsZero() {
+										parts = append(parts, "订阅时间: "+repo.UpdatedAt.Local().Format("2006-01-02 15:04"))
+									}
 									if snap.LastChecked.IsZero() {
-										return "尚未检查"
+										parts = append(parts, "尚未检查")
+									} else {
+										checked := "最近检查: " + snap.LastChecked.Local().Format("2006-01-02 15:04")
+										if snap.LastVersion != "" {
+											checked += " · 最新版本: " + snap.LastVersion
+										}
+										parts = append(parts, checked)
 									}
-									text := "最近检查: " + snap.LastChecked.Local().Format("2006-01-02 15:04")
-									if snap.LastVersion != "" {
-										text += " · 最新版本: " + snap.LastVersion
-									}
-									return text
+									return strings.Join(parts, " · ")
 								}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 							})
 							ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
