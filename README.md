@@ -1,16 +1,14 @@
 # FeedWatch Desktop
 
-FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 原生 UI 构建的 Windows 桌面应用，用于订阅 GitHub 仓库 Releases 或 Atom 订阅源。发现新版本时，它会在屏幕角落显示自绘的通知气泡（Windows 与 KDE 为右下角向上展开，GNOME 为顶部居中向下展开，macOS 及其他 Linux 桌面为右上角向下展开）。
-
-项目当前尚未发布正式版本。
+FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 原生 UI 构建的跨平台桌面应用（支持 Windows、macOS 与 Linux），用于订阅 GitHub 仓库 Releases 或 Atom 订阅源。发现新版本时，它会在屏幕角落显示自绘的通知气泡（Windows 与 KDE 为右下角向上展开，GNOME 为顶部居中向下展开，macOS 及其他 Linux 桌面为右上角向下展开）。
 
 ## 功能
 
 - 支持 GitHub REST（`owner/repo`）与 Atom/RSS 订阅源。
 - 我的订阅：左右分栏展示订阅列表与最新发版数据，支持关键字筛选、按名称/订阅时间/最后更新排序。
-- 发版说明：在列表中点击眼睛图标按钮弹窗查看完整发版说明，保留原始换行并支持复制；点击卡片可打开原发布页面。
+- 发版说明：在列表中点击眼睛图标按钮弹窗查看完整发版说明，保留原始换行，文本可选中复制；点击列表行可打开原发布页面。
 - 订阅中心：内置只读目录，一键订阅常用项目。
-- 通知气泡：牌堆样式，同批更新按来源源（feed）分卡片，默认折叠，悬停展开，最多显示 5 张卡片，超出可滚动浏览；悬停时暂停展示倒计时。每张卡片提供「查看」（打开主窗口并在「我的订阅」中选中该订阅）与「关闭」（仅移除该卡片）操作。Windows 与 KDE 位于右下角并向上展开，GNOME 位于顶部居中并向下展开，macOS 及其他 Linux 桌面位于右上角并向下展开。
+- 通知气泡：牌堆样式，同批更新按来源（feed）分卡片，默认折叠，悬停展开，最多显示 5 张卡片，超出可滚动浏览；悬停时暂停展示倒计时。每张卡片提供「查看」（打开主窗口并在「我的订阅」中选中该订阅）与「关闭」（仅移除该卡片）操作。Windows 与 KDE 位于右下角并向上展开，GNOME 位于顶部居中并向下展开，macOS 及其他 Linux 桌面位于右上角并向下展开。
 - 通知展示时长：默认 5 秒，可在设置中心调整为 3/5/10/15/30 秒。
 - 开机自启：可在设置中心开启或关闭，开启后登录系统时自动启动到托盘，不显示主窗口。
 - 单实例运行：重复启动时不会打开第二个程序，而是唤起已运行实例的主窗口。
@@ -22,10 +20,12 @@ FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 
 
 ## 环境要求
 
-- Windows
+- Windows、macOS 或 Linux
 - Go 1.27.5 或更新版本（以 `go.mod` 为准）
 
 ## 构建与运行
+
+以下以 Windows 为例：
 
 ```bash
 go build -o feedwatch.exe .
@@ -34,7 +34,7 @@ go build -o feedwatch.exe .
 构建时注入版本号（关于页面显示）：
 
 ```bash
-go build -ldflags "-X feedwatch/internal/ui.AppVersion=v0.1.0" -o feedwatch.exe .
+go build -ldflags "-X feedwatch/internal/ui.AppVersion=v0.2.0" -o feedwatch.exe .
 ```
 
 运行：
@@ -56,7 +56,7 @@ go tool mygo build -platform windows/amd64
 可指定版本或仅构建可执行文件：
 
 ```powershell
-go tool mygo build -platform windows/amd64 -version 0.1.0
+go tool mygo build -platform windows/amd64 -version 0.2.0
 go tool mygo build -platform windows/amd64 -skip-installer
 ```
 
@@ -67,8 +67,8 @@ go tool mygo build -platform windows/amd64 -skip-installer
 推送 `v*` tag 时，`.github/workflows/release.yml` 会在 macOS、Windows、Linux 三个平台构建安装包并创建 GitHub Release：
 
 ```bash
-git tag -a v0.1.0 -m "FeedWatch 0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "FeedWatch 0.2.0"
+git push origin v0.2.0
 ```
 
 - 产物覆盖 `feedwatch-<version>.dmg`、`feedwatch-setup-<version>-amd64.exe` / `-arm64.exe` 以及 Linux 的 tar.gz / deb / rpm。
