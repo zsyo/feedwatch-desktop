@@ -1,0 +1,332 @@
+// Package app wires configuration, sources, the watcher and the desktop
+// notifier together, and implements the ui.Controller interface.
+package app
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"maps"
+	"strconv"
+	"sync"
+	"time"
+
+	"feedwatch/internal/config"
+	"feedwatch/internal/filter"
+	"feedwatch/internal/notifier"
+	"feedwatch/internal/source"
+	"feedwatch/internal/source/atom"
+	"feedwatch/internal/source/github"
+	"feedwatch/internal/store"
+	"feedwatch/internal/store/jsonfile"
+	"feedwatch/internal/watcher"
+)
+
+// App owns the running watcher and the application configuration.
+type App struct {
+	mu   sync.RWMutex
+	cfg  config.Config
+	show notifier.ShowFunc
+	log  *slog.Logger
+
+	cancel context.CancelFunc
+	runID  uint64
+}
+
+// New builds an App. show is the bubble callback supplied by the UI layer.
+func New(cfg config.Config, show notifier.ShowFunc, log *slog.Logger) *App {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &App{
+		cfg:  cfg,
+		show: show,
+		log:  log,
+	}
+}
+
+// SetShow installs the bubble presentation callback. It must be called before
+// Start so the watcher's notifier picks it up.
+func (a *App) SetShow(show notifier.ShowFunc) {
+	a.mu.Lock()
+	a.show = show
+	a.mu.Unlock()
+}
+
+// Start applies the configured theme source and starts the polling loop.
+func (a *App) Start() {
+	ApplyTheme(a.Config().Theme)
+	a.restartWatcher()
+}
+
+// Stop cancels the polling loop.
+func (a *App) Stop() {
+	a.mu.Lock()
+	cancel := a.cancel
+	a.cancel = nil
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// Config returns a snapshot of the current configuration.
+func (a *App) Config() config.Config {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.cfg
+}
+
+// Repos implements ui.Controller.
+func (a *App) Repos() []config.RepoConfig {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return append([]config.RepoConfig(nil), a.cfg.Repos...)
+}
+
+// buildTasks converts repo config into watcher tasks and a state store.
+func (a *App) buildTasks(cfg config.Config) ([]watcher.FeedTask, store.StateStore, error) {
+	statePath, err := config.StatePath()
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := jsonfile.New(store.StoreSpec{Type: "jsonfile", Path: statePath}, a.log)
+	if err != nil {
+		return nil, nil, fmt.Errorf("app: state store: %w", err)
+	}
+
+	baseOpts := map[string]string{
+		"http_timeout":     cfg.HTTP.Timeout.String(),
+		"retry_max":        strconv.Itoa(cfg.HTTP.RetryMax),
+		"retry_base_delay": cfg.HTTP.RetryBaseDelay.String(),
+		"conditional":      strconv.FormatBool(cfg.HTTP.Conditional),
+		"user_agent":       cfg.HTTP.UserAgent,
+	}
+
+	tasks := make([]watcher.FeedTask, 0, len(cfg.Repos))
+	srcReg := source.NewRegistry()
+	srcReg.Register(github.SourceType, github.New)
+	srcReg.Register("atom", atom.New)
+
+	for _, r := range cfg.Repos {
+		if !r.Enabled {
+			continue
+		}
+		opts := make(map[string]string, len(baseOpts)+3)
+		maps.Copy(opts, baseOpts)
+		if r.Token != "" {
+			opts["token"] = r.Token
+		}
+		if r.ReleaseScope != "" {
+			opts["release_scope"] = r.ReleaseScope
+		}
+
+		src, err := srcReg.Build(source.SourceSpec{
+			Name:    r.Name,
+			Type:    r.Type,
+			URL:     r.URL,
+			Options: opts,
+		}, a.log)
+		if err != nil {
+			return nil, nil, fmt.Errorf("app: source %s: %w", r.Name, err)
+		}
+
+		trust := r.Type == "github"
+		f, err := filter.New(filter.Rules{
+			StableOnly:           r.Filter.StableOnly,
+			TrustSourceStability: trust,
+			Include:              r.Filter.Include,
+			Exclude:              r.Filter.Exclude,
+			VersionPattern:       r.Filter.VersionPattern,
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("app: filter %s: %w", r.Name, err)
+		}
+		tasks = append(tasks, watcher.FeedTask{Name: r.Name, Source: src, Filter: f})
+	}
+	return tasks, st, nil
+}
+
+// newWatcher assembles a watcher for a config snapshot.
+func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
+	tasks, st, err := a.buildTasks(cfg)
+	if err != nil {
+		return nil, err
+	}
+	n := notifier.NewDesktop(a.show, a.log)
+	return watcher.New(tasks, st, n, watcher.Options{
+		Interval:         cfg.Poll.Interval.D(),
+		Timeout:          2 * time.Minute,
+		RunOnStart:       cfg.Poll.RunOnStart,
+		NotifyMode:       "digest",
+		FetchConcurrency: cfg.Poll.Concurrency,
+		FetchSpacing:     cfg.Poll.RequestSpacing.D(),
+	}, a.log), nil
+}
+
+// restartWatcher stops the current loop and starts a fresh one with the
+// latest config. It is called on startup and whenever settings change.
+func (a *App) restartWatcher() {
+	a.mu.Lock()
+	if a.cancel != nil {
+		a.cancel()
+	}
+	a.runID++
+	id := a.runID
+	cfg := a.cfg
+	a.mu.Unlock()
+
+	w, err := a.newWatcher(cfg)
+	if err != nil {
+		a.log.Error("start watcher", "err", err)
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.mu.Lock()
+	// A newer restart won the race; discard this one.
+	if id != a.runID {
+		a.mu.Unlock()
+		cancel()
+		return
+	}
+	a.cancel = cancel
+	a.mu.Unlock()
+
+	go func() {
+		if err := w.Run(ctx); err != nil {
+			a.log.Error("watcher stopped", "err", err)
+		}
+	}()
+}
+
+// CheckNow implements ui.Controller: it starts a one-off watcher cycle using
+// the current config, without disturbing the running loop.
+func (a *App) CheckNow() {
+	cfg := a.Config()
+	w, err := a.newWatcher(cfg)
+	if err != nil {
+		a.log.Error("check now", "err", err)
+		return
+	}
+	// Force a cycle even if run_on_start is false for the periodic loop.
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		if err := w.RunOnce(ctx); err != nil {
+			a.log.Error("manual check failed", "err", err)
+		}
+	}()
+}
+
+// UpsertRepo implements ui.Controller.
+func (a *App) UpsertRepo(r config.RepoConfig) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Repos = append([]config.RepoConfig(nil), a.cfg.Repos...)
+	found := false
+	for i := range next.Repos {
+		if next.Repos[i].Name == r.Name {
+			next.Repos[i] = r
+			found = true
+			break
+		}
+	}
+	if !found {
+		next.Repos = append(next.Repos, r)
+	}
+	a.mu.Unlock()
+
+	if err := next.Save(); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
+	return nil
+}
+
+// RemoveRepo implements ui.Controller.
+func (a *App) RemoveRepo(name string) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Repos = make([]config.RepoConfig, 0, len(a.cfg.Repos))
+	for _, r := range a.cfg.Repos {
+		if r.Name != name {
+			next.Repos = append(next.Repos, r)
+		}
+	}
+	a.mu.Unlock()
+
+	if err := next.Save(); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
+	return nil
+}
+
+// SetEnabled implements ui.Controller.
+func (a *App) SetEnabled(name string, enabled bool) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Repos = append([]config.RepoConfig(nil), a.cfg.Repos...)
+	found := false
+	for i := range next.Repos {
+		if next.Repos[i].Name == name {
+			next.Repos[i].Enabled = enabled
+			found = true
+			break
+		}
+	}
+	if !found {
+		a.mu.Unlock()
+		return fmt.Errorf("app: no such repo %q", name)
+	}
+	a.mu.Unlock()
+
+	if err := next.Save(); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
+	return nil
+}
+
+// SetTheme implements ui.Controller.
+func (a *App) SetTheme(t config.Theme) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Theme = t
+	a.mu.Unlock()
+
+	if err := next.Save(); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	ApplyTheme(t)
+	return nil
+}
+
+// SetInterval implements ui.Controller.
+func (a *App) SetInterval(d time.Duration) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Poll.Interval = config.Duration(d)
+	a.mu.Unlock()
+
+	if err := next.Save(); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
+	return nil
+}
