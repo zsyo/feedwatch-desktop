@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"feedwatch/internal/app"
-	"feedwatch/internal/config"
+	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
 )
 
@@ -18,11 +18,17 @@ import (
 var quitting bool
 
 func main() {
-	cfg, err := config.Load()
+	st, err := storage.Open()
 	if err != nil {
-		log.Fatalf("feedwatch: load config: %v", err)
+		log.Fatalf("feedwatch: open storage: %v", err)
 	}
-	a := app.New(cfg, nil, nil)
+	defer st.Close()
+	log.Printf("feedwatch: data file: %s", st.Path())
+
+	a, err := app.New(st, nil, nil)
+	if err != nil {
+		log.Fatalf("feedwatch: init app: %v", err)
+	}
 
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 

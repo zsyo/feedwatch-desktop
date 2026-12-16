@@ -1,0 +1,297 @@
+// Package storage persists the application's configuration and seen-release
+// state in a single SQLite database located in a data/ directory next to the
+// executable. Removing the app directory removes all of its data.
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	"feedwatch/internal/config"
+	"feedwatch/internal/domain"
+	"feedwatch/internal/store"
+)
+
+const (
+	dataDirName = "data"
+	dbFileName  = "feedwatch.db"
+
+	keyConfig       = "config"
+	keyInit         = "state_initialized"
+	keySchema       = "state_schema_version"
+	keyCreated      = "state_created_at"
+	keyUpdated      = "state_updated_at"
+)
+
+// Store owns the SQLite database and implements store.StateStore.
+type Store struct {
+	db   *sql.DB
+	path string
+}
+
+// Path returns the database file path.
+func (s *Store) Path() string { return s.path }
+
+// Open opens the database at <exe dir>/data/feedwatch.db, creating the
+// directory and schema as needed.
+func Open() (*Store, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("storage: executable path: %w", err)
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		return nil, fmt.Errorf("storage: resolve executable path: %w", err)
+	}
+	path := filepath.Join(filepath.Dir(exe), dataDirName, dbFileName)
+	return OpenAt(path)
+}
+
+// OpenAt opens a database at an explicit path. It is used by Open and by tests
+// that want a temporary location.
+func OpenAt(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, fmt.Errorf("storage: create data dir: %w", err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("storage: open database: %w", err)
+	}
+	// A single connection keeps writes serialized and avoids SQLITE_BUSY on
+	// concurrent access from the watcher and the UI.
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db, path: path}
+	if err := s.migrate(context.Background()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) migrate(ctx context.Context) error {
+	const schema = `
+CREATE TABLE IF NOT EXISTS kv (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS feed_state (
+    name          TEXT PRIMARY KEY,
+    etag          TEXT NOT NULL DEFAULT '',
+    last_modified TEXT NOT NULL DEFAULT '',
+    last_checked  TEXT NOT NULL DEFAULT '',
+    last_version  TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS seen_id (
+    feed    TEXT NOT NULL,
+    id      TEXT NOT NULL,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (feed, id)
+);
+CREATE INDEX IF NOT EXISTS seen_id_feed ON seen_id(feed);
+`
+	if _, err := s.db.ExecContext(ctx, schema); err != nil {
+		return fmt.Errorf("storage: migrate: %w", err)
+	}
+	return nil
+}
+
+// LoadConfig returns the stored configuration, or defaults when none exists.
+func (s *Store) LoadConfig() (config.Config, error) {
+	var raw string
+	err := s.db.QueryRow(`SELECT value FROM kv WHERE key = ?`, keyConfig).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		c := config.Default()
+		return c, c.Validate()
+	}
+	if err != nil {
+		return config.Config{}, fmt.Errorf("storage: load config: %w", err)
+	}
+	c := config.Default()
+	if err := json.Unmarshal([]byte(raw), &c); err != nil {
+		return config.Config{}, fmt.Errorf("storage: decode config: %w", err)
+	}
+	config.ApplyDefaults(&c)
+	if err := c.Validate(); err != nil {
+		return config.Config{}, err
+	}
+	return c, nil
+}
+
+// SaveConfig persists the configuration as a single JSON value.
+func (s *Store) SaveConfig(c config.Config) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	b, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("storage: encode config: %w", err)
+	}
+	_, err = s.db.Exec(`
+INSERT INTO kv(key, value) VALUES(?, ?)
+ON CONFLICT(key) DO UPDATE SET value = excluded.value`, keyConfig, string(b))
+	if err != nil {
+		return fmt.Errorf("storage: save config: %w", err)
+	}
+	return nil
+}
+
+// Load implements store.StateStore. A database with no state row yet returns
+// store.ErrNotFound, which the watcher treats as a first run.
+func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
+	var init string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM kv WHERE key = ?`, keyInit).Scan(&init)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.SeenState{}, store.ErrNotFound
+	}
+	if err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: load state marker: %w", err)
+	}
+
+	state := domain.SeenState{Feeds: make(map[string]*domain.FeedState)}
+	for _, item := range []struct {
+		key string
+		set func(string) error
+	}{
+		{keySchema, func(v string) error { state.SchemaVersion, err = strconv.Atoi(v); return err }},
+		{keyCreated, func(v string) error { state.CreatedAt, err = parseTime(v); return err }},
+		{keyUpdated, func(v string) error { state.UpdatedAt, err = parseTime(v); return err }},
+	} {
+		var v string
+		if err := s.db.QueryRowContext(ctx, `SELECT value FROM kv WHERE key = ?`, item.key).Scan(&v); err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: load %s: %w", item.key, err)
+		}
+		if err := item.set(v); err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: decode %s: %w", item.key, err)
+		}
+	}
+
+	rows, err := s.db.QueryContext(ctx, `SELECT name, etag, last_modified, last_checked, last_version FROM feed_state`)
+	if err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: list feeds: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, etag, modified, checked, version string
+		if err := rows.Scan(&name, &etag, &modified, &checked, &version); err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: scan feed: %w", err)
+		}
+		lastChecked, err := parseTime(checked)
+		if err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: decode last_checked: %w", err)
+		}
+		state.Feeds[name] = &domain.FeedState{
+			SeenIDs:      make(map[string]time.Time),
+			ETag:         etag,
+			LastModified: modified,
+			LastChecked:  lastChecked,
+			LastVersion:  version,
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: iterate feeds: %w", err)
+	}
+
+	seenRows, err := s.db.QueryContext(ctx, `SELECT feed, id, seen_at FROM seen_id`)
+	if err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: list seen ids: %w", err)
+	}
+	defer seenRows.Close()
+	for seenRows.Next() {
+		var feed, id, seenAt string
+		if err := seenRows.Scan(&feed, &id, &seenAt); err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: scan seen id: %w", err)
+		}
+		t, err := parseTime(seenAt)
+		if err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: decode seen_at: %w", err)
+		}
+		fs := state.Feeds[feed]
+		if fs == nil {
+			fs = &domain.FeedState{SeenIDs: make(map[string]time.Time)}
+			state.Feeds[feed] = fs
+		}
+		fs.SeenIDs[id] = t
+	}
+	if err := seenRows.Err(); err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: iterate seen ids: %w", err)
+	}
+	return state, nil
+}
+
+// Save implements store.StateStore. It replaces the whole state in one
+// transaction so a crash never leaves a half-written snapshot.
+func (s *Store) Save(ctx context.Context, state domain.SeenState) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("storage: begin save: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM seen_id`); err != nil {
+		return fmt.Errorf("storage: clear seen ids: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feed_state`); err != nil {
+		return fmt.Errorf("storage: clear feed state: %w", err)
+	}
+
+	meta := []struct{ key, value string }{
+		{keyInit, "1"},
+		{keySchema, strconv.Itoa(state.SchemaVersion)},
+		{keyCreated, formatTime(state.CreatedAt)},
+		{keyUpdated, formatTime(state.UpdatedAt)},
+	}
+	for _, m := range meta {
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO kv(key, value) VALUES(?, ?)
+ON CONFLICT(key) DO UPDATE SET value = excluded.value`, m.key, m.value); err != nil {
+			return fmt.Errorf("storage: write %s: %w", m.key, err)
+		}
+	}
+
+	for name, fs := range state.Feeds {
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO feed_state(name, etag, last_modified, last_checked, last_version)
+VALUES(?, ?, ?, ?, ?)`, name, fs.ETag, fs.LastModified, formatTime(fs.LastChecked), fs.LastVersion); err != nil {
+			return fmt.Errorf("storage: write feed %s: %w", name, err)
+		}
+		for id, seenAt := range fs.SeenIDs {
+			if _, err := tx.ExecContext(ctx, `
+INSERT INTO seen_id(feed, id, seen_at) VALUES(?, ?, ?)`, name, id, formatTime(seenAt)); err != nil {
+				return fmt.Errorf("storage: write seen id: %w", err)
+			}
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("storage: commit save: %w", err)
+	}
+	return nil
+}
+
+var _ store.StateStore = (*Store)(nil)
+
+func formatTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339Nano)
+}
+
+func parseTime(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	return time.Parse(time.RFC3339Nano, s)
+}

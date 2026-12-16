@@ -17,14 +17,14 @@ import (
 	"feedwatch/internal/source"
 	"feedwatch/internal/source/atom"
 	"feedwatch/internal/source/github"
-	"feedwatch/internal/store"
-	"feedwatch/internal/store/jsonfile"
+	"feedwatch/internal/storage"
 	"feedwatch/internal/watcher"
 )
 
 // App owns the running watcher and the application configuration.
 type App struct {
 	mu   sync.RWMutex
+	st   *storage.Store
 	cfg  config.Config
 	show notifier.ShowFunc
 	log  *slog.Logger
@@ -34,15 +34,22 @@ type App struct {
 }
 
 // New builds an App. show is the bubble callback supplied by the UI layer.
-func New(cfg config.Config, show notifier.ShowFunc, log *slog.Logger) *App {
+// Configuration is loaded from the SQLite store, falling back to defaults on
+// a fresh database.
+func New(st *storage.Store, show notifier.ShowFunc, log *slog.Logger) (*App, error) {
 	if log == nil {
 		log = slog.Default()
 	}
+	cfg, err := st.LoadConfig()
+	if err != nil {
+		return nil, fmt.Errorf("app: load config: %w", err)
+	}
 	return &App{
+		st:   st,
 		cfg:  cfg,
 		show: show,
 		log:  log,
-	}
+	}, nil
 }
 
 // SetShow installs the bubble presentation callback. It must be called before
@@ -84,17 +91,9 @@ func (a *App) Repos() []config.RepoConfig {
 	return append([]config.RepoConfig(nil), a.cfg.Repos...)
 }
 
-// buildTasks converts repo config into watcher tasks and a state store.
-func (a *App) buildTasks(cfg config.Config) ([]watcher.FeedTask, store.StateStore, error) {
-	statePath, err := config.StatePath()
-	if err != nil {
-		return nil, nil, err
-	}
-	st, err := jsonfile.New(store.StoreSpec{Type: "jsonfile", Path: statePath}, a.log)
-	if err != nil {
-		return nil, nil, fmt.Errorf("app: state store: %w", err)
-	}
-
+// buildTasks converts repo config into watcher tasks. State persistence is
+// handled by the shared SQLite store passed to the watcher.
+func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 	baseOpts := map[string]string{
 		"http_timeout":     cfg.HTTP.Timeout.String(),
 		"retry_max":        strconv.Itoa(cfg.HTTP.RetryMax),
@@ -128,7 +127,8 @@ func (a *App) buildTasks(cfg config.Config) ([]watcher.FeedTask, store.StateStor
 			Options: opts,
 		}, a.log)
 		if err != nil {
-			return nil, nil, fmt.Errorf("app: source %s: %w", r.Name, err)
+			a.log.Error("build source", "feed", r.Name, "err", err)
+			continue
 		}
 
 		trust := r.Type == "github"
@@ -140,21 +140,19 @@ func (a *App) buildTasks(cfg config.Config) ([]watcher.FeedTask, store.StateStor
 			VersionPattern:       r.Filter.VersionPattern,
 		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("app: filter %s: %w", r.Name, err)
+			a.log.Error("build filter", "feed", r.Name, "err", err)
+			continue
 		}
 		tasks = append(tasks, watcher.FeedTask{Name: r.Name, Source: src, Filter: f})
 	}
-	return tasks, st, nil
+	return tasks
 }
 
 // newWatcher assembles a watcher for a config snapshot.
 func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
-	tasks, st, err := a.buildTasks(cfg)
-	if err != nil {
-		return nil, err
-	}
+	tasks := a.buildTasks(cfg)
 	n := notifier.NewDesktop(a.show, a.log)
-	return watcher.New(tasks, st, n, watcher.Options{
+	return watcher.New(tasks, a.st, n, watcher.Options{
 		Interval:         cfg.Poll.Interval.D(),
 		Timeout:          2 * time.Minute,
 		RunOnStart:       cfg.Poll.RunOnStart,
@@ -236,7 +234,7 @@ func (a *App) UpsertRepo(r config.RepoConfig) error {
 	}
 	a.mu.Unlock()
 
-	if err := next.Save(); err != nil {
+	if err := a.st.SaveConfig(next); err != nil {
 		return err
 	}
 	a.mu.Lock()
@@ -258,7 +256,7 @@ func (a *App) RemoveRepo(name string) error {
 	}
 	a.mu.Unlock()
 
-	if err := next.Save(); err != nil {
+	if err := a.st.SaveConfig(next); err != nil {
 		return err
 	}
 	a.mu.Lock()
@@ -287,7 +285,7 @@ func (a *App) SetEnabled(name string, enabled bool) error {
 	}
 	a.mu.Unlock()
 
-	if err := next.Save(); err != nil {
+	if err := a.st.SaveConfig(next); err != nil {
 		return err
 	}
 	a.mu.Lock()
@@ -304,7 +302,7 @@ func (a *App) SetTheme(t config.Theme) error {
 	next.Theme = t
 	a.mu.Unlock()
 
-	if err := next.Save(); err != nil {
+	if err := a.st.SaveConfig(next); err != nil {
 		return err
 	}
 	a.mu.Lock()
@@ -321,7 +319,7 @@ func (a *App) SetInterval(d time.Duration) error {
 	next.Poll.Interval = config.Duration(d)
 	a.mu.Unlock()
 
-	if err := next.Save(); err != nil {
+	if err := a.st.SaveConfig(next); err != nil {
 		return err
 	}
 	a.mu.Lock()

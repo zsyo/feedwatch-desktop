@@ -1,22 +1,15 @@
-// Package config loads, defaults and validates the desktop application's
-// settings. It stores JSON under the OS user config directory and has no
-// dependency on any other internal package.
+// Package config defines the desktop application's settings data model,
+// defaults and validation. Persistence lives in internal/storage; this
+// package has no dependency on any other internal package.
 package config
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
-
-// AppDir is the name of the folder, under the OS user config directory, that
-// holds the desktop app's config and state.
-const AppDir = "feedwatch-desktop"
 
 // Theme selects the application appearance. "auto" follows the system.
 type Theme string
@@ -28,7 +21,7 @@ const (
 )
 
 // Duration is a time.Duration that reads and writes as a string such as
-// "30m" or "100ms" in JSON, so the file stays readable and editable.
+// "30m" or "100ms" in JSON.
 type Duration time.Duration
 
 func (d Duration) D() time.Duration { return time.Duration(d) }
@@ -122,65 +115,8 @@ func Default() Config {
 	}
 }
 
-// DataDir returns the folder used for config and state, creating it.
-func DataDir() (string, error) {
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("config: user config dir: %w", err)
-	}
-	dir := filepath.Join(base, AppDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", fmt.Errorf("config: create data dir: %w", err)
-	}
-	return dir, nil
-}
-
-// ConfigPath returns the path of config.json.
-func ConfigPath() (string, error) {
-	dir, err := DataDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "config.json"), nil
-}
-
-// StatePath returns the path of state.json (the seen-release store).
-func StatePath() (string, error) {
-	dir, err := DataDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "state.json"), nil
-}
-
-// Load reads config.json. A missing file returns defaults without an error,
-// so a fresh install opens with a usable configuration.
-func Load() (Config, error) {
-	path, err := ConfigPath()
-	if err != nil {
-		return Config{}, err
-	}
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		c := Default()
-		return c, c.Validate()
-	}
-	if err != nil {
-		return Config{}, fmt.Errorf("config: read %s: %w", path, err)
-	}
-	c := Default()
-	if err := json.Unmarshal(b, &c); err != nil {
-		return Config{}, fmt.Errorf("config: decode %s: %w", path, err)
-	}
-	applyDefaults(&c)
-	if err := c.Validate(); err != nil {
-		return Config{}, err
-	}
-	return c, nil
-}
-
-// applyDefaults fills zero values that a hand-edited or older file omitted.
-func applyDefaults(c *Config) {
+// ApplyDefaults fills zero values that a legacy or hand-edited record omitted.
+func ApplyDefaults(c *Config) {
 	d := Default()
 	if c.Theme == "" {
 		c.Theme = d.Theme
@@ -216,39 +152,6 @@ func applyDefaults(c *Config) {
 	}
 }
 
-// Save writes config.json atomically (temp file + rename).
-func (c Config) Save() error {
-	if err := c.Validate(); err != nil {
-		return err
-	}
-	path, err := ConfigPath()
-	if err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return fmt.Errorf("config: encode: %w", err)
-	}
-	b = append(b, '\n')
-	tmp, err := os.CreateTemp(filepath.Dir(path), "config-*.tmp")
-	if err != nil {
-		return fmt.Errorf("config: temp file: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return fmt.Errorf("config: write: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("config: close: %w", err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("config: rename: %w", err)
-	}
-	return nil
-}
-
 // Validate checks the configuration for contradictions.
 func (c Config) Validate() error {
 	switch c.Theme {
@@ -282,44 +185,4 @@ func (c Config) Validate() error {
 		}
 	}
 	return nil
-}
-
-// RepoNames returns the configured repo names in a stable order.
-func (c Config) RepoNames() []string {
-	names := make([]string, 0, len(c.Repos))
-	for _, r := range c.Repos {
-		names = append(names, r.Name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-// UpsertRepo adds or replaces a repo by name and persists the result.
-func (c *Config) UpsertRepo(r RepoConfig) error {
-	name := strings.TrimSpace(r.Name)
-	r.Name = name
-	found := false
-	for i := range c.Repos {
-		if c.Repos[i].Name == name {
-			c.Repos[i] = r
-			found = true
-			break
-		}
-	}
-	if !found {
-		c.Repos = append(c.Repos, r)
-	}
-	return c.Save()
-}
-
-// RemoveRepo deletes a repo by name and persists the result.
-func (c *Config) RemoveRepo(name string) error {
-	out := c.Repos[:0]
-	for _, r := range c.Repos {
-		if r.Name != name {
-			out = append(out, r)
-		}
-	}
-	c.Repos = out
-	return c.Save()
 }
