@@ -55,6 +55,15 @@ var (
 	fallbackCoreRe   = regexp.MustCompile(`\d+(?:\.\d+)+`)
 	harmlessSuffixRe = regexp.MustCompile(`^[\s\])}>,;]*$`)
 	trimTokenCutset  = "[](){}<>,;\"'"
+
+	prereleaseTokenRe = regexp.MustCompile(
+		`(?i)(?:[-._](?:rc|alpha|beta|pre|preview|dev|nightly|snapshot|canary)\d*|` +
+			`(?:rc|alpha|beta|pre|preview|dev|nightly|snapshot|canary)\d+$|[ab]\d+$)`,
+	)
+	prereleaseMetaRe = regexp.MustCompile(
+		`(?i)(?:^|[^a-z0-9])(?:rc|alpha|beta|pre|preview|dev|nightly|snapshot|canary)\d*(?:[^a-z0-9]|$)`,
+	)
+	mentionRe = regexp.MustCompile(`@[A-Za-z0-9_.-]+`)
 )
 
 type Filter interface {
@@ -67,6 +76,7 @@ type compiled struct {
 	trustSourceStability bool
 	versionRe            *regexp.Regexp
 	include              []*regexp.Regexp
+	defaultExclude       []*regexp.Regexp
 	exclude              []*regexp.Regexp
 }
 
@@ -100,12 +110,11 @@ func New(r Rules) (Filter, error) {
 	// When stable_only is false the user wants every entry, so only explicit
 	// custom excludes apply; the built-in prerelease patterns are informational
 	// (they still drive Release.IsStable) rather than filtering.
-	var excludePatterns []string
+	var defaultExclude []*regexp.Regexp
 	if r.StableOnly {
-		excludePatterns = append(excludePatterns, defaultExcludePatterns...)
+		defaultExclude = defaultExcludeRe
 	}
-	excludePatterns = append(excludePatterns, r.Exclude...)
-	exclude, err := compileAll(excludePatterns, "exclude")
+	exclude, err := compileAll(r.Exclude, "exclude")
 	if err != nil {
 		return nil, err
 	}
@@ -114,8 +123,15 @@ func New(r Rules) (Filter, error) {
 		trustSourceStability: r.TrustSourceStability,
 		versionRe:            versionRe,
 		include:              include,
+		defaultExclude:       defaultExclude,
 		exclude:              exclude,
 	}, nil
+}
+
+// withoutMentions removes @author handles so a handle such as "@dev" is not
+// mistaken for a prerelease marker.
+func withoutMentions(title string) string {
+	return mentionRe.ReplaceAllString(title, "")
 }
 
 // extractCore finds the last numeric version triple in a title and returns the
@@ -128,7 +144,7 @@ func extractCore(title string) (core string, start, end int, ok bool) {
 	}
 	m := matches[len(matches)-1]
 	core = title[m[2]:m[3]]
-	if !harmlessSuffixRe.MatchString(title[m[1]:]) {
+	if !stableVersion(title, m) {
 		return core, m[0], m[1], false
 	}
 	return core, m[0], m[1], true
@@ -141,8 +157,9 @@ func looksStable(title string) bool {
 	if !ok {
 		return false
 	}
+	metaTitle := withoutMentions(title)
 	for _, re := range defaultExcludeRe {
-		if re.MatchString(title) {
+		if re.MatchString(metaTitle) {
 			return false
 		}
 	}
@@ -172,6 +189,27 @@ func displayVersion(title string, matchStart, matchEnd int) string {
 	return strings.Trim(title[start:end], trimTokenCutset)
 }
 
+// stableVersion reports whether the matched version looks like a stable
+// release. Release titles may carry trailing metadata after the version, such
+// as Node.js's "(LTS), @author", which is accepted unless the version token
+// or metadata names a prerelease.
+func stableVersion(title string, m []int) bool {
+	token := displayVersion(title, m[0], m[1])
+	if prereleaseTokenRe.MatchString(token) {
+		return false
+	}
+	after := title[m[1]:]
+	if harmlessSuffixRe.MatchString(after) {
+		return true
+	}
+	first, _ := utf8.DecodeRuneInString(after)
+	if !unicode.IsSpace(first) && first != ',' && first != '(' && first != '[' && first != '-' && first != '—' {
+		return false
+	}
+	meta := mentionRe.ReplaceAllString(after, "")
+	return !prereleaseMetaRe.MatchString(meta)
+}
+
 func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
 	title := strings.TrimSpace(r.Title)
 	if title == "" {
@@ -187,7 +225,7 @@ func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
 	}
 	if len(matches) > 0 {
 		m := matches[len(matches)-1]
-		if f.stableOnly && !harmlessSuffixRe.MatchString(title[m[1]:]) {
+		if f.stableOnly && !stableVersion(title, m) {
 			return r, false
 		}
 		if len(m) >= 4 {
@@ -206,6 +244,12 @@ func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
 		r.Version = title
 	}
 
+	metaTitle := withoutMentions(title)
+	for _, re := range f.defaultExclude {
+		if re.MatchString(metaTitle) {
+			return r, false
+		}
+	}
 	for _, re := range f.exclude {
 		if re.MatchString(title) {
 			return r, false

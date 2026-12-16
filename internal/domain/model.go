@@ -5,8 +5,9 @@ package domain
 import "time"
 
 // SchemaVersion allows the state file format to evolve without breaking
-// existing deployments.
-const SchemaVersion = 1
+// existing deployments. Version 2 invalidates cached validators once after
+// the stable-release filter began accepting trailing release metadata.
+const SchemaVersion = 2
 
 // Release is one entry from a release feed, normalised into a common shape.
 // ID is the deduplication key (the Atom <id> when available) and must be

@@ -132,6 +132,11 @@ func TestRealWorldGitHubReleaseTitles(t *testing.T) {
 		{"v3.16.0a1", "", "", false},
 		{"Python 3.10 end of life", "", "", false},
 		{"1.99.0-beta.1", "", "", false},
+		{"2026-11-25, Version 24.10.0 (LTS), @ruyadorno", "24.10.0", "24.10.0", true},
+		{"2026-12-08, Version 26.15.0 (Current), @aduh95", "26.15.0", "26.15.0", true},
+		{"2026-12-09, Version 27.0.0-alpha.0.3.0 (Alpha), @aduh95", "", "", false},
+		{"2026-12-09, Version 27.0.0-alpha.0.3.0, @aduh95", "", "", false},
+		{"Release 1.2.3 (LTS), @dev", "1.2.3", "1.2.3", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.title, func(t *testing.T) {

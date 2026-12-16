@@ -449,6 +449,23 @@ func Test304KeepsSeenIDsAndValidators(t *testing.T) {
 	}
 }
 
+func TestSchemaUpgradeClearsValidatorsOnce(t *testing.T) {
+	st := existingStore("id-v1")
+	st.state.SchemaVersion = 1
+	n := &recordingNotifier{}
+	w := newWatcher(st, n, "digest", stableTask("golang/go",
+		step{result: source.Result{NotModified: true}},
+	))
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	fs := st.state.Feeds["golang/go"]
+	if fs.ETag != "" || st.state.SchemaVersion != domain.SchemaVersion {
+		t.Errorf("upgrade must clear validators and bump schema: schema=%d etag=%q",
+			st.state.SchemaVersion, fs.ETag)
+	}
+}
+
 func TestCorruptedStateIsNeverTreatedAsFirstRun(t *testing.T) {
 	st := &memStore{loadErr: errors.New("decode error")}
 	n := &recordingNotifier{}

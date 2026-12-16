@@ -116,6 +116,16 @@ func (w *Watcher) RunOnce(ctx context.Context) error {
 	if state.Feeds == nil {
 		state.Feeds = make(map[string]*domain.FeedState)
 	}
+	// Older caches may have dropped releases that the current stable-version
+	// rules accept (for example Node.js titles with trailing metadata). Drop
+	// validators once so the next poll refills their release lists.
+	if state.SchemaVersion < domain.SchemaVersion {
+		for _, fs := range state.Feeds {
+			fs.ETag = ""
+			fs.LastModified = ""
+		}
+		state.SchemaVersion = domain.SchemaVersion
+	}
 	// Releases cached before Message existed only carry the truncated Summary.
 	// Drop validators once so the next fetch refills them with full messages.
 	for _, fs := range state.Feeds {
