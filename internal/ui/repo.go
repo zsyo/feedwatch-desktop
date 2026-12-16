@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -19,7 +21,7 @@ func iconButton(glyph rune, tip string, color s.Color, onClick func()) ui.Elemen
 
 // repoListItem renders one subscription in the left list of the "my
 // subscriptions" page. Clicking it selects the subscription on the right.
-func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect func(string)) {
+func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect func(string), lastChecked *ui.Signal[map[string]time.Time]) {
 	ui.Column().Style(s.Of(
 		repoItemStyle,
 		s.Dynamic(func() s.Attr {
@@ -40,9 +42,19 @@ func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect fun
 				))
 			}
 		})
-		ui.Text(typeLabel(r.Type) + " · " + r.URL).Style(s.Of(
-			s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true),
-		))
+		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
+			ui.Text(typeLabel(r.Type)).Style(s.Of(
+				s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
+			))
+			ui.Box().Style(s.Grow(1))
+			ui.Text(func() string {
+				t := lastChecked.Get()[r.Name]
+				if t.IsZero() {
+					return "未检查"
+				}
+				return "最后检查 " + t.Local().Format("01-02 15:04")
+			}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)))
+		})
 	})
 }
 

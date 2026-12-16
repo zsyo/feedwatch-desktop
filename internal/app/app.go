@@ -161,6 +161,26 @@ func (a *App) LatestReleaseTimes() map[string]time.Time {
 	return out
 }
 
+// LastCheckedTimes returns when each feed was last checked successfully.
+func (a *App) LastCheckedTimes() map[string]time.Time {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	state, err := a.st.Load(ctx)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			a.log.Error("load last checked times", "err", err)
+		}
+		return nil
+	}
+	out := make(map[string]time.Time, len(state.Feeds))
+	for name, fs := range state.Feeds {
+		if !fs.LastChecked.IsZero() {
+			out[name] = fs.LastChecked
+		}
+	}
+	return out
+}
+
 // buildTasks converts repo config into watcher tasks. State persistence is
 // handled by the shared SQLite store passed to the watcher.
 func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {

@@ -31,6 +31,7 @@ type Controller interface {
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	LatestReleaseTimes() map[string]time.Time
+	LastCheckedTimes() map[string]time.Time
 	OnUpdate(fn func())
 }
 
@@ -235,6 +236,9 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		latestTimes := ui.NewSignalFunc(map[string]time.Time{}, func(a, b map[string]time.Time) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		lastChecked := ui.NewSignalFunc(map[string]time.Time{}, func(a, b map[string]time.Time) bool {
+			return reflect.DeepEqual(a, b)
+		})
 		filter := ui.NewSignal("")
 		sortField := ui.NewSignal("updated") // name | sub | updated
 		sortDir := ui.NewSignal("desc")      // asc | desc
@@ -305,6 +309,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			syncEnabled()
 			refreshSnapshot()
 			latestTimes.Set(ctrl.LatestReleaseTimes())
+			lastChecked.Set(ctrl.LastCheckedTimes())
 		}
 		selectRepo := func(name string) {
 			selected.Set(name)
@@ -317,6 +322,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		syncEnabled()
 		refreshSnapshot()
 		latestTimes.Set(ctrl.LatestReleaseTimes())
+		lastChecked.Set(ctrl.LastCheckedTimes())
 
 		visible := ui.NewMemoFunc(func() []config.RepoConfig {
 			list := append([]config.RepoConfig(nil), repos.Get()...)
@@ -467,7 +473,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
 								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
 									ui.For(visible, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
-										repoListItem(r, selected, selectRepo)
+										repoListItem(r, selected, selectRepo, lastChecked)
 									})
 								})
 							})
