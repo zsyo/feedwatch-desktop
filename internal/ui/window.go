@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/assets"
+	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
 )
 
@@ -26,6 +27,12 @@ type Controller interface {
 	SetInterval(time.Duration) error
 	CheckNow()
 }
+
+const (
+	pageSubs     = "subs"
+	pageCatalog  = "catalog"
+	pageSettings = "settings"
+)
 
 // Shared style bundles give the whole app a consistent, modern look. Palette
 // tokens make both themes work without per-widget branching.
@@ -41,6 +48,19 @@ var (
 		s.MaxWidth(860),
 	)
 
+	sidebarStyle = s.Of(
+		s.Width(208), s.NoShrink(true), s.Height(s.Fill),
+		s.Padding(14, 12), s.Gap(6),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+
+	navItemStyle = s.Of(
+		s.Width(s.Fill), s.Gap(10), s.Align(s.Center),
+		s.Padding(10, 12), s.Radius(9), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+
 	cardStyle = s.Of(
 		s.Width(s.Fill),
 		s.Padding(20),
@@ -51,7 +71,7 @@ var (
 		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.05)}),
 	)
 
-	headlineStyle = s.Of(s.FontSize(26), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
+	headlineStyle = s.Of(s.FontSize(24), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
 	subStyle      = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 	sectionStyle  = s.Of(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
 
@@ -91,10 +111,28 @@ func themeName(v string) string {
 	}
 }
 
+// navItem is one clickable sidebar row. The chosen item is highlighted via a
+// dynamic style that follows the page signal.
+func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
+	ui.Row().Style(s.Of(
+		navItemStyle,
+		s.Dynamic(func() s.Attr {
+			if page.Get() != id {
+				return s.Attr{}
+			}
+			return s.Of(s.Background(s.Palette.Selection), s.TextColor(s.Palette.Accent))
+		}),
+	)).OnClick(func() { page.Set(id) }).Children(func() {
+		iconText(glyph, 17, s.Palette.Accent)
+		ui.Text(label).Style(s.Of(s.FontSize(14), s.NoWrap(true)))
+	})
+}
+
 // NewMainView builds the main window's view. The view runs once; signals keep
-// the repo list and settings reactive afterwards.
+// the pages reactive afterwards.
 func NewMainView(ctrl Controller, cfg config.Config) func() {
 	return func() {
+		page := ui.NewSignal(pageSubs)
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)
 		})
@@ -181,70 +219,110 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			c.Toast("已保存，设置将在下一轮生效")
 		}
 
-		ui.ScrollView().Style(pageStyle).Children(func() {
-			ui.Column().Style(contentStyle).Children(func() {
-				// Header
-				ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
-					ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-						ui.Text("FeedWatch").Style(headlineStyle)
-						ui.Text("监听 GitHub 仓库的 Releases，第一时间收到桌面通知").Style(subStyle)
-					})
-					ui.PrimaryButton("立即检查").Style(primaryBtn).OnClick(func() {
-						ctrl.CheckNow()
-						ui.Current().Toast("已开始检查")
-					})
-				})
+		categories, err := catalog.Load()
+		if err != nil {
+			log.Println("catalog:", err)
+			categories = nil
+		}
 
-				// Repos card
-				ui.Column().Style(cardStyle).Children(func() {
-					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
+		subsPage := func() {
+			ui.ScrollView().Style(pageStyle).Children(func() {
+				ui.Column().Style(contentStyle).Children(func() {
+					// Header
+					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
 						ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-							ui.Text("监听的仓库").Style(sectionStyle)
-							ui.Textf("%d 个仓库", repoCount).Style(subStyle)
+							ui.Text("我的订阅").Style(headlineStyle)
+							ui.Text("管理正在监听的 GitHub Releases 与 Atom 订阅源").Style(subStyle)
 						})
-						ui.Button("+ 添加仓库").Style(primaryBtn).OnClick(openNew)
+						ui.PrimaryButton("立即检查").Style(primaryBtn).OnClick(func() {
+							ctrl.CheckNow()
+							ui.Current().Toast("已开始检查")
+						})
 					})
 
-					ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
-						ui.Text("还没有仓库。点击「添加仓库」开始监听。").Style(
-							s.Of(s.TextColor(s.Palette.TextMuted), s.Padding(18, 4)),
-						)
-					}, func() {
-						ui.List(repos, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig, _ ui.ListRow) {
-							repoRow(ctrl, refresh, openEdit, r)
-						}).RowHeight(62).Label("仓库列表").Style(s.Width(s.Fill))
-					})
+					// Repos card
+					ui.Column().Style(cardStyle).Children(func() {
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
+							ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+								ui.Text("监听的仓库").Style(sectionStyle)
+								ui.Textf("%d 个仓库", repoCount).Style(subStyle)
+							})
+							ui.Button("+ 添加仓库").Style(primaryBtn).OnClick(openNew)
+						})
 
-					ui.Show(formOpen, func() {
-						repoForm(ctrl, refresh, formOpen, formEdit, fName, fType, fURL, fToken, fScope, fStable, formErr, saveForm)
+						ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
+							ui.Text("还没有订阅。点击「添加仓库」或在「订阅中心」一键订阅。").Style(
+								s.Of(s.TextColor(s.Palette.TextMuted), s.Padding(18, 4)),
+							)
+						}, func() {
+							ui.List(repos, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig, _ ui.ListRow) {
+								repoRow(ctrl, refresh, openEdit, r)
+							}).RowHeight(62).Label("仓库列表").Style(s.Width(s.Fill))
+						})
+
+						ui.Show(formOpen, func() {
+							repoForm(ctrl, refresh, formOpen, formEdit, fName, fType, fURL, fToken, fScope, fStable, formErr, saveForm)
+						})
 					})
 				})
+			})
+		}
 
-				// Settings card
-				ui.Column().Style(cardStyle).Children(func() {
-					ui.Text("偏好设置").Style(sectionStyle)
-					ui.Form(func() {
-						ui.Field("主题", func() {
-							ui.SelectNamed(theme, themeOptions, themeName).OnChange(func() {
-								if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
-									ui.Current().Toast("主题设置失败: " + err.Error())
-								}
+		settingsPage := func() {
+			ui.ScrollView().Style(pageStyle).Children(func() {
+				ui.Column().Style(contentStyle).Children(func() {
+					ui.Text("设置中心").Style(headlineStyle)
+					ui.Text("偏好设置与轮询参数").Style(subStyle)
+
+					ui.Column().Style(cardStyle).Children(func() {
+						ui.Text("偏好设置").Style(sectionStyle)
+						ui.Form(func() {
+							ui.Field("主题", func() {
+								ui.SelectNamed(theme, themeOptions, themeName).OnChange(func() {
+									if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
+										ui.Current().Toast("主题设置失败: " + err.Error())
+									}
+								})
+							})
+							ui.Field("检查间隔", func() {
+								ui.Select(interval, intervalOptions).OnChange(func() {
+									d, err := time.ParseDuration(interval.Get())
+									if err != nil {
+										return
+									}
+									if err := ctrl.SetInterval(d); err != nil {
+										ui.Current().Toast("轮询间隔设置失败: " + err.Error())
+									}
+								})
 							})
 						})
-						ui.Field("检查间隔", func() {
-							ui.Select(interval, intervalOptions).OnChange(func() {
-								d, err := time.ParseDuration(interval.Get())
-								if err != nil {
-									return
-								}
-								if err := ctrl.SetInterval(d); err != nil {
-									ui.Current().Toast("轮询间隔设置失败: " + err.Error())
-								}
-							})
-						})
+						ui.Text("间隔越短越及时，但会增加对 GitHub 的请求量。").Style(subStyle)
 					})
-					ui.Text("间隔越短越及时，但会增加对 GitHub 的请求量。").Style(subStyle)
 				})
+			})
+		}
+
+		ui.Row().Style(pageStyle).Children(func() {
+			// Sidebar
+			ui.Column().Style(sidebarStyle).Children(func() {
+				ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Padding(8, 10, 16, 10))).Children(func() {
+					iconText(iconGithub, 22, s.Palette.Accent)
+					ui.Text("FeedWatch").Style(s.Of(s.FontWeight(s.Bold), s.FontSize(16), s.TextColor(s.Palette.Text)))
+				})
+				navItem(page, pageSubs, iconCollection, "我的订阅")
+				navItem(page, pageCatalog, iconShop, "订阅中心")
+				navItem(page, pageSettings, iconGear, "设置中心")
+			})
+
+			// Content region
+			ui.Column().Style(s.Of(s.Grow(1), s.Height(s.Fill))).Children(func() {
+				ui.Show(func() bool { return page.Get() == pageSubs }, subsPage)
+				ui.Show(func() bool { return page.Get() == pageCatalog }, func() {
+					ui.ScrollView().Style(pageStyle).Children(func() {
+						catalogView(ctrl, repos, categories)
+					})
+				})
+				ui.Show(func() bool { return page.Get() == pageSettings }, settingsPage)
 			})
 		})
 	}
@@ -254,10 +332,10 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 func NewMainWindow(ctrl Controller, cfg config.Config) *mygo.Window {
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     "FeedWatch",
-		Width:     860,
-		Height:    620,
-		MinWidth:  640,
-		MinHeight: 460,
+		Width:     920,
+		Height:    640,
+		MinWidth:  720,
+		MinHeight: 500,
 		Content:   ui.View(NewMainView(ctrl, cfg)),
 	})
 	if err := win.SetIcon(assets.WindowIcon()); err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"feedwatch/internal/app"
+	"feedwatch/internal/assets"
 	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
 )
@@ -49,6 +50,11 @@ func main() {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 
 	mygo.App.WhenReady(func() {
+		// The icon font must be registered before any view renders glyphs.
+		if err := assets.RegisterIconFont(); err != nil {
+			log.Printf("feedwatch: register icon font: %v", err)
+		}
+
 		var win *mygo.Window
 
 		showWindow := func() {
