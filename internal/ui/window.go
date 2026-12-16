@@ -143,6 +143,9 @@ var (
 	)
 
 	primaryBtn = s.Of(s.Radius(8))
+
+	settingsSelectStyle   = s.Of(s.Width(180))
+	settingsInputRowStyle = s.Of(s.Width(360), s.NoShrink(true), s.Gap(8), s.Align(s.Center))
 )
 
 var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
@@ -736,93 +739,81 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 
 					ui.Column().Style(cardStyle).Children(func() {
 						ui.Text("偏好设置").Style(sectionStyle)
-						ui.Form(func() {
-							ui.Field("主题", func() {
-								ui.SelectNamed(theme, themeOptions, themeName).OnChange(func() {
-									if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
-										ui.Current().Toast("主题设置失败: " + err.Error())
-									}
-								})
+						settingRow("主题", "选择浅色、深色或跟随系统", func() {
+							ui.SelectNamed(theme, themeOptions, themeName).Style(settingsSelectStyle).Label("主题").OnChange(func() {
+								if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
+									ui.Current().Toast("主题设置失败: " + err.Error())
+								}
 							})
-							ui.Field("检查间隔", func() {
-								ui.Select(interval, intervalOptions).OnChange(func() {
-									d, err := time.ParseDuration(interval.Get())
-									if err != nil {
-										return
-									}
-									if err := ctrl.SetInterval(d); err != nil {
-										ui.Current().Toast("轮询间隔设置失败: " + err.Error())
-									}
-								})
-							})
-							ui.Field("开机自启", func() {
-								ui.Switch(openAtLogin, "").Label("开启或关闭开机自启").OnChange(func() {
-									if err := ctrl.SetOpenAtLogin(openAtLogin.Get()); err != nil {
-										openAtLogin.Set(ctrl.OpenAtLogin())
-										ui.Current().Toast("开机自启设置失败: " + err.Error())
-									}
-								})
-							}).Description("登录系统后自动启动 FeedWatch")
 						})
-						ui.Text("间隔越短越及时，但会增加对 GitHub 的请求量。").Style(subStyle)
+						settingRow("检查间隔", "间隔越短越及时，但会增加对 GitHub 的请求量。", func() {
+							ui.Select(interval, intervalOptions).Style(settingsSelectStyle).Label("检查间隔").OnChange(func() {
+								d, err := time.ParseDuration(interval.Get())
+								if err != nil {
+									return
+								}
+								if err := ctrl.SetInterval(d); err != nil {
+									ui.Current().Toast("轮询间隔设置失败: " + err.Error())
+								}
+							})
+						})
+						settingRow("开机自启", "登录系统后自动启动 FeedWatch", func() {
+							ui.Switch(openAtLogin, "").OnChange(func() {
+								if err := ctrl.SetOpenAtLogin(openAtLogin.Get()); err != nil {
+									openAtLogin.Set(ctrl.OpenAtLogin())
+									ui.Current().Toast("开机自启设置失败: " + err.Error())
+								}
+							}).Label("开机自启")
+						})
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
 						ui.Text("通知设置").Style(sectionStyle)
-						ui.Form(func() {
-							ui.Field("通知展示时长", func() {
-								ui.Select(notifyDuration, notifyDurationOptions).OnChange(func() {
-									d, err := time.ParseDuration(notifyDuration.Get())
-									if err != nil {
-										return
-									}
-									if err := ctrl.SetNotifyDuration(d); err != nil {
-										ui.Current().Toast("通知展示时长设置失败: " + err.Error())
-									}
-								})
+						settingRow("通知展示时长", "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。", func() {
+							ui.Select(notifyDuration, notifyDurationOptions).Style(settingsSelectStyle).Label("通知展示时长").OnChange(func() {
+								d, err := time.ParseDuration(notifyDuration.Get())
+								if err != nil {
+									return
+								}
+								if err := ctrl.SetNotifyDuration(d); err != nil {
+									ui.Current().Toast("通知展示时长设置失败: " + err.Error())
+								}
 							})
 						})
-						ui.Text("鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。").Style(subStyle)
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
 						ui.Text("网络代理").Style(sectionStyle)
-						ui.Form(func() {
-							ui.Field("代理地址", func() {
-								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
-									input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080").OnSubmit(saveProxy)
-									input.Style(s.Grow(1))
-									ui.Button("保存").Style(primaryBtn).OnClick(saveProxy)
-								})
+						settingRow("代理地址", "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。", func() {
+							ui.Row().Style(settingsInputRowStyle).Children(func() {
+								input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080").OnSubmit(saveProxy)
+								input.Label("代理地址")
+								input.Style(s.Grow(1))
+								ui.Button("保存").Style(primaryBtn).OnClick(saveProxy)
 							})
-						})
-						ui.Text("支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。").Style(subStyle)
-						ui.Text(func() string {
+						}, func() string {
 							if savedProxy.Get() == "" {
 								return "当前状态：未配置代理"
 							}
 							return "当前状态：使用代理 " + savedProxy.Get()
-						}).Style(subStyle)
+						})
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
 						ui.Text("GitHub 全局配置").Style(sectionStyle)
-						ui.Form(func() {
-							ui.Field("GitHub Token", func() {
-								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
-									input := ui.TextInput(tokenDraft).Placeholder("ghp_...，留空则不使用认证").Password(true).OnSubmit(saveToken)
-									input.Style(s.Grow(1))
-									ui.Button("保存").Style(primaryBtn).OnClick(saveToken)
-								})
+						settingRow("GitHub Token", "订阅未单独填写 Token 时使用此 Token 查询，用于提高 GitHub API 限额；单个订阅填写的 Token 优先。", func() {
+							ui.Row().Style(settingsInputRowStyle).Children(func() {
+								input := ui.TextInput(tokenDraft).Placeholder("ghp_...，留空则不使用认证").Password(true).OnSubmit(saveToken)
+								input.Label("GitHub Token")
+								input.Style(s.Grow(1))
+								ui.Button("保存").Style(primaryBtn).OnClick(saveToken)
 							})
-						})
-						ui.Text("订阅未单独填写 Token 时使用此 Token 查询，用于提高 GitHub API 限额；单个订阅填写的 Token 优先。").Style(subStyle)
-						ui.Text(func() string {
+						}, func() string {
 							if savedToken.Get() == "" {
 								return "当前状态：未配置全局 Token"
 							}
 							return "当前状态：已配置全局 Token"
-						}).Style(subStyle)
+						})
 					})
 
 					aboutCard(ctrl, ctx, updateChannel, updateStatus)

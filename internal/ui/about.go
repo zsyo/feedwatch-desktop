@@ -58,7 +58,10 @@ func aboutStaticButton(label string) ui.Element {
 	})
 }
 
-func aboutRow(title, subtitle string, right func()) ui.Element {
+// settingRow lays out one settings entry with its title and notes on the
+// left and its control on the right. Optional notes render dynamic status
+// lines below the static subtitle.
+func settingRow(title, subtitle string, right func(), notes ...func() string) ui.Element {
 	return ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(12))).Children(func() {
 		ui.Column().Style(s.Of(s.Grow(1), s.Gap(2))).Children(func() {
 			ui.Text(title).Style(s.Of(
@@ -66,6 +69,9 @@ func aboutRow(title, subtitle string, right func()) ui.Element {
 			))
 			if subtitle != "" {
 				ui.Text(subtitle).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+			}
+			for _, note := range notes {
+				ui.Text(note).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 			}
 		})
 		if right != nil {
@@ -91,7 +97,7 @@ func aboutCard(
 	return ui.Column().Style(cardStyle).Children(func() {
 		ui.Text("关于").Style(sectionStyle)
 
-		aboutRow("项目主页", "github.com/zsyo/feedwatch-desktop", func() {
+		settingRow("项目主页", "github.com/zsyo/feedwatch-desktop", func() {
 			ui.Row().Style(s.Of(s.Gap(4), s.Align(s.Center))).Children(func() {
 				aboutAction(iconGithub, "前往主页", func() {
 					ui.Current().OpenURL(projectHomepageURL)
@@ -102,11 +108,11 @@ func aboutCard(
 			})
 		})
 
-		aboutRow("当前版本", "FeedWatch 正在运行的版本号", func() {
+		settingRow("当前版本", "FeedWatch 正在运行的版本号", func() {
 			aboutStaticButton(version)
 		})
 
-		aboutRow("更新渠道", "正式版仅包含稳定发布；预览版可提前体验新功能，包含预发布版本", func() {
+		settingRow("更新渠道", "正式版仅包含稳定发布；预览版可提前体验新功能，包含预发布版本", func() {
 			ui.Segmented(channel, "预览版", "正式版").Label("更新渠道").OnChange(func() {
 				if err := ctrl.SetUpdateChannel(updateChannelValue(channel.Get())); err != nil {
 					ui.Current().Toast("更新渠道设置失败: " + err.Error())
@@ -114,7 +120,7 @@ func aboutCard(
 			})
 		})
 
-		aboutRow("检查更新", "从 GitHub Releases 获取最新版本信息", func() {
+		settingRow("检查更新", "从 GitHub Releases 获取最新版本信息", func() {
 			ui.Row().Style(s.Of(s.Gap(10), s.Align(s.Center))).Children(func() {
 				ui.Show(func() bool { return updateStatus.Get() != "" }, func() {
 					ui.Text(func() string { return updateStatus.Get() }).Style(s.Of(
