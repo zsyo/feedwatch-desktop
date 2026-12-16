@@ -95,6 +95,28 @@ type NotifyConfig struct {
 	Duration Duration `json:"duration"`
 }
 
+// Update channel values.
+const (
+	UpdateChannelStable     = "stable"
+	UpdateChannelPrerelease = "prerelease"
+)
+
+// UpdateConfig selects which release channel the update checker follows.
+type UpdateConfig struct {
+	Channel string `json:"channel"`
+}
+
+// NormalizeUpdateChannel validates and normalises an update channel value.
+func NormalizeUpdateChannel(raw string) (string, error) {
+	channel := strings.ToLower(strings.TrimSpace(raw))
+	switch channel {
+	case UpdateChannelStable, UpdateChannelPrerelease:
+		return channel, nil
+	default:
+		return "", fmt.Errorf("config: update.channel must be stable or prerelease, got %q", raw)
+	}
+}
+
 // Config is the whole persisted application configuration.
 type Config struct {
 	SchemaVersion int          `json:"schema_version"`
@@ -103,6 +125,7 @@ type Config struct {
 	Poll          PollConfig   `json:"poll"`
 	HTTP          HTTPConfig   `json:"http"`
 	Notify        NotifyConfig `json:"notify"`
+	Update        UpdateConfig `json:"update"`
 	Repos         []RepoConfig `json:"repos"`
 }
 
@@ -127,6 +150,9 @@ func Default() Config {
 		},
 		Notify: NotifyConfig{
 			Duration: Duration(5 * time.Second),
+		},
+		Update: UpdateConfig{
+			Channel: UpdateChannelStable,
 		},
 		Repos: []RepoConfig{},
 	}
@@ -164,6 +190,9 @@ func ApplyDefaults(c *Config) {
 	}
 	if c.Notify.Duration.D() <= 0 {
 		c.Notify.Duration = d.Notify.Duration
+	}
+	if strings.TrimSpace(c.Update.Channel) == "" {
+		c.Update.Channel = d.Update.Channel
 	}
 	for i := range c.Repos {
 		if c.Repos[i].Type == "" {
@@ -213,6 +242,9 @@ func (c Config) Validate() error {
 		return errors.New("config: notify.duration must be positive")
 	}
 	if _, err := ParseProxy(c.HTTP.Proxy); err != nil {
+		return err
+	}
+	if _, err := NormalizeUpdateChannel(c.Update.Channel); err != nil {
 		return err
 	}
 	seen := make(map[string]struct{}, len(c.Repos))

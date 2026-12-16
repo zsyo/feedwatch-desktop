@@ -32,6 +32,8 @@ type Controller interface {
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
 	SetProxy(string) error
+	SetUpdateChannel(string) error
+	CheckUpdate(channel string, done func(string, error))
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	LatestReleaseTimes() map[string]time.Time
@@ -268,6 +270,8 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
 		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
 		savedProxy := ui.NewSignal(cfg.HTTP.Proxy)
+		updateChannel := ui.NewSignal(updateChannelIndex(cfg.Update.Channel))
+		updateStatus := ui.NewSignal("")
 
 		// Draft signals for the add/edit form live for the whole view.
 		viewing := ui.NewSignal[*domain.Release](nil)
@@ -738,6 +742,8 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 							return "当前状态：已配置全局 Token"
 						}).Style(subStyle)
 					})
+
+					aboutCard(ctrl, ctx, updateChannel, updateStatus)
 				})
 			})
 		}

@@ -496,6 +496,26 @@ func (a *App) SetProxy(raw string) error {
 	return nil
 }
 
+// SetUpdateChannel implements ui.Controller.
+func (a *App) SetUpdateChannel(channel string) error {
+	ch, err := config.NormalizeUpdateChannel(channel)
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	next := a.cfg
+	next.Update.Channel = ch
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	return nil
+}
+
 // SetInterval implements ui.Controller.
 func (a *App) SetInterval(d time.Duration) error {
 	a.mu.Lock()
