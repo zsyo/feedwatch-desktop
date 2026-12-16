@@ -86,7 +86,11 @@ func main() {
 
 		app.SetupTray(showWindow, a.CheckNow, func() { mygo.App.Quit() })
 
-		showWindow()
+		// A launch caused by the login item starts in the tray without showing
+		// the main window; manual launches still open it.
+		if !mygo.App.WasOpenedAtLogin() {
+			showWindow()
+		}
 		a.Start()
 	})
 
