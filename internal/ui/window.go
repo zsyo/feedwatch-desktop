@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"log"
 	"reflect"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"feedwatch/internal/assets"
 	"feedwatch/internal/config"
 )
 
@@ -250,7 +252,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 
 // NewMainWindow creates the application's main window.
 func NewMainWindow(ctrl Controller, cfg config.Config) *mygo.Window {
-	return mygo.NewWindow(mygo.WindowOptions{
+	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     "FeedWatch",
 		Width:     860,
 		Height:    620,
@@ -258,4 +260,8 @@ func NewMainWindow(ctrl Controller, cfg config.Config) *mygo.Window {
 		MinHeight: 460,
 		Content:   ui.View(NewMainView(ctrl, cfg)),
 	})
+	if err := win.SetIcon(assets.WindowIcon()); err != nil {
+		log.Println("window icon:", err)
+	}
+	return win
 }
