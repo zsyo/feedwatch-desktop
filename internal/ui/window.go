@@ -30,6 +30,7 @@ type Controller interface {
 	SetInterval(time.Duration) error
 	GitHubToken() string
 	SetGitHubToken(string) error
+	SetNotifyDuration(time.Duration) error
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	LatestReleaseTimes() map[string]time.Time
@@ -139,6 +140,8 @@ var (
 )
 
 var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
+
+var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
 
 var themeOptions = []string{
 	string(config.ThemeLight), string(config.ThemeDark), string(config.ThemeAuto),
@@ -261,6 +264,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
+		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
 
 		// Draft signals for the add/edit form live for the whole view.
 		viewing := ui.NewSignal[*domain.Release](nil)
@@ -657,6 +661,24 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 							})
 						})
 						ui.Text("间隔越短越及时，但会增加对 GitHub 的请求量。").Style(subStyle)
+					})
+
+					ui.Column().Style(cardStyle).Children(func() {
+						ui.Text("通知设置").Style(sectionStyle)
+						ui.Form(func() {
+							ui.Field("通知展示时长", func() {
+								ui.Select(notifyDuration, notifyDurationOptions).OnChange(func() {
+									d, err := time.ParseDuration(notifyDuration.Get())
+									if err != nil {
+										return
+									}
+									if err := ctrl.SetNotifyDuration(d); err != nil {
+										ui.Current().Toast("通知展示时长设置失败: " + err.Error())
+									}
+								})
+							})
+						})
+						ui.Text("鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。").Style(subStyle)
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {

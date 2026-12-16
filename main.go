@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -73,7 +74,9 @@ func main() {
 
 		// The bubble manager calls showWindow when a bubble is clicked. Its
 		// Show method becomes the notifier's presentation callback.
-		bubbles := desktopui.NewBubbleManager(showWindow)
+		bubbles := desktopui.NewBubbleManager(showWindow, func() time.Duration {
+			return a.Config().Notify.Duration.D()
+		})
 		a.SetShow(bubbles.Show)
 
 		app.SetupTray(showWindow, a.CheckNow, func() { mygo.App.Quit() })

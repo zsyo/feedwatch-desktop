@@ -85,6 +85,12 @@ type HTTPConfig struct {
 	UserAgent      string   `json:"user_agent"`
 }
 
+// NotifyConfig controls the on-screen notification bubbles.
+type NotifyConfig struct {
+	// Duration is how long a bubble stays visible without hover.
+	Duration Duration `json:"duration"`
+}
+
 // Config is the whole persisted application configuration.
 type Config struct {
 	SchemaVersion int          `json:"schema_version"`
@@ -92,6 +98,7 @@ type Config struct {
 	GitHubToken   string       `json:"github_token,omitempty"`
 	Poll          PollConfig   `json:"poll"`
 	HTTP          HTTPConfig   `json:"http"`
+	Notify        NotifyConfig `json:"notify"`
 	Repos         []RepoConfig `json:"repos"`
 }
 
@@ -113,6 +120,9 @@ func Default() Config {
 			RetryBaseDelay: Duration(500 * time.Millisecond),
 			Conditional:    true,
 			UserAgent:      "feedwatch-desktop/1.0",
+		},
+		Notify: NotifyConfig{
+			Duration: Duration(5 * time.Second),
 		},
 		Repos: []RepoConfig{},
 	}
@@ -148,6 +158,9 @@ func ApplyDefaults(c *Config) {
 	if c.HTTP.UserAgent == "" {
 		c.HTTP.UserAgent = d.HTTP.UserAgent
 	}
+	if c.Notify.Duration.D() <= 0 {
+		c.Notify.Duration = d.Notify.Duration
+	}
 	for i := range c.Repos {
 		if c.Repos[i].Type == "" {
 			c.Repos[i].Type = "github"
@@ -167,6 +180,9 @@ func (c Config) Validate() error {
 	}
 	if c.Poll.Concurrency < 1 {
 		return errors.New("config: poll.concurrency must be at least 1")
+	}
+	if c.Notify.Duration.D() <= 0 {
+		return errors.New("config: notify.duration must be positive")
 	}
 	seen := make(map[string]struct{}, len(c.Repos))
 	for i, r := range c.Repos {

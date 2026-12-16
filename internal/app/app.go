@@ -434,6 +434,25 @@ func (a *App) SetGitHubToken(token string) error {
 	return nil
 }
 
+// SetNotifyDuration implements ui.Controller.
+func (a *App) SetNotifyDuration(d time.Duration) error {
+	if d <= 0 {
+		return fmt.Errorf("app: notify duration must be positive")
+	}
+	a.mu.Lock()
+	next := a.cfg
+	next.Notify.Duration = config.Duration(d)
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	return nil
+}
+
 // SetInterval implements ui.Controller.
 func (a *App) SetInterval(d time.Duration) error {
 	a.mu.Lock()
