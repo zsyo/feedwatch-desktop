@@ -60,6 +60,19 @@ go tool mygo build -platform windows/amd64 -skip-installer
 
 `mygo.json` 中的 `version` 会注入到应用与安装包，并在设置中心「关于」页显示。
 
+### 自动发布
+
+推送 `v*` tag 时，`.github/workflows/release.yml` 会在 macOS、Windows、Linux 三个平台构建安装包并创建 GitHub Release：
+
+```bash
+git tag -a v0.1.0 -m "FeedWatch 0.1.0"
+git push origin v0.1.0
+```
+
+- 产物覆盖 `feedwatch-<version>.dmg`、`feedwatch-setup-<version>-amd64.exe` / `-arm64.exe` 以及 Linux 的 tar.gz / deb / rpm。
+- 版本号含 `-` 的 tag（如 `v0.2.0-beta.1`）会自动标记为预发布。
+- Release 正文优先使用 annotated tag 的 message，并叠加 GitHub 自动生成的变更列表。
+
 ## 数据存储
 
 应用不会写入 `%APPDATA%`，所有运行数据都保存在可执行文件所在目录：

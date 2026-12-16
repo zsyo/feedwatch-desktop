@@ -1,0 +1,140 @@
+name: Release
+
+# 发布工作流:推送 v* tag 时构建 macOS / Windows / Linux 安装包并创建 GitHub Release。
+# 绑定 tag 版本号,并通过 -version 传给 mygo build,确保安装包版本与 tag 对齐;
+# tag 版本号含 '-' 预发布段(如 v0.2.0-beta.1,SemVer)时 Release 标记为预发布。
+# Release 更新说明:annotated tag 的 message 作为正文上半,其下叠加按提交记录
+# 自动生成的变更列表(含 Full Changelog 跳转);轻量 tag 无 message 时仅自动生成。
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    outputs:
+      # 跨 job 传递预发布标志(release job 使用;矩阵各任务输出相同取其一)
+      prerelease: ${{ steps.version.outputs.prerelease }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS 通用二进制:生成 .app 与 dmg,需要 macOS runner
+          - name: macOS
+            os: macos-latest
+            platform: darwin/universal
+          # Windows x64/arm64:在 Ubuntu runner 上用 NSIS 生成安装器
+          - name: Windows
+            os: ubuntu-latest
+            platform: windows/amd64,windows/arm64
+          # Linux x64/arm64:生成 tar.gz、deb、rpm 与 PKGBUILD
+          - name: Linux
+            os: ubuntu-latest
+            platform: linux/amd64,linux/arm64
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Get version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" =~ ^v(.+)$ ]]; then
+            version="${BASH_REMATCH[1]}"
+            echo "version=${version}" >> "$GITHUB_OUTPUT"
+            # 预发布判定:tag 版本号含 '-' 预发布段即为预发布(SemVer
+            # 标准,如 v0.2.0-beta.1)
+            if [[ "$version" == *-* ]]; then
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::error::Release workflow must run from a v* tag"
+            exit 1
+          fi
+
+      - name: Install NSIS, for the Windows installers
+        if: matrix.name == 'Windows' && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: go tool mygo build -platform "${{ matrix.platform }}" -version "$VERSION"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-packages-${{ matrix.name }}
+          path: |
+            build/*/*.dmg
+            build/*/*-setup-*.exe
+            build/*/*.deb
+            build/*/*.rpm
+            build/*/*.tar.gz
+
+  # 独立发布 job:仅 tag 触发时执行,创建 GitHub Release 并挂全部产物
+  release:
+    name: Create Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        # 仅为读取 annotated tag 的 message 提供 git 仓库,tag 对象在下一步显式浅拉取
+        uses: actions/checkout@v7
+
+      - name: Read tag message
+        id: tagmsg
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ github.ref_name }}"
+          git fetch --quiet --depth=1 origin "+refs/tags/${tag}:refs/tags/${tag}"
+          # 只有 annotated tag 有 message;轻量 tag 直接指向 commit,
+          # for-each-ref 的 %(contents) 会退化成该 commit 的提交说明,不能当发布说明用
+          if [ "$(git cat-file -t "refs/tags/${tag}")" = "tag" ]; then
+            msg=$(git for-each-ref --format='%(contents)' "refs/tags/${tag}")
+          else
+            msg=""
+          fi
+          if [ -n "${msg//[[:space:]]/}" ]; then
+            printf '%s\n' "$msg" > release-notes.md
+            echo "source=tag-message" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=none" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: release-packages-*
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: artifacts/release-packages-*/*
+          draft: false
+          # tag 版本号含 '-' 预发布段(如 v0.2.0-beta.1)时标记为预发布
+          prerelease: ${{ needs.build.outputs.prerelease == 'true' }}
+          # annotated tag 的 message 作为正文上半,下方叠加自动生成的变更列表
+          # (含 Full Changelog 跳转);轻量 tag 无 message 时仅自动生成
+          body_path: ${{ steps.tagmsg.outputs.source == 'tag-message' && 'release-notes.md' || '' }}
+          generate_release_notes: true
