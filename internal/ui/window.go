@@ -112,26 +112,45 @@ func themeName(v string) string {
 }
 
 // navItem is one clickable sidebar row. The chosen item is highlighted via a
-// dynamic style that follows the page signal.
+// dynamic style that follows the page signal. Its label and icon switch to
+// the plain text color so they stay readable on the tinted selection fill.
 func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
+	selected := func() bool { return page.Get() == id }
 	ui.Row().Style(s.Of(
 		navItemStyle,
 		s.Dynamic(func() s.Attr {
-			if page.Get() != id {
+			if !selected() {
 				return s.Attr{}
 			}
-			return s.Of(s.Background(s.Palette.Selection), s.TextColor(s.Palette.Accent))
+			return s.Of(s.Background(s.Palette.Selection), s.TextColor(s.Palette.Text))
 		}),
 	)).OnClick(func() { page.Set(id) }).Children(func() {
-		iconText(glyph, 17, s.Palette.Accent)
+		iconTextColor(glyph, 17, func() s.Color {
+			if selected() {
+				return s.Palette.Text
+			}
+			return s.Palette.Accent
+		})
 		ui.Text(label).Style(s.Of(s.FontSize(14), s.NoWrap(true)))
 	})
+}
+
+// contentThemes returns the light and dark window themes with the inactive
+// accent left unset: the accent keeps its color when the window loses focus,
+// so only the native title bar grays out, not the content.
+func contentThemes() (light, dark *ui.Theme) {
+	light = ui.LightTheme()
+	light.InactiveAccent = s.Color{}
+	dark = ui.DarkTheme()
+	dark.InactiveAccent = s.Color{}
+	return light, dark
 }
 
 // NewMainView builds the main window's view. The view runs once; signals keep
 // the pages reactive afterwards.
 func NewMainView(ctrl Controller, cfg config.Config) func() {
 	return func() {
+		ui.Current().SetThemes(contentThemes())
 		page := ui.NewSignal(pageSubs)
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)

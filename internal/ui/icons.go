@@ -30,3 +30,12 @@ func iconText(r rune, size float32, color s.Color) ui.Element {
 		s.Font(assets.IconFontFamily), s.FontSize(size), s.TextColor(color),
 	))
 }
+
+// iconTextColor renders one icon-font glyph at the given size in a color
+// resolved at paint time, so it can follow theme and selection changes.
+func iconTextColor(r rune, size float32, color func() s.Color) ui.Element {
+	return ui.Text(string(r)).Style(s.Of(
+		s.Font(assets.IconFontFamily), s.FontSize(size),
+		s.Dynamic(func() s.Attr { return s.TextColor(color()) }),
+	))
+}
