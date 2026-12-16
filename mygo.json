@@ -1,0 +1,9 @@
+{
+  "name": "FeedWatch",
+  "slug": "feedwatch",
+  "identifier": "top.aico.feedwatch",
+  "version": "0.1.0",
+  "copyright": "© 2026 zsyo",
+  "publisher": "zsyo",
+  "out": "build"
+}

@@ -41,6 +41,25 @@ go build -ldflags "-X feedwatch/internal/ui.AppVersion=v0.1.0" -o feedwatch.exe 
 .\feedwatch.exe
 ```
 
+## 打包安装包
+
+项目已接入 mygo 打包配置（`mygo.json`），使用 `go tool mygo` 构建主程序与 Windows 安装包：
+
+```powershell
+go tool mygo build -platform windows/amd64
+```
+
+产物输出到 `build/windows-amd64/`，包含主程序与 `feedwatch-setup-<version>-<arch>.exe` 安装程序。Windows 上首次打包时 mygo 会自动下载 NSIS 到 `%LOCALAPPDATA%\mygo`。安装程序默认安装到 `%LOCALAPPDATA%\Programs\FeedWatch`，无需管理员权限。
+
+可指定版本或仅构建可执行文件：
+
+```powershell
+go tool mygo build -platform windows/amd64 -version 0.1.0
+go tool mygo build -platform windows/amd64 -skip-installer
+```
+
+`mygo.json` 中的 `version` 会注入到应用与安装包，并在设置中心「关于」页显示。
+
 ## 数据存储
 
 应用不会写入 `%APPDATA%`，所有运行数据都保存在可执行文件所在目录：

@@ -9,3 +9,4 @@
 # Local runtime state and crash logs, both under the app directory
 /data/
 /logs/
+/build/

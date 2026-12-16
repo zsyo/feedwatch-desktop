@@ -3,14 +3,16 @@ package ui
 import (
 	"strings"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/config"
 )
 
-// AppVersion is the running version shown in Settings > About. It can be set
-// at build time with -ldflags "-X feedwatch/internal/ui.AppVersion=v0.1.0".
+// AppVersion is the fallback version shown in Settings > About when the app
+// runs outside a mygo package build. It can also be set at build time with
+// -ldflags "-X feedwatch/internal/ui.AppVersion=v0.1.0".
 var AppVersion = "dev"
 
 const (
@@ -79,7 +81,10 @@ func aboutCard(
 	channel *ui.Signal[int],
 	updateStatus *ui.Signal[string],
 ) ui.Element {
-	version := strings.TrimSpace(AppVersion)
+	version := strings.TrimSpace(mygo.App.Version())
+	if version == "" {
+		version = strings.TrimSpace(AppVersion)
+	}
 	if version == "" {
 		version = "dev"
 	}
