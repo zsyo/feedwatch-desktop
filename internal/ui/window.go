@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -223,9 +224,46 @@ func contentThemes() (light, dark *ui.Theme) {
 	return light, dark
 }
 
+// mainNav forwards a feed selection request, possibly issued before the main
+// view has mounted, to the mounted view.
+type mainNav struct {
+	mu         sync.Mutex
+	open       func(string)
+	pending    string
+	hasPending bool
+}
+
+func (n *mainNav) request(feed string) {
+	n.mu.Lock()
+	open := n.open
+	if open == nil {
+		n.pending = feed
+		n.hasPending = true
+		n.mu.Unlock()
+		return
+	}
+	n.mu.Unlock()
+	open(feed)
+}
+
+func (n *mainNav) bind(open func(string)) {
+	n.mu.Lock()
+	n.open = open
+	pending, hasPending := n.pending, n.hasPending
+	n.pending, n.hasPending = "", false
+	n.mu.Unlock()
+	if hasPending {
+		open(pending)
+	}
+}
+
 // NewMainView builds the main window's view. The view runs once; signals keep
 // the pages reactive afterwards.
 func NewMainView(ctrl Controller, cfg config.Config) func() {
+	return newMainView(ctrl, cfg, nil)
+}
+
+func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 	return func() {
 		ctx := ui.Current()
 		ctx.SetThemes(contentThemes())
@@ -342,6 +380,27 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 			selected.Set(name)
 			syncEnabled()
 			refreshSnapshot()
+		}
+		// openFeed switches to the subscriptions page and selects feed so its
+		// release data is shown in the right pane.
+		openFeed := func(feed string) {
+			page.Set(pageSubs)
+			refresh()
+			found := false
+			for _, r := range repos.Get() {
+				if r.Name == feed {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return
+			}
+			filter.Set("")
+			selectRepo(feed)
+		}
+		if nav != nil {
+			nav.bind(openFeed)
 		}
 		ctrl.OnUpdate(func() {
 			ctx.Post(refresh)
@@ -828,18 +887,35 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 	}
 }
 
+// MainWindow wraps the main window with navigation actions exposed to other
+// windows, such as notification cards.
+type MainWindow struct {
+	*mygo.Window
+	nav *mainNav
+}
+
 // NewMainWindow creates the application's main window.
-func NewMainWindow(ctrl Controller, cfg config.Config) *mygo.Window {
+func NewMainWindow(ctrl Controller, cfg config.Config) *MainWindow {
+	nav := &mainNav{}
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     "FeedWatch",
 		Width:     920,
 		Height:    640,
 		MinWidth:  720,
 		MinHeight: 500,
-		Content:   ui.View(NewMainView(ctrl, cfg)),
+		Content:   ui.View(newMainView(ctrl, cfg, nav)),
 	})
 	if err := win.SetIcon(assets.WindowIcon()); err != nil {
 		log.Println("window icon:", err)
 	}
-	return win
+	return &MainWindow{Window: win, nav: nav}
+}
+
+// SelectFeed switches the main view to "my subscriptions" and selects feed,
+// showing its release data in the right pane.
+func (m *MainWindow) SelectFeed(feed string) {
+	if m == nil || m.nav == nil {
+		return
+	}
+	m.nav.request(feed)
 }

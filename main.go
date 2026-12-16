@@ -57,7 +57,7 @@ func main() {
 			log.Printf("feedwatch: register icon font: %v", err)
 		}
 
-		var win *mygo.Window
+		var win *desktopui.MainWindow
 
 		showWindow := func() {
 			if win == nil || win.IsDestroyed() {
@@ -73,9 +73,13 @@ func main() {
 			win.Focus()
 		}
 
-		// The bubble manager calls showWindow when a bubble is clicked. Its
-		// Show method becomes the notifier's presentation callback.
-		bubbles := desktopui.NewBubbleManager(showWindow, func() time.Duration {
+		// The bubble manager calls openFeed when a card is viewed. Its Show
+		// method becomes the notifier's presentation callback.
+		openFeed := func(feed string) {
+			showWindow()
+			win.SelectFeed(feed)
+		}
+		bubbles := desktopui.NewBubbleManager(openFeed, func() time.Duration {
 			return a.Config().Notify.Duration.D()
 		})
 		a.SetShow(bubbles.Show)

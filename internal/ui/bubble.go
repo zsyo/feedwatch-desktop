@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,34 @@ const (
 type sourceCard struct {
 	feed     string
 	versions []string
+}
+
+func collapsedDeckHeight(cardCount int) int {
+	if cardCount <= 0 {
+		return 0
+	}
+	peek := min(cardCount-1, deckMaxPeek)
+	return cardHeight + peek*deckPeek
+}
+
+func expandedDeckHeight(cardCount int) int {
+	visible := min(cardCount, maxExpandedCards)
+	if visible <= 0 {
+		return 0
+	}
+	return visible*cardHeight + (visible-1)*cardGap
+}
+
+func sameSourceCards(a, b []sourceCard) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].feed != b[i].feed || !slices.Equal(a[i].versions, b[i].versions) {
+			return false
+		}
+	}
+	return true
 }
 
 // groupSourceCards folds notification items into one card per feed, keeping
@@ -150,6 +179,23 @@ type bubbleWindow struct {
 	height int
 }
 
+// bubbleAnchorLayout turns a fixed screen edge and current deck height into
+// its top-left window position, keeping the deck inside the work area.
+type bubbleAnchorLayout struct {
+	x          int
+	edgeY      int
+	workTop    int
+	workBottom int
+	expandDown bool
+}
+
+func (l bubbleAnchorLayout) yFor(height int) int {
+	if l.expandDown {
+		return max(min(l.edgeY, l.workBottom-height), l.workTop)
+	}
+	return max(l.edgeY-height, l.workTop)
+}
+
 // BubbleManager creates and stacks self-drawn notification decks at the
 // screen anchor matching the platform and desktop environment: bottom-right
 // expanding upward on Windows and KDE, top-center expanding downward on
@@ -159,14 +205,15 @@ type bubbleWindow struct {
 type BubbleManager struct {
 	mu       sync.Mutex
 	windows  []*bubbleWindow
-	onOpen   func()
+	onOpen   func(feed string)
 	duration func() time.Duration
 }
 
-// NewBubbleManager builds a manager. onOpen is called when the user clicks a
-// bubble; it should bring the main window forward. duration supplies the
-// current display duration each time a bubble is shown.
-func NewBubbleManager(onOpen func(), duration func() time.Duration) *BubbleManager {
+// NewBubbleManager builds a manager. onOpen is called when the user views a
+// card; it receives the card's feed and should bring the main window forward
+// with that subscription selected. duration supplies the current display
+// duration each time a bubble is shown.
+func NewBubbleManager(onOpen func(feed string), duration func() time.Duration) *BubbleManager {
 	return &BubbleManager{onOpen: onOpen, duration: duration}
 }
 
@@ -186,17 +233,16 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	if len(cards) == 0 {
 		return
 	}
-	peek := min(len(cards)-1, deckMaxPeek)
-	collapsedHeight := cardHeight + peek*deckPeek
-	visible := min(len(cards), maxExpandedCards)
-	expandedHeight := visible*cardHeight + (visible-1)*cardGap
+	cardCount := len(cards)
+	collapsedHeight := collapsedDeckHeight(cardCount)
 
 	// Anchor to the platform corner and stack new decks away from that edge.
 	// WorkArea excludes the taskbar.
 	d := mygo.Screen.PrimaryDisplay()
 	wa := d.WorkArea
-	waBottom := wa.Y + wa.Height
+	workBottom := wa.Y + wa.Height
 	anchor := bubbleAnchorForPlatform()
+	expandDown := anchor.expandsDown()
 	x := max(wa.X+wa.Width-bubbleWidth-bubbleMargin, wa.X)
 	if anchor == bubbleTopCenter {
 		x = max(wa.X+(wa.Width-bubbleWidth)/2, wa.X)
@@ -207,52 +253,68 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		offset += existing.height + bubbleGap
 	}
 	b.mu.Unlock()
-	expandDown := anchor.expandsDown()
-	var y, bottom int
+	edgeY := workBottom - bubbleMargin - offset
 	if expandDown {
-		y = wa.Y + bubbleMargin + offset
-		if y+collapsedHeight > waBottom {
-			y = max(waBottom-collapsedHeight, wa.Y)
-		}
-	} else {
-		bottom = waBottom - bubbleMargin - offset
-		y = bottom - collapsedHeight
-		if y < wa.Y {
-			y = wa.Y
-			bottom = y + collapsedHeight
-		}
+		edgeY = wa.Y + bubbleMargin + offset
 	}
+	layout := bubbleAnchorLayout{
+		x:          x,
+		edgeY:      edgeY,
+		workTop:    wa.Y,
+		workBottom: workBottom,
+		expandDown: expandDown,
+	}
+	y := layout.yFor(collapsedHeight)
 
 	var win *mygo.Window
 	timer := newBubbleTimer(b.showDuration(), func() { b.dismiss(win) })
-	onClick := func() {
-		timer.Stop()
-		if b.onOpen != nil {
-			b.onOpen()
-		}
-		b.dismiss(win)
-	}
 	onHover := func(in bool) {
 		if win == nil {
 			return
 		}
 		if in {
 			timer.Pause()
-			ey := y
-			if expandDown {
-				if ey+expandedHeight > waBottom {
-					ey = max(waBottom-expandedHeight, wa.Y)
-				}
-			} else {
-				ey = max(bottom-expandedHeight, wa.Y)
-			}
-			win.SetSize(bubbleWidth, expandedHeight)
-			win.SetPosition(x, ey)
+			height := expandedDeckHeight(cardCount)
+			win.SetSize(bubbleWidth, height)
+			win.SetPosition(x, layout.yFor(height))
 			return
 		}
-		win.SetSize(bubbleWidth, collapsedHeight)
-		win.SetPosition(x, y)
+		height := collapsedDeckHeight(cardCount)
+		win.SetSize(bubbleWidth, height)
+		win.SetPosition(x, layout.yFor(height))
 		timer.Resume()
+	}
+	onRemove := func(remaining int, expanded bool) {
+		if win == nil {
+			return
+		}
+		cardCount = remaining
+		if remaining <= 0 {
+			timer.Stop()
+			b.dismiss(win)
+			return
+		}
+		collapsed := collapsedDeckHeight(remaining)
+		expandedH := expandedDeckHeight(remaining)
+		b.mu.Lock()
+		for _, w := range b.windows {
+			if w.win == win {
+				w.height = collapsed
+				break
+			}
+		}
+		b.mu.Unlock()
+		height := collapsed
+		if expanded {
+			height = expandedH
+		}
+		win.SetSize(bubbleWidth, height)
+		win.SetPosition(x, layout.yFor(height))
+	}
+	onView := func(feed string) {
+		if b.onOpen != nil {
+			b.onOpen(feed)
+		}
 	}
 
 	win = mygo.NewWindow(mygo.WindowOptions{
@@ -270,7 +332,11 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		DisableMinimize: true,
 		DisableMaximize: true,
 		Hidden:          true,
-		Content:         ui.View(NewBubbleView(cards, onClick, onHover)),
+		Content: ui.View(NewBubbleView(cards, bubbleViewActions{
+			onView:   onView,
+			onRemove: onRemove,
+			onHover:  onHover,
+		})),
 	})
 	record := &bubbleWindow{win: win, height: collapsedHeight}
 	b.mu.Lock()
@@ -307,46 +373,98 @@ var (
 			s.BoxShadow{Y: 12, Blur: 30, Color: s.RGBA(0, 0, 0, 0.10)},
 		),
 	)
-	deckFlowCard = s.Of(deckCard, s.Width(s.Fill), s.Height(cardHeight))
+	deckFlowCard = s.Of(deckCard, s.Width(s.Fill), s.Height(cardHeight), s.Cursor(s.CursorPointer))
 	deckBackCard = s.Of(
 		s.Position(s.Absolute), s.Height(cardHeight), s.Radius(14),
 		s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 	)
-	deckFrontCard = s.Of(deckCard, s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(cardHeight))
+	deckFrontCard = s.Of(deckCard, s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(cardHeight), s.Cursor(s.CursorPointer))
 	deckTitle     = s.Of(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
 	deckBody      = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2), s.LineHeight(1.3))
 	deckHint      = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+	deckViewBtn   = s.Of(
+		s.Padding(2, 8), s.Radius(6), s.FontSize(11), s.BorderWidth(0),
+		s.Background(s.Palette.Selection), s.TextColor(s.Palette.Accent),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	deckCloseBtn = s.Of(
+		deckViewBtn,
+		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
+	)
 )
 
-func sourceCardElement(card sourceCard, style s.Attr, hint string) ui.Element {
+func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onClose func()) ui.Element {
 	body := strings.Join(card.versions, " · ")
 	if body == "" {
 		body = "发现新版本"
 	}
-	return ui.Column().Style(style).Children(func() {
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
+	el := ui.Column().Style(style).Children(func() {
+		ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6))).Children(func() {
 			ui.Box().Style(accentDot)
 			ui.Text(card.feed).Style(s.Of(deckTitle, s.Grow(1), s.NoWrap(true)))
+			if onView != nil {
+				ui.Button("查看").Style(deckViewBtn).OnClick(onView)
+			}
+			if onClose != nil {
+				ui.Button("关闭").Style(deckCloseBtn).OnClick(onClose)
+			}
 		})
 		ui.Text(body).Style(s.Of(deckBody, s.Width(s.Fill)))
 		if hint != "" {
 			ui.Text(hint).Style(deckHint)
 		}
 	})
+	if onView != nil {
+		el.OnClick(onView)
+	}
+	return el
+}
+
+// bubbleViewActions carries the deck's view, close, removal and hover hooks.
+type bubbleViewActions struct {
+	onView   func(feed string)
+	onRemove func(remaining int, expanded bool)
+	onHover  func(bool)
 }
 
 // NewBubbleView builds the content of a notification deck. It shows a
 // collapsed stack of cards by default and expands into a scrollable card list
-// on hover; hovering also pauses the dismiss timer through onHover.
-func NewBubbleView(cards []sourceCard, onClick func(), onHover func(bool)) func() {
+// on hover; hovering also pauses the dismiss timer through onHover. Each card
+// has view and close actions that remove only that card from the deck.
+func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 	return func() {
 		// Keep the window's transparent pixels transparent outside the cards.
 		ui.Current().Root().Style(s.Background(s.Transparent))
 		expanded := ui.NewSignal(false)
+		remaining := ui.NewSignalFunc(append([]sourceCard(nil), cards...), sameSourceCards)
+
+		removeCard := func(feed string, openMain bool) {
+			list := remaining.Peek()
+			next := make([]sourceCard, 0, len(list))
+			for _, c := range list {
+				if c.feed != feed {
+					next = append(next, c)
+				}
+			}
+			if len(next) == len(list) {
+				return
+			}
+			remaining.Set(next)
+			if actions.onRemove != nil {
+				actions.onRemove(len(next), expanded.Peek())
+			}
+			if openMain && actions.onView != nil {
+				actions.onView(feed)
+			}
+		}
 
 		collapsedView := func() {
-			peek := min(len(cards)-1, deckMaxPeek)
+			list := remaining.Get()
+			if len(list) == 0 {
+				return
+			}
+			peek := min(len(list)-1, deckMaxPeek)
 			expandDown := bubbleAnchorForPlatform().expandsDown()
 			ui.Column().Style(s.Of(
 				s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative),
@@ -362,40 +480,45 @@ func NewBubbleView(cards []sourceCard, onClick func(), onHover func(bool)) func(
 					))
 				}
 				hint := ""
-				if len(cards) > 1 {
-					hint = fmt.Sprintf("还有 %d 个来源 · 悬停展开", len(cards)-1)
+				if len(list) > 1 {
+					hint = fmt.Sprintf("还有 %d 个来源 · 悬停展开", len(list)-1)
 				}
 				frontTop := peek * deckPeek
 				if expandDown {
 					frontTop = 0
 				}
-				sourceCardElement(cards[0], s.Of(
-					deckFrontCard, s.Top(frontTop),
-				), hint)
+				first := list[0]
+				sourceCardElement(first, s.Of(deckFrontCard, s.Top(frontTop)), hint,
+					func() { removeCard(first.feed, true) },
+					func() { removeCard(first.feed, false) },
+				)
 			})
 		}
 		expandedView := func() {
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
 				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(cardGap))).Children(func() {
-					for _, card := range cards {
-						sourceCardElement(card, deckFlowCard, "")
-					}
+					ui.For(remaining, func(c sourceCard) string { return c.feed }, func(c sourceCard) {
+						card := c
+						sourceCardElement(card, deckFlowCard, "",
+							func() { removeCard(card.feed, true) },
+							func() { removeCard(card.feed, false) },
+						)
+					})
 				})
 			})
 		}
 
 		ui.Column().Style(s.Of(
 			s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative),
-			s.Cursor(s.CursorPointer),
 		)).OnHover(func(in bool) {
 			if expanded.Get() == in {
 				return
 			}
 			expanded.Set(in)
-			if onHover != nil {
-				onHover(in)
+			if actions.onHover != nil {
+				actions.onHover(in)
 			}
-		}).OnClick(onClick).Children(func() {
+		}).Children(func() {
 			ui.Show(func() bool { return expanded.Get() }, expandedView, collapsedView)
 		})
 	}
