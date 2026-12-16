@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -232,8 +233,9 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		if token != "" {
 			opts["token"] = token
 		}
-		if r.ReleaseScope != "" {
-			opts["release_scope"] = r.ReleaseScope
+		scope := r.EffectiveReleaseScope()
+		if r.Type == "github" {
+			opts["release_scope"] = scope
 		}
 
 		src, err := srcReg.Build(source.SourceSpec{
@@ -249,13 +251,23 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		}
 
 		trust := r.Type == "github"
-		f, err := filter.New(filter.Rules{
-			StableOnly:           r.Filter.StableOnly,
+		rules := filter.Rules{
 			TrustSourceStability: trust,
 			Include:              r.Filter.Include,
 			Exclude:              r.Filter.Exclude,
 			VersionPattern:       r.Filter.VersionPattern,
-		})
+		}
+		if trust {
+			rules.StableOnly = r.Filter.StableOnly
+		} else {
+			switch scope {
+			case config.ReleaseScopeStable:
+				rules.StableOnly = true
+			case config.ReleaseScopePrerelease:
+				rules.PrereleaseOnly = true
+			}
+		}
+		f, err := filter.New(rules)
 		if err != nil {
 			a.log.Error("build filter", "feed", r.Name, "err", err)
 			continue
@@ -334,6 +346,16 @@ func (a *App) CheckNow() {
 	}()
 }
 
+func feedNeedsRefresh(old, next config.RepoConfig) bool {
+	if old.Type != next.Type || old.URL != next.URL || old.Token != next.Token {
+		return true
+	}
+	if old.EffectiveReleaseScope() != next.EffectiveReleaseScope() {
+		return true
+	}
+	return !reflect.DeepEqual(old.Filter, next.Filter)
+}
+
 // UpdateRepo implements ui.Controller. It replaces the subscription named
 // oldName in place; when the name changes, the persisted feed state and
 // seen-release history move to the new name as well.
@@ -361,6 +383,7 @@ func (a *App) UpdateRepo(oldName string, r config.RepoConfig) error {
 			}
 		}
 	}
+	old := next.Repos[idx]
 	next.Repos[idx] = r
 	a.mu.Unlock()
 	if err := next.Validate(); err != nil {
@@ -372,8 +395,21 @@ func (a *App) UpdateRepo(oldName string, r config.RepoConfig) error {
 		defer cancel()
 		return a.st.RenameFeed(ctx, from, to)
 	}
+	invalidate := func(name string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return a.st.InvalidateFeed(ctx, name)
+	}
 	if oldName != r.Name {
 		if err := rename(oldName, r.Name); err != nil {
+			return err
+		}
+	}
+	if feedNeedsRefresh(old, r) {
+		if err := invalidate(r.Name); err != nil {
+			if oldName != r.Name {
+				_ = rename(r.Name, oldName)
+			}
 			return err
 		}
 	}
@@ -397,8 +433,10 @@ func (a *App) UpsertRepo(r config.RepoConfig) error {
 	next := a.cfg
 	next.Repos = append([]config.RepoConfig(nil), a.cfg.Repos...)
 	found := false
+	var old config.RepoConfig
 	for i := range next.Repos {
 		if next.Repos[i].Name == r.Name {
+			old = next.Repos[i]
 			next.Repos[i] = r
 			found = true
 			break
@@ -409,6 +447,14 @@ func (a *App) UpsertRepo(r config.RepoConfig) error {
 	}
 	a.mu.Unlock()
 
+	if found && feedNeedsRefresh(old, r) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := a.st.InvalidateFeed(ctx, r.Name)
+		cancel()
+		if err != nil {
+			return err
+		}
+	}
 	if err := a.st.SaveConfig(next); err != nil {
 		return err
 	}

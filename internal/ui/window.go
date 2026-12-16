@@ -325,8 +325,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		fType := ui.NewSignal("github")
 		fURL := ui.NewSignal("")
 		fToken := ui.NewSignal("")
-		fScope := ui.NewSignal("stable")
-		fStable := ui.NewSignal(true)
+		fScope := ui.NewSignal(config.ReleaseScopeStable)
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
@@ -468,8 +467,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			fType.Set("github")
 			fURL.Set("")
 			fToken.Set("")
-			fScope.Set("stable")
-			fStable.Set(true)
+			fScope.Set(config.ReleaseScopeStable)
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
@@ -478,12 +476,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			fType.Set(r.Type)
 			fURL.Set(r.URL)
 			fToken.Set(r.Token)
-			if r.ReleaseScope == "" {
-				fScope.Set("stable")
-			} else {
-				fScope.Set(r.ReleaseScope)
-			}
-			fStable.Set(r.Filter.StableOnly)
+			fScope.Set(r.EffectiveReleaseScope())
 			formOpen.Set(true)
 		}
 		saveForm := func(c *ui.Context) {
@@ -497,15 +490,17 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 				URL:     strings.TrimSpace(fURL.Get()),
 				Enabled: true,
 			}
+			r.ReleaseScope = fScope.Get()
 			if r.Type == "github" {
 				// Release scope already decides which stable/prerelease
 				// releases are fetched, so title-based stable-only filtering
 				// is not applied on top of it.
 				r.Token = strings.TrimSpace(fToken.Get())
-				r.ReleaseScope = fScope.Get()
 				r.Filter = config.FilterConfig{StableOnly: false}
 			} else {
-				r.Filter = config.FilterConfig{StableOnly: fStable.Get()}
+				r.Filter = config.FilterConfig{
+					StableOnly: r.ReleaseScope == config.ReleaseScopeStable,
+				}
 			}
 			// Editing an existing repo preserves its enabled flag; renaming
 			// updates that same entry instead of adding another subscription.
@@ -848,7 +843,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(440))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fStable, formErr, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, formErr, saveForm)
 		})
 
 		// Release message dialog.

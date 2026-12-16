@@ -220,6 +220,17 @@ func (s *Store) RenameFeed(ctx context.Context, oldName, newName string) error {
 	return nil
 }
 
+// InvalidateFeed clears cached HTTP validators for a feed so the next poll
+// performs a full fetch. Seen IDs and cached releases stay until that poll
+// replaces them.
+func (s *Store) InvalidateFeed(ctx context.Context, name string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE feed_state SET etag = '', last_modified = '' WHERE name = ?`, name); err != nil {
+		return fmt.Errorf("storage: invalidate feed %q: %w", name, err)
+	}
+	return nil
+}
+
 // Load implements store.StateStore. A database with no state row yet returns
 // store.ErrNotFound, which the watcher treats as a first run.
 func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {

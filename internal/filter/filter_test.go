@@ -44,6 +44,37 @@ func TestDefaultStableOnlyFilter(t *testing.T) {
 	}
 }
 
+func TestPrereleaseOnlyFilter(t *testing.T) {
+	f, err := New(Rules{PrereleaseOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		title string
+		want  bool
+	}{
+		{"go1.27.3", false},
+		{"v3.15.2", false},
+		{"go1.27rc3", true},
+		{"v3.16.0a1", true},
+		{"1.99.0-beta.1", true},
+		{"2026-12-09, Version 27.0.0-alpha.0.3.0 (Alpha), @aduh95", true},
+		{"Python 3.10 end of life", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.title, func(t *testing.T) {
+			r, got := f.Keep(rel(tc.title))
+			if got != tc.want {
+				t.Errorf("Keep(%q) = %v, want %v", tc.title, got, tc.want)
+			}
+			if got && r.IsStable {
+				t.Errorf("Keep(%q) marked a prerelease as stable", tc.title)
+			}
+		})
+	}
+}
+
 func TestKeepFillsVersionAndStability(t *testing.T) {
 	f, _ := New(Rules{StableOnly: true})
 	r, ok := f.Keep(rel("go1.27.3"))

@@ -54,6 +54,25 @@ type FilterConfig struct {
 	VersionPattern string   `json:"version_pattern,omitempty"`
 }
 
+// Release scope values shared by GitHub and Atom subscriptions.
+const (
+	ReleaseScopeStable     = "stable"
+	ReleaseScopePrerelease = "prerelease"
+	ReleaseScopeAll        = "all"
+)
+
+// NormalizeReleaseScope validates a release scope value. The empty value is
+// allowed for legacy configs and means the caller should derive the default.
+func NormalizeReleaseScope(raw string) (string, error) {
+	scope := strings.ToLower(strings.TrimSpace(raw))
+	switch scope {
+	case "", ReleaseScopeStable, ReleaseScopePrerelease, ReleaseScopeAll:
+		return scope, nil
+	default:
+		return "", fmt.Errorf("config: release_scope must be stable, prerelease or all, got %q", raw)
+	}
+}
+
 // RepoConfig describes one watched GitHub repository.
 type RepoConfig struct {
 	Name string `json:"name"`
@@ -67,6 +86,20 @@ type RepoConfig struct {
 	Filter       FilterConfig `json:"filter"`
 	// UpdatedAt is when the subscription was last added or edited.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
+}
+
+// EffectiveReleaseScope returns the release scope for the subscription.
+// GitHub subscriptions default to stable; Atom subscriptions without an
+// explicit scope use their legacy stable_only flag (true -> stable, false ->
+// all).
+func (r RepoConfig) EffectiveReleaseScope() string {
+	if scope, err := NormalizeReleaseScope(r.ReleaseScope); err == nil && scope != "" {
+		return scope
+	}
+	if r.Type == "github" || r.Filter.StableOnly {
+		return ReleaseScopeStable
+	}
+	return ReleaseScopeAll
 }
 
 // PollConfig controls the polling loop.
@@ -264,6 +297,9 @@ func (c Config) Validate() error {
 		}
 		if strings.TrimSpace(r.URL) == "" {
 			return fmt.Errorf("config: repos[%d] (%s): url is required", i, name)
+		}
+		if _, err := NormalizeReleaseScope(r.ReleaseScope); err != nil {
+			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
 		}
 	}
 	return nil

@@ -36,11 +36,12 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 			return
 		}
 		err := ctrl.UpsertRepo(config.RepoConfig{
-			Name:    p.Key,
-			Type:    "atom",
-			URL:     p.URL,
-			Enabled: true,
-			Filter:  config.FilterConfig{StableOnly: true},
+			Name:         p.Key,
+			Type:         "atom",
+			URL:          p.URL,
+			Enabled:      true,
+			ReleaseScope: config.ReleaseScopeStable,
+			Filter:       config.FilterConfig{StableOnly: true},
 		})
 		if err != nil {
 			ui.Current().Toast("订阅失败: " + err.Error())

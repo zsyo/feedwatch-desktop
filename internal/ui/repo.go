@@ -135,17 +135,13 @@ func typeLabel(t string) string {
 }
 
 // Signal aliases keep the form helper signatures readable.
-type (
-	strSignal = *ui.Signal[string]
-	boolSig   = *ui.Signal[bool]
-)
+type strSignal = *ui.Signal[string]
 
 // repoForm renders the add/edit subscription form, shown inside a dialog.
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
 	fName, fType, fURL, fToken, fScope strSignal,
-	fStable boolSig,
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
@@ -173,16 +169,16 @@ func repoForm(
 				ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
 			})
 		})
+		ui.Field("发布范围", func() {
+			ui.SelectNamed(fScope, []string{
+				config.ReleaseScopeStable,
+				config.ReleaseScopePrerelease,
+				config.ReleaseScopeAll,
+			}, scopeName)
+		})
 		ui.Show(func() bool { return fType.Get() == "github" }, func() {
-			ui.Field("发布范围", func() {
-				ui.SelectNamed(fScope, []string{"stable", "prerelease", "all"}, scopeName)
-			})
 			ui.Field("Token", func() {
 				ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
-			})
-		}, func() {
-			ui.Field("仅稳定版", func() {
-				ui.Switch(fStable, "")
 			})
 		})
 	})
@@ -196,9 +192,9 @@ func repoForm(
 
 func scopeName(v string) string {
 	switch v {
-	case "stable":
+	case config.ReleaseScopeStable:
 		return "仅稳定版"
-	case "prerelease":
+	case config.ReleaseScopePrerelease:
 		return "仅预发布"
 	default:
 		return "全部"

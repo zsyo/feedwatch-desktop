@@ -15,6 +15,8 @@ import (
 
 type Rules struct {
 	StableOnly bool
+	// PrereleaseOnly keeps only entries whose title looks like a prerelease.
+	PrereleaseOnly bool
 	// TrustSourceStability leaves Release.IsStable as set by the source.
 	// GitHub releases carry authoritative is_prerelease/is_draft flags and
 	// apply their own stable/prerelease/all scope, so inferring stability from
@@ -73,6 +75,7 @@ type Filter interface {
 
 type compiled struct {
 	stableOnly           bool
+	prereleaseOnly       bool
 	trustSourceStability bool
 	versionRe            *regexp.Regexp
 	include              []*regexp.Regexp
@@ -120,6 +123,7 @@ func New(r Rules) (Filter, error) {
 	}
 	return &compiled{
 		stableOnly:           r.StableOnly,
+		prereleaseOnly:       r.PrereleaseOnly,
 		trustSourceStability: r.TrustSourceStability,
 		versionRe:            versionRe,
 		include:              include,
@@ -164,6 +168,16 @@ func looksStable(title string) bool {
 		}
 	}
 	return true
+}
+
+// looksPrerelease reports whether a title carries a version and an explicit
+// prerelease marker, excluding ordinary non-release titles.
+func looksPrerelease(title string) bool {
+	if !fallbackCoreRe.MatchString(title) || looksStable(title) {
+		return false
+	}
+	metaTitle := withoutMentions(title)
+	return prereleaseTokenRe.MatchString(metaTitle) || prereleaseMetaRe.MatchString(metaTitle)
 }
 
 // displayVersion returns the whitespace-delimited token containing the version
@@ -242,6 +256,14 @@ func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
 	}
 	if r.Version == "" {
 		r.Version = title
+	}
+	if f.prereleaseOnly {
+		if r.IsStable {
+			return r, false
+		}
+		if !f.trustSourceStability && !looksPrerelease(title) {
+			return r, false
+		}
 	}
 
 	metaTitle := withoutMentions(title)
