@@ -126,11 +126,15 @@ jobs:
         with:
           path: artifacts
           pattern: release-packages-*
+          # artifact 内保留了 build/* 通配符后的平台目录(如 windows-amd64/),
+          # 合并到同一目录后统一用 **/* 匹配，避免层级过深匹配不到文件
+          merge-multiple: true
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          files: artifacts/release-packages-*/*
+          files: artifacts/**/*
+          fail_on_unmatched_files: true
           draft: false
           # tag 版本号含 '-' 预发布段(如 v0.2.0-beta.1)时标记为预发布
           prerelease: ${{ needs.build.outputs.prerelease == 'true' }}
