@@ -43,6 +43,16 @@ type FeedState struct {
 	// "0001-01-01T00:00:00Z" into the state file for untouched feeds.
 	LastChecked time.Time `json:"last_checked,omitzero"`
 	LastVersion string    `json:"last_version,omitempty"`
+	// Releases holds the latest filtered releases from the last successful
+	// fetch, so the UI can show what a subscription currently offers.
+	Releases []Release `json:"releases,omitempty"`
+}
+
+// FeedSnapshot is a read-only view of one feed's latest poll for the UI.
+type FeedSnapshot struct {
+	LastChecked time.Time
+	LastVersion string
+	Releases    []Release
 }
 
 // SeenState is the whole persisted state, keyed by feed name.

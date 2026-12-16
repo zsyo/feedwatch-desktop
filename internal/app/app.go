@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -12,22 +13,25 @@ import (
 	"time"
 
 	"feedwatch/internal/config"
+	"feedwatch/internal/domain"
 	"feedwatch/internal/filter"
 	"feedwatch/internal/notifier"
 	"feedwatch/internal/source"
 	"feedwatch/internal/source/atom"
 	"feedwatch/internal/source/github"
 	"feedwatch/internal/storage"
+	"feedwatch/internal/store"
 	"feedwatch/internal/watcher"
 )
 
 // App owns the running watcher and the application configuration.
 type App struct {
-	mu   sync.RWMutex
-	st   *storage.Store
-	cfg  config.Config
-	show notifier.ShowFunc
-	log  *slog.Logger
+	mu       sync.RWMutex
+	st       *storage.Store
+	cfg      config.Config
+	show     notifier.ShowFunc
+	onUpdate func()
+	log      *slog.Logger
 
 	cancel context.CancelFunc
 	runID  uint64
@@ -89,6 +93,45 @@ func (a *App) Repos() []config.RepoConfig {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return append([]config.RepoConfig(nil), a.cfg.Repos...)
+}
+
+// OnUpdate installs a callback that runs after every watcher cycle, so the
+// UI can refresh release data. It is called from the watcher goroutine.
+func (a *App) OnUpdate(fn func()) {
+	a.mu.Lock()
+	a.onUpdate = fn
+	a.mu.Unlock()
+}
+
+func (a *App) notifyUpdate() {
+	a.mu.RLock()
+	fn := a.onUpdate
+	a.mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// FeedSnapshot returns the stored poll state and latest releases of one feed.
+func (a *App) FeedSnapshot(name string) domain.FeedSnapshot {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	state, err := a.st.Load(ctx)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			a.log.Error("load feed snapshot", "feed", name, "err", err)
+		}
+		return domain.FeedSnapshot{}
+	}
+	fs := state.Feeds[name]
+	if fs == nil {
+		return domain.FeedSnapshot{}
+	}
+	return domain.FeedSnapshot{
+		LastChecked: fs.LastChecked,
+		LastVersion: fs.LastVersion,
+		Releases:    append([]domain.Release(nil), fs.Releases...),
+	}
 }
 
 // buildTasks converts repo config into watcher tasks. State persistence is
@@ -159,6 +202,7 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 		NotifyMode:       "digest",
 		FetchConcurrency: cfg.Poll.Concurrency,
 		FetchSpacing:     cfg.Poll.RequestSpacing.D(),
+		OnCycle:          a.notifyUpdate,
 	}, a.log), nil
 }
 

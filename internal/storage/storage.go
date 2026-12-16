@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS feed_state (
     etag          TEXT NOT NULL DEFAULT '',
     last_modified TEXT NOT NULL DEFAULT '',
     last_checked  TEXT NOT NULL DEFAULT '',
-    last_version  TEXT NOT NULL DEFAULT ''
+    last_version  TEXT NOT NULL DEFAULT '',
+    releases      TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS seen_id (
     feed    TEXT NOT NULL,
@@ -113,6 +114,38 @@ CREATE INDEX IF NOT EXISTS seen_id_feed ON seen_id(feed);
 `
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("storage: migrate: %w", err)
+	}
+	// Databases created before releases were stored lack the column; add it
+	// in place instead of recreating the table.
+	if err := s.ensureColumn(ctx, "feed_state", "releases", "releases TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensureColumn adds column to table when an existing database lacks it.
+func (s *Store) ensureColumn(ctx context.Context, table, column, ddl string) error {
+	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(`+table+`)`)
+	if err != nil {
+		return fmt.Errorf("storage: inspect %s: %w", table, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
+			return fmt.Errorf("storage: inspect %s: %w", table, err)
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("storage: inspect %s: %w", table, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE `+table+` ADD COLUMN `+ddl); err != nil {
+		return fmt.Errorf("storage: add %s.%s: %w", table, column, err)
 	}
 	return nil
 }
@@ -187,19 +220,25 @@ func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
 		}
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT name, etag, last_modified, last_checked, last_version FROM feed_state`)
+	rows, err := s.db.QueryContext(ctx, `SELECT name, etag, last_modified, last_checked, last_version, releases FROM feed_state`)
 	if err != nil {
 		return domain.SeenState{}, fmt.Errorf("storage: list feeds: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var name, etag, modified, checked, version string
-		if err := rows.Scan(&name, &etag, &modified, &checked, &version); err != nil {
+		var name, etag, modified, checked, version, releases string
+		if err := rows.Scan(&name, &etag, &modified, &checked, &version, &releases); err != nil {
 			return domain.SeenState{}, fmt.Errorf("storage: scan feed: %w", err)
 		}
 		lastChecked, err := parseTime(checked)
 		if err != nil {
 			return domain.SeenState{}, fmt.Errorf("storage: decode last_checked: %w", err)
+		}
+		var rs []domain.Release
+		if releases != "" {
+			if err := json.Unmarshal([]byte(releases), &rs); err != nil {
+				return domain.SeenState{}, fmt.Errorf("storage: decode releases for %s: %w", name, err)
+			}
 		}
 		state.Feeds[name] = &domain.FeedState{
 			SeenIDs:      make(map[string]time.Time),
@@ -207,6 +246,7 @@ func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
 			LastModified: modified,
 			LastChecked:  lastChecked,
 			LastVersion:  version,
+			Releases:     rs,
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -271,9 +311,17 @@ ON CONFLICT(key) DO UPDATE SET value = excluded.value`, m.key, m.value); err != 
 	}
 
 	for name, fs := range state.Feeds {
+		releases := ""
+		if len(fs.Releases) > 0 {
+			b, err := json.Marshal(fs.Releases)
+			if err != nil {
+				return fmt.Errorf("storage: encode releases for %s: %w", name, err)
+			}
+			releases = string(b)
+		}
 		if _, err := tx.ExecContext(ctx, `
-INSERT INTO feed_state(name, etag, last_modified, last_checked, last_version)
-VALUES(?, ?, ?, ?, ?)`, name, fs.ETag, fs.LastModified, formatTime(fs.LastChecked), fs.LastVersion); err != nil {
+INSERT INTO feed_state(name, etag, last_modified, last_checked, last_version, releases)
+VALUES(?, ?, ?, ?, ?, ?)`, name, fs.ETag, fs.LastModified, formatTime(fs.LastChecked), fs.LastVersion, releases); err != nil {
 			return fmt.Errorf("storage: write feed %s: %w", name, err)
 		}
 		for id, seenAt := range fs.SeenIDs {

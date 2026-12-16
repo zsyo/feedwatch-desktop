@@ -4,10 +4,12 @@
 package watcher
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -35,6 +37,9 @@ type Options struct {
 	// START of each request, which caps the aggregate rate against one host.
 	FetchConcurrency int
 	FetchSpacing     time.Duration
+	// OnCycle, when set, runs after every RunOnce cycle finishes, whatever
+	// its outcome, so the app can refresh views that read stored state.
+	OnCycle func()
 }
 
 type Watcher struct {
@@ -91,6 +96,9 @@ type outcome struct {
 // RunOnce executes exactly one poll cycle. It is the entry point for -once and
 // for the tests that assert the first-run / restart / retry semantics.
 func (w *Watcher) RunOnce(ctx context.Context) error {
+	if w.opt.OnCycle != nil {
+		defer w.opt.OnCycle()
+	}
 	pollCtx, cancel := context.WithTimeout(ctx, w.opt.Timeout)
 	defer cancel()
 
@@ -346,8 +354,33 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 				fs.LastVersion = latest.Title
 			}
 		}
+		fs.Releases = compactReleases(o.name, o.stable)
 	}
 	state.UpdatedAt = now
+}
+
+// maxStoredReleases caps how many releases are kept per feed for the UI.
+const maxStoredReleases = 50
+
+// compactReleases returns the newest releases in a lightweight form: no
+// HTML body, newest first, capped at maxStoredReleases.
+func compactReleases(feed string, releases []domain.Release) []domain.Release {
+	if len(releases) == 0 {
+		return nil
+	}
+	out := make([]domain.Release, 0, min(len(releases), maxStoredReleases))
+	for _, r := range releases {
+		r.Feed = feed
+		r.ContentHTML = ""
+		out = append(out, r)
+	}
+	slices.SortStableFunc(out, func(a, b domain.Release) int {
+		return cmp.Compare(b.EffectiveTime().UnixNano(), a.EffectiveTime().UnixNano())
+	})
+	if len(out) > maxStoredReleases {
+		out = out[:maxStoredReleases]
+	}
+	return out
 }
 
 // save uses its own short, cancellation-independent deadline. A poll cycle

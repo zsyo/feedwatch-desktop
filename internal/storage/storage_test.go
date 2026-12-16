@@ -68,6 +68,10 @@ func TestStateFirstRunAndRoundTrip(t *testing.T) {
 	fs.LastChecked = now
 	fs.LastVersion = "go1.27.3"
 	fs.SeenIDs["github:123"] = now
+	fs.Releases = []domain.Release{{
+		ID: "github:123", Feed: "golang/go", Title: "go1.27.3", Version: "go1.27.3",
+		URL: "https://example.com/releases/1", PublishedAt: now,
+	}}
 
 	if err := s.Save(ctx, state); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -89,6 +93,9 @@ func TestStateFirstRunAndRoundTrip(t *testing.T) {
 	}
 	if !gfs.LastChecked.Equal(now) {
 		t.Fatalf("last_checked mismatch: %v", gfs.LastChecked)
+	}
+	if len(gfs.Releases) != 1 || gfs.Releases[0].Title != "go1.27.3" || !gfs.Releases[0].PublishedAt.Equal(now) {
+		t.Fatalf("releases mismatch: %+v", gfs.Releases)
 	}
 }
 
