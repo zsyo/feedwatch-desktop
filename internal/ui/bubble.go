@@ -503,9 +503,14 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			})
 		}
 		expandedView := func() {
-			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+			// The window keeps its initial full height, but the expanded area
+			// shrinks with the remaining cards and stays on the anchor side.
+			expandedHeight := func() s.Length {
+				return s.Px(float32(expandedDeckHeight(len(remaining.Get()))))
+			}
+			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(expandedHeight))).Children(func() {
 				ui.Column().Style(s.Of(
-					s.Width(s.Fill), s.Height(s.Fill), s.Gap(cardGap), s.Reverse(!actions.expandDown),
+					s.Width(s.Fill), s.Gap(cardGap), s.Reverse(!actions.expandDown),
 				)).Children(func() {
 					ui.For(remaining, func(c sourceCard) string { return c.feed }, func(c sourceCard) {
 						card := c
