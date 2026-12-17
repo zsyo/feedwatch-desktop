@@ -235,6 +235,9 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	}
 	cardCount := len(cards)
 	collapsedHeight := collapsedDeckHeight(cardCount)
+	// The window keeps its fully expanded height so hover never has to move
+	// or resize it; an upward-anchored deck stays inside the work area.
+	windowHeight := expandedDeckHeight(cardCount)
 
 	// Anchor to the platform corner and stack new decks away from that edge.
 	// WorkArea excludes the taskbar.
@@ -264,23 +267,31 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		workBottom: workBottom,
 		expandDown: expandDown,
 	}
-	y := layout.yFor(collapsedHeight)
+	y := layout.yFor(windowHeight)
 
 	var win *mygo.Window
 	timer := newBubbleTimer(b.showDuration(), func() { b.dismiss(win) })
+	setInputRegion := func(expanded bool) {
+		visible := collapsedDeckHeight(cardCount)
+		if expanded {
+			visible = expandedDeckHeight(cardCount)
+		}
+		regionY := 0
+		if !expandDown {
+			regionY = max(windowHeight-visible, 0)
+		}
+		win.SetInputRegion([]mygo.Rectangle{{X: 0, Y: regionY, Width: bubbleWidth, Height: visible}})
+	}
 	onHover := func(in bool) {
 		if win == nil {
 			return
 		}
 		if in {
 			timer.Pause()
-			height := expandedDeckHeight(cardCount)
-			win.SetBounds(mygo.Rectangle{X: x, Y: layout.yFor(height), Width: bubbleWidth, Height: height})
-			return
+		} else {
+			timer.Resume()
 		}
-		height := collapsedDeckHeight(cardCount)
-		win.SetBounds(mygo.Rectangle{X: x, Y: layout.yFor(height), Width: bubbleWidth, Height: height})
-		timer.Resume()
+		setInputRegion(in)
 	}
 	onRemove := func(remaining int, expanded bool) {
 		if win == nil {
@@ -293,7 +304,6 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 			return
 		}
 		collapsed := collapsedDeckHeight(remaining)
-		expandedH := expandedDeckHeight(remaining)
 		b.mu.Lock()
 		for _, w := range b.windows {
 			if w.win == win {
@@ -302,11 +312,7 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 			}
 		}
 		b.mu.Unlock()
-		height := collapsed
-		if expanded {
-			height = expandedH
-		}
-		win.SetBounds(mygo.Rectangle{X: x, Y: layout.yFor(height), Width: bubbleWidth, Height: height})
+		setInputRegion(expanded)
 	}
 	onView := func(feed string) {
 		if b.onOpen != nil {
@@ -316,7 +322,7 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Width:           bubbleWidth,
-		Height:          collapsedHeight,
+		Height:          windowHeight,
 		Position:        &mygo.Point{X: x, Y: y},
 		Frameless:       true,
 		Transparent:     true,
@@ -330,9 +336,10 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		DisableMaximize: true,
 		Hidden:          true,
 		Content: ui.View(NewBubbleView(cards, bubbleViewActions{
-			onView:   onView,
-			onRemove: onRemove,
-			onHover:  onHover,
+			onView:     onView,
+			onRemove:   onRemove,
+			onHover:    onHover,
+			expandDown: expandDown,
 		})),
 	})
 	record := &bubbleWindow{win: win, height: collapsedHeight}
@@ -340,6 +347,7 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	b.windows = append(b.windows, record)
 	b.mu.Unlock()
 
+	setInputRegion(false)
 	win.OnReadyToShow(win.ShowInactive)
 }
 
@@ -420,9 +428,10 @@ func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onClo
 
 // bubbleViewActions carries the deck's view, close, removal and hover hooks.
 type bubbleViewActions struct {
-	onView   func(feed string)
-	onRemove func(remaining int, expanded bool)
-	onHover  func(bool)
+	onView     func(feed string)
+	onRemove   func(remaining int, expanded bool)
+	onHover    func(bool)
+	expandDown bool
 }
 
 // NewBubbleView builds the content of a notification deck. It shows a
@@ -462,13 +471,13 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 				return
 			}
 			peek := min(len(list)-1, deckMaxPeek)
-			expandDown := bubbleAnchorForPlatform().expandsDown()
+			collapsedHeight := collapsedDeckHeight(len(list))
 			ui.Column().Style(s.Of(
-				s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative),
+				s.Width(s.Fill), s.Height(collapsedHeight), s.Position(s.Relative),
 			)).Children(func() {
 				for i := peek; i >= 1; i-- {
 					top := (peek - i) * deckPeek
-					if expandDown {
+					if actions.expandDown {
 						top = i * deckPeek
 					}
 					ui.Box().Style(s.Of(
@@ -481,7 +490,7 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 					hint = fmt.Sprintf("还有 %d 个来源 · 悬停展开", len(list)-1)
 				}
 				frontTop := peek * deckPeek
-				if expandDown {
+				if actions.expandDown {
 					frontTop = 0
 				}
 				first := list[0]
@@ -492,11 +501,10 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			})
 		}
 		expandedView := func() {
-			// An upward-expanding deck keeps the newest card at the bottom
-			// anchor, so its cards run from bottom to top.
-			expandDown := bubbleAnchorForPlatform().expandsDown()
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
-				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(cardGap), s.Reverse(!expandDown))).Children(func() {
+				ui.Column().Style(s.Of(
+					s.Width(s.Fill), s.Height(s.Fill), s.Gap(cardGap), s.Reverse(!actions.expandDown),
+				)).Children(func() {
 					ui.For(remaining, func(c sourceCard) string { return c.feed }, func(c sourceCard) {
 						card := c
 						sourceCardElement(card, deckFlowCard, "",
@@ -508,9 +516,11 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			})
 		}
 
-		ui.Column().Style(s.Of(
-			s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative),
-		)).OnHover(func(in bool) {
+		rootStyle := s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Position(s.Relative))
+		if !actions.expandDown {
+			rootStyle = s.Of(rootStyle, s.Justify(s.End))
+		}
+		ui.Column().Style(rootStyle).OnHover(func(in bool) {
 			if expanded.Get() == in {
 				return
 			}
