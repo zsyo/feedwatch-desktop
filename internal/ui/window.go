@@ -35,6 +35,8 @@ type Controller interface {
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
+	SetLogEnabled(bool) error
+	SetLogLevel(string) error
 	SetProxy(string) error
 	SetUpdateChannel(string) error
 	CheckUpdate(channel string, done func(string, error))
@@ -152,6 +154,10 @@ var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h
 
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
 
+var logLevelOptions = []string{
+	config.LogLevelDebug, config.LogLevelInfo, config.LogLevelWarn, config.LogLevelError,
+}
+
 var themeOptions = []string{
 	string(config.ThemeLight), string(config.ThemeDark), string(config.ThemeAuto),
 }
@@ -190,6 +196,19 @@ func themeName(v string) string {
 		return "深色"
 	default:
 		return "自动（跟随系统）"
+	}
+}
+
+func logLevelName(v string) string {
+	switch v {
+	case config.LogLevelDebug:
+		return "调试"
+	case config.LogLevelWarn:
+		return "警告"
+	case config.LogLevelError:
+		return "错误"
+	default:
+		return "信息"
 	}
 }
 
@@ -312,6 +331,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
+		logEnabled := ui.NewSignal(cfg.Log.Enabled)
+		logLevel := ui.NewSignal(cfg.Log.Level)
 		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
 		savedProxy := ui.NewSignal(cfg.HTTP.Proxy)
 		updateChannel := ui.NewSignal(updateChannelIndex(cfg.Update.Channel))
@@ -774,6 +795,27 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 									ui.Current().Toast("通知展示时长设置失败: " + err.Error())
 								}
 							})
+						})
+					})
+
+					ui.Column().Style(cardStyle).Children(func() {
+						ui.Text("日志").Style(sectionStyle)
+						settingRow("启用文件日志", "记录运行状态与排查信息，写入程序目录下的 logs/latest.log。", func() {
+							ui.Switch(logEnabled, "").OnChange(func() {
+								if err := ctrl.SetLogEnabled(logEnabled.Get()); err != nil {
+									logEnabled.Set(!logEnabled.Get())
+									ui.Current().Toast("日志开关设置失败: " + err.Error())
+								}
+							}).Label("启用文件日志")
+						})
+						settingRow("日志等级", "调试记录最详细，错误只记录失败信息。", func() {
+							ui.SelectNamed(logLevel, logLevelOptions, logLevelName).Style(settingsSelectStyle).Label("日志等级").OnChange(func() {
+								if err := ctrl.SetLogLevel(logLevel.Get()); err != nil {
+									ui.Current().Toast("日志等级设置失败: " + err.Error())
+								}
+							})
+						}, func() string {
+							return "日志按启动和每天零点归档，超过 7 天的归档自动清理。"
 						})
 					})
 

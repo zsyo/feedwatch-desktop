@@ -1,7 +1,7 @@
 package app
 
 import (
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -16,7 +16,11 @@ const trayDoubleClickInterval = 500 * time.Millisecond
 
 // SetupTray creates the system tray icon and menu. show brings the main
 // window forward, check triggers a one-off poll, quit exits the app.
-func SetupTray(show, check func(), quit func()) {
+func SetupTray(log *slog.Logger, show, check func(), quit func()) {
+	if log == nil {
+		log = slog.Default()
+	}
+
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		{Label: "显示主窗口", Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
 		{Label: "立即检查更新", Click: func(*mygo.MenuItem, *mygo.Window) { check() }},
@@ -34,7 +38,7 @@ func SetupTray(show, check func(), quit func()) {
 		// handlers below open the menu on single and right clicks.
 	})
 	if err != nil {
-		log.Println("tray:", err)
+		log.Error("create tray icon failed", "err", err)
 		return
 	}
 

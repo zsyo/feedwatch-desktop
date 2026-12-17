@@ -80,7 +80,10 @@ git push origin v0.2.0
 应用不会写入 `%APPDATA%`，所有运行数据都保存在可执行文件所在目录：
 
 - 配置与订阅状态：`<exe目录>/data/feedwatch.db`（SQLite）
+- 运行日志：`<exe目录>/logs/latest.log`
 - 崩溃日志：`<exe目录>/logs/crash.log`
+
+运行日志默认启用，等级为 `info`。每次启动和每天零点会把当前 `latest.log` 重命名为 `2006-01-02_15-04-05.log` 归档并新建 `latest.log`；超过 7 天的归档自动清理，`crash.log` 不受清理影响。可在「设置中心 - 日志」关闭日志或调整为 `debug` / `info` / `warn` / `error`。
 
 配置中的主要字段包括：
 
@@ -88,6 +91,8 @@ git push origin v0.2.0
 - `github_token`：全局 GitHub Token
 - `http.proxy`：代理地址
 - `notify.duration`：通知展示时长
+- `log.enabled`：是否写入文件日志
+- `log.level`：日志等级（`debug` / `info` / `warn` / `error`）
 - `poll`：轮询间隔、并发数与请求间隔
 - `update.channel`：更新渠道（`stable` / `prerelease`）
 - `theme`：界面主题（`light` / `dark` / `auto`）
@@ -99,6 +104,7 @@ git push origin v0.2.0
 3. 如需提高 GitHub API 限额，在「设置中心 - GitHub 全局配置」填写 Token；单独订阅需要不同 Token 时再单独填写。
 4. 如需通过代理访问 GitHub，在「设置中心 - 网络代理」填写代理地址，例如 `http://127.0.0.1:7890` 或 `socks5h://127.0.0.1:1080`。
 5. 新版本通知默认展示 5 秒；鼠标悬停在通知牌堆上会展开卡片并暂停倒计时。点击卡片上的「查看」会打开主窗口并定位到对应订阅，点击「关闭」只移除该卡片。
+6. 排查问题时可在「设置中心 - 日志」把等级调为 `debug`，然后查看 `logs/latest.log`；不需要日志时可关闭开关。
 
 ## 开发
 

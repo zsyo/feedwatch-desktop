@@ -128,6 +128,34 @@ type NotifyConfig struct {
 	Duration Duration `json:"duration"`
 }
 
+// Log level values persisted in the configuration.
+const (
+	LogLevelDebug = "debug"
+	LogLevelInfo  = "info"
+	LogLevelWarn  = "warn"
+	LogLevelError = "error"
+)
+
+// LogConfig controls the file log under <exe dir>/logs.
+type LogConfig struct {
+	Enabled bool   `json:"enabled"`
+	Level   string `json:"level"`
+}
+
+// NormalizeLogLevel validates and normalises a persisted log level. "warning"
+// is accepted as an alias for "warn".
+func NormalizeLogLevel(raw string) (string, error) {
+	level := strings.ToLower(strings.TrimSpace(raw))
+	switch level {
+	case LogLevelDebug, LogLevelInfo, LogLevelWarn, LogLevelError:
+		return level, nil
+	case "warning":
+		return LogLevelWarn, nil
+	default:
+		return "", fmt.Errorf("config: log.level must be debug, info, warn or error, got %q", raw)
+	}
+}
+
 // Update channel values.
 const (
 	UpdateChannelStable     = "stable"
@@ -158,6 +186,7 @@ type Config struct {
 	Poll          PollConfig   `json:"poll"`
 	HTTP          HTTPConfig   `json:"http"`
 	Notify        NotifyConfig `json:"notify"`
+	Log           LogConfig    `json:"log"`
 	Update        UpdateConfig `json:"update"`
 	Repos         []RepoConfig `json:"repos"`
 }
@@ -183,6 +212,10 @@ func Default() Config {
 		},
 		Notify: NotifyConfig{
 			Duration: Duration(5 * time.Second),
+		},
+		Log: LogConfig{
+			Enabled: true,
+			Level:   LogLevelInfo,
 		},
 		Update: UpdateConfig{
 			Channel: UpdateChannelStable,
@@ -223,6 +256,11 @@ func ApplyDefaults(c *Config) {
 	}
 	if c.Notify.Duration.D() <= 0 {
 		c.Notify.Duration = d.Notify.Duration
+	}
+	if strings.TrimSpace(c.Log.Level) == "" {
+		c.Log.Level = d.Log.Level
+	} else if normalized, err := NormalizeLogLevel(c.Log.Level); err == nil {
+		c.Log.Level = normalized
 	}
 	if strings.TrimSpace(c.Update.Channel) == "" {
 		c.Update.Channel = d.Update.Channel
@@ -273,6 +311,9 @@ func (c Config) Validate() error {
 	}
 	if c.Notify.Duration.D() <= 0 {
 		return errors.New("config: notify.duration must be positive")
+	}
+	if _, err := NormalizeLogLevel(c.Log.Level); err != nil {
+		return err
 	}
 	if _, err := ParseProxy(c.HTTP.Proxy); err != nil {
 		return err

@@ -14,6 +14,7 @@ import (
 
 	"feedwatch/internal/app"
 	"feedwatch/internal/assets"
+	"feedwatch/internal/logging"
 	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
 )
@@ -59,19 +60,38 @@ func main() {
 		log.Fatalf("feedwatch: open storage: %v", err)
 	}
 	defer st.Close()
-	log.Printf("feedwatch: data file: %s", st.Path())
 
-	a, err := app.New(st, nil, nil)
+	// Load the persisted switch and level before creating the file log, so a
+	// disabled logger never writes a startup line before it is reconfigured.
+	cfg, err := st.LoadConfig()
 	if err != nil {
+		log.Fatalf("feedwatch: load config: %v", err)
+	}
+	logger, err := logging.New(logsDir, cfg.Log.Enabled, cfg.Log.Level)
+	if err != nil {
+		log.Fatalf("feedwatch: init file log: %v", err)
+	}
+	defer func() {
+		if err := logger.Close(); err != nil {
+			log.Printf("feedwatch: close file log: %v", err)
+		}
+	}()
+	logf := logger.Slog()
+	logf.Info("app starting", "data_file", st.Path(), "logs_dir", logsDir)
+
+	a, err := app.New(st, nil, logf)
+	if err != nil {
+		logf.Error("init app failed", "err", err)
 		log.Fatalf("feedwatch: init app: %v", err)
 	}
+	a.SetLogManager(logger)
 
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
 
 	mygo.App.WhenReady(func() {
 		// The icon font must be registered before any view renders glyphs.
 		if err := assets.RegisterIconFont(); err != nil {
-			log.Printf("feedwatch: register icon font: %v", err)
+			logf.Error("register icon font failed", "err", err)
 		}
 
 		var win *desktopui.MainWindow
@@ -102,7 +122,7 @@ func main() {
 		})
 		a.SetShow(bubbles.Show)
 
-		app.SetupTray(showWindow, a.CheckNow, func() { mygo.App.Quit() })
+		app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })
 
 		// A launch caused by the login item starts in the tray without showing
 		// the main window; manual launches still open it.
@@ -115,8 +135,13 @@ func main() {
 	// Keep the process alive in the tray when the main window is closed.
 	mygo.App.OnWindowAllClosed(func() {})
 
-	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
-	}
+	runErr := mygo.App.Run()
 	a.Stop()
+	if runErr != nil {
+		logf.Error("app run failed", "err", runErr)
+		_ = logger.Close()
+		_ = st.Close()
+		log.Fatal(runErr)
+	}
+	logf.Info("app stopped")
 }

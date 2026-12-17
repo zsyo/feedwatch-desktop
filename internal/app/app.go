@@ -18,6 +18,7 @@ import (
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/filter"
+	"feedwatch/internal/logging"
 	"feedwatch/internal/notifier"
 	"feedwatch/internal/source"
 	"feedwatch/internal/source/atom"
@@ -35,6 +36,7 @@ type App struct {
 	show     notifier.ShowFunc
 	onUpdate func()
 	log      *slog.Logger
+	logFile  *logging.Logger
 
 	cancel context.CancelFunc
 	runID  uint64
@@ -70,14 +72,34 @@ func (a *App) SetShow(show notifier.ShowFunc) {
 	a.mu.Unlock()
 }
 
+// SetLogManager installs the file log manager so settings changes can
+// reconfigure it without restarting the watcher.
+func (a *App) SetLogManager(logger *logging.Logger) {
+	a.mu.Lock()
+	a.logFile = logger
+	cfg := a.cfg
+	a.mu.Unlock()
+	if logger != nil {
+		logger.Reconfigure(cfg.Log.Enabled, cfg.Log.Level)
+	}
+}
+
 // Start applies the configured theme source and starts the polling loop.
 func (a *App) Start() {
-	ApplyTheme(a.Config().Theme)
+	cfg := a.Config()
+	ApplyTheme(cfg.Theme)
+	a.log.Info("app started",
+		"repos", len(cfg.Repos),
+		"interval", cfg.Poll.Interval.String(),
+		"log_enabled", cfg.Log.Enabled,
+		"log_level", cfg.Log.Level,
+	)
 	a.restartWatcher()
 }
 
 // Stop cancels the polling loop.
 func (a *App) Stop() {
+	a.log.Info("app stopping")
 	a.mu.Lock()
 	cancel := a.cancel
 	a.cancel = nil
@@ -313,6 +335,7 @@ func (a *App) restartWatcher() {
 		a.log.Error("start watcher", "err", err)
 		return
 	}
+	a.log.Debug("watcher restarted", "repos", len(cfg.Repos))
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	// A newer restart won the race; discard this one.
@@ -334,6 +357,7 @@ func (a *App) restartWatcher() {
 // CheckNow implements ui.Controller: it starts a one-off watcher cycle using
 // the current config, without disturbing the running loop.
 func (a *App) CheckNow() {
+	a.log.Info("manual check requested")
 	cfg := a.Config()
 	w, err := a.newWatcher(cfg)
 	if err != nil {
@@ -578,6 +602,54 @@ func (a *App) SetNotifyDuration(d time.Duration) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	return nil
+}
+
+// SetLogEnabled implements ui.Controller. The switch is persisted first, then
+// applied to the live file log without touching the polling loop.
+func (a *App) SetLogEnabled(enabled bool) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Log.Enabled = enabled
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	logger := a.logFile
+	a.mu.Unlock()
+	if logger != nil {
+		logger.Reconfigure(enabled, next.Log.Level)
+	}
+	a.log.Info("file log switch updated", "enabled", enabled)
+	return nil
+}
+
+// SetLogLevel implements ui.Controller. It stores the normalised level and
+// applies it immediately through slog.LevelVar.
+func (a *App) SetLogLevel(raw string) error {
+	level, err := config.NormalizeLogLevel(raw)
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	next := a.cfg
+	next.Log.Level = level
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	logger := a.logFile
+	a.mu.Unlock()
+	if logger != nil {
+		logger.Reconfigure(next.Log.Enabled, level)
+	}
+	a.log.Info("file log level updated", "level", level)
 	return nil
 }
 
