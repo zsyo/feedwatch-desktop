@@ -275,13 +275,11 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		if in {
 			timer.Pause()
 			height := expandedDeckHeight(cardCount)
-			win.SetSize(bubbleWidth, height)
-			win.SetPosition(x, layout.yFor(height))
+			win.SetBounds(mygo.Rectangle{X: x, Y: layout.yFor(height), Width: bubbleWidth, Height: height})
 			return
 		}
 		height := collapsedDeckHeight(cardCount)
-		win.SetSize(bubbleWidth, height)
-		win.SetPosition(x, layout.yFor(height))
+		win.SetBounds(mygo.Rectangle{X: x, Y: layout.yFor(height), Width: bubbleWidth, Height: height})
 		timer.Resume()
 	}
 	onRemove := func(remaining int, expanded bool) {
@@ -308,8 +306,7 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		if expanded {
 			height = expandedH
 		}
-		win.SetSize(bubbleWidth, height)
-		win.SetPosition(x, layout.yFor(height))
+		win.SetBounds(mygo.Rectangle{X: x, Y: layout.yFor(height), Width: bubbleWidth, Height: height})
 	}
 	onView := func(feed string) {
 		if b.onOpen != nil {
@@ -495,8 +492,11 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			})
 		}
 		expandedView := func() {
+			// An upward-expanding deck keeps the newest card at the bottom
+			// anchor, so its cards run from bottom to top.
+			expandDown := bubbleAnchorForPlatform().expandsDown()
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
-				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(cardGap))).Children(func() {
+				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(cardGap), s.Reverse(!expandDown))).Children(func() {
 					ui.For(remaining, func(c sourceCard) string { return c.feed }, func(c sourceCard) {
 						card := c
 						sourceCardElement(card, deckFlowCard, "",
