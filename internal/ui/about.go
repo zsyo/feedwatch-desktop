@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/config"
+	"feedwatch/internal/domain"
 )
 
 // AppVersion is the fallback version shown in Settings > About when the app
@@ -32,6 +33,17 @@ func updateChannelValue(index int) string {
 		return config.UpdateChannelPrerelease
 	}
 	return config.UpdateChannelStable
+}
+
+func updateStatusText(info domain.UpdateInfo) (string, string) {
+	switch info.Status {
+	case domain.UpdateAvailable:
+		return "发现更新：" + info.Version, info.URL
+	case domain.UpdateCurrent:
+		return "已是最新版：" + info.Version, ""
+	default:
+		return "暂无可用版本", ""
+	}
 }
 
 func aboutAction(glyph rune, label string, onClick func()) ui.Element {
@@ -86,6 +98,7 @@ func aboutCard(
 	ctx *ui.Context,
 	channel *ui.Signal[int],
 	updateStatus *ui.Signal[string],
+	updateURL *ui.Signal[string],
 ) ui.Element {
 	version := strings.TrimSpace(mygo.App.Version())
 	if version == "" {
@@ -127,13 +140,29 @@ func aboutCard(
 						s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(1),
 					))
 				})
+				ui.Show(func() bool { return updateURL.Get() != "" }, func() {
+					ui.PrimaryButton("前往发布页").Style(primaryBtn).OnClick(func() {
+						if url := updateURL.Get(); url != "" {
+							ui.Current().OpenURL(url)
+						}
+					})
+				})
 				ui.PrimaryButton("检查更新").Style(primaryBtn).OnClick(func() {
 					updateStatus.Set("正在检查更新...")
-					ctrl.CheckUpdate(updateChannelValue(channel.Get()), func(msg string, err error) {
+					updateURL.Set("")
+					ctrl.CheckUpdate(updateChannelValue(channel.Get()), version, func(info domain.UpdateInfo, err error) {
 						if err != nil {
-							msg = "检查更新失败: " + err.Error()
+							ctx.Post(func() {
+								updateStatus.Set("检查更新失败: " + err.Error())
+								updateURL.Set("")
+							})
+							return
 						}
-						ctx.Post(func() { updateStatus.Set(msg) })
+						msg, url := updateStatusText(info)
+						ctx.Post(func() {
+							updateStatus.Set(msg)
+							updateURL.Set(url)
+						})
 					})
 				})
 			})

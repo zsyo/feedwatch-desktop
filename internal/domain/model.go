@@ -122,3 +122,20 @@ type Notification struct {
 	// the subject. Empty for digest notifications and for the baseline.
 	Scope string
 }
+
+// UpdateStatus is the result of comparing the running version with the latest
+// matching release.
+type UpdateStatus string
+
+const (
+	UpdateAvailable UpdateStatus = "available"
+	UpdateCurrent   UpdateStatus = "current"
+	UpdateNone      UpdateStatus = "none"
+)
+
+// UpdateInfo is the channel-neutral result shown by the settings page.
+type UpdateInfo struct {
+	Status  UpdateStatus
+	Version string
+	URL     string
+}

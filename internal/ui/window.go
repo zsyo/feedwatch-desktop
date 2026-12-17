@@ -39,7 +39,7 @@ type Controller interface {
 	SetLogLevel(string) error
 	SetProxy(string) error
 	SetUpdateChannel(string) error
-	CheckUpdate(channel string, done func(string, error))
+	CheckUpdate(channel, currentVersion string, done func(domain.UpdateInfo, error))
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	LatestReleaseTimes() map[string]time.Time
@@ -337,6 +337,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		savedProxy := ui.NewSignal(cfg.HTTP.Proxy)
 		updateChannel := ui.NewSignal(updateChannelIndex(cfg.Update.Channel))
 		updateStatus := ui.NewSignal("")
+		updateURL := ui.NewSignal("")
 
 		// Draft signals for the add/edit form live for the whole view.
 		viewing := ui.NewSignal[*domain.Release](nil)
@@ -853,7 +854,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 						})
 					})
 
-					aboutCard(ctrl, ctx, updateChannel, updateStatus)
+					aboutCard(ctrl, ctx, updateChannel, updateStatus, updateURL)
 				})
 			})
 		}
