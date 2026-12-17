@@ -321,12 +321,14 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	}
 
 	win = mygo.NewWindow(mygo.WindowOptions{
-		Width:           bubbleWidth,
-		Height:          windowHeight,
-		Position:        &mygo.Point{X: x, Y: y},
-		Frameless:       true,
-		Transparent:     true,
-		CornerRadius:    14,
+		Width:       bubbleWidth,
+		Height:      windowHeight,
+		Position:    &mygo.Point{X: x, Y: y},
+		Frameless:   true,
+		Transparent: true,
+		// The cards draw their own radius and shadow. A window-level radius
+		// would make DWM outline the whole fixed-height window on Windows.
+		DisableShadow:   true,
 		AlwaysOnTop:     true,
 		SkipTaskbar:     true,
 		DisableFocus:    true,
