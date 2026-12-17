@@ -46,7 +46,7 @@ func New(dir string, enabled bool, level string) (*Logger, error) {
 		done:    make(chan struct{}),
 	}
 	l.level.Set(ParseLevel(level))
-	l.slog = slog.New(slog.NewTextHandler(l, &slog.HandlerOptions{Level: &l.level}))
+	l.slog = slog.New(slog.NewJSONHandler(l, &slog.HandlerOptions{Level: &l.level}))
 	if err := l.rotate(); err != nil {
 		return nil, err
 	}

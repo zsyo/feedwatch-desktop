@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,5 +133,45 @@ func TestReconfigureAppliesEnabledAndLevel(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in %q", want, text)
 		}
+	}
+}
+
+func TestRecordsAreJSONLines(t *testing.T) {
+	dir := t.TempDir()
+	l, err := New(dir, true, "info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Slog().Info("json record", "feed", "demo")
+	l.Slog().Warn("warn record")
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, LatestFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("want two log lines, got %d: %q", len(lines), data)
+	}
+	for i, line := range lines {
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("line %d is not JSON: %q: %v", i+1, line, err)
+		}
+		for _, key := range []string{"time", "level", "msg"} {
+			if _, ok := record[key]; !ok {
+				t.Fatalf("line %d is missing %q: %q", i+1, key, line)
+			}
+		}
+	}
+	var first map[string]any
+	if err := json.Unmarshal([]byte(lines[0]), &first); err != nil {
+		t.Fatal(err)
+	}
+	if first["msg"] != "json record" || first["feed"] != "demo" {
+		t.Fatalf("unexpected first record: %v", first)
 	}
 }

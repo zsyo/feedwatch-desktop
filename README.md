@@ -83,7 +83,7 @@ git push origin v0.2.0
 - 运行日志：`<exe目录>/logs/latest.log`
 - 崩溃日志：`<exe目录>/logs/crash.log`
 
-运行日志默认启用，等级为 `info`。每次启动和每天零点会把当前 `latest.log` 重命名为 `2006-01-02_15-04-05.log` 归档并新建 `latest.log`；超过 7 天的归档自动清理，`crash.log` 不受清理影响。可在「设置中心 - 日志」关闭日志或调整为 `debug` / `info` / `warn` / `error`。
+运行日志采用 JSON Lines，每条记录一行，包含 `time`、`level`、`msg` 及结构化字段，便于脚本或日志系统解析；默认启用，等级为 `info`。每次启动和每天零点会把当前 `latest.log` 重命名为 `2006-01-02_15-04-05.log` 归档并新建 `latest.log`；超过 7 天的归档自动清理，`crash.log` 不受清理影响。可在「设置中心 - 日志」关闭日志或调整为 `debug` / `info` / `warn` / `error`。
 
 配置中的主要字段包括：
 
