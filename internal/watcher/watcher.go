@@ -40,6 +40,9 @@ type Options struct {
 	// OnCycle, when set, runs after every RunOnce cycle finishes, whatever
 	// its outcome, so the app can refresh views that read stored state.
 	OnCycle func()
+	// CycleLock, when set, is shared by every Watcher that must not poll at
+	// the same time. RunOnce skips a cycle when its trylock fails.
+	CycleLock *sync.Mutex
 }
 
 type Watcher struct {
@@ -96,6 +99,13 @@ type outcome struct {
 // RunOnce executes exactly one poll cycle. It is the entry point for -once and
 // for the tests that assert the first-run / restart / retry semantics.
 func (w *Watcher) RunOnce(ctx context.Context) error {
+	if w.opt.CycleLock != nil {
+		if !w.opt.CycleLock.TryLock() {
+			w.log.Info("poll cycle skipped: another check is already running")
+			return nil
+		}
+		defer w.opt.CycleLock.Unlock()
+	}
 	if w.opt.OnCycle != nil {
 		defer w.opt.OnCycle()
 	}

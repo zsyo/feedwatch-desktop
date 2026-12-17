@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -652,5 +653,74 @@ func TestRunReturnsOnContextCancellation(t *testing.T) {
 	defer cancel()
 	if err := w.Run(ctx); err != nil {
 		t.Fatalf("Run should exit cleanly: %v", err)
+	}
+}
+
+// blockingSource holds a cycle open until the test lets it finish.
+type blockingSource struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (s *blockingSource) Type() string { return "blocking" }
+
+func (s *blockingSource) Fetch(ctx context.Context, _ source.Cursor) (source.Result, error) {
+	select {
+	case s.started <- struct{}{}:
+	case <-ctx.Done():
+		return source.Result{}, ctx.Err()
+	}
+	select {
+	case <-s.release:
+		return source.Result{}, nil
+	case <-ctx.Done():
+		return source.Result{}, ctx.Err()
+	}
+}
+
+func TestSharedCycleLockSkipsOverlappingRunOnce(t *testing.T) {
+	lock := &sync.Mutex{}
+	st := &memStore{state: domain.NewSeenState(), exists: true}
+	n := &recordingNotifier{}
+	firstSrc := &blockingSource{started: make(chan struct{}), release: make(chan struct{})}
+	secondSrc := &fakeSource{steps: []step{{result: res(rel("id-new", "v1.2.3", fixedNow))}}}
+	f, err := filter.New(filter.Rules{StableOnly: true})
+	if err != nil {
+		t.Fatalf("filter: %v", err)
+	}
+	opts := func() Options {
+		return Options{Interval: time.Hour, Timeout: 5 * time.Second, CycleLock: lock}
+	}
+	first := New([]FeedTask{{Name: "feed", Source: firstSrc}}, st, n, opts(), quiet())
+	second := New([]FeedTask{{Name: "feed", Source: secondSrc, Filter: f}}, st, n, opts(), quiet())
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- first.RunOnce(context.Background()) }()
+	select {
+	case <-firstSrc.started:
+	case <-time.After(time.Second):
+		t.Fatal("first cycle did not start")
+	}
+
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- second.RunOnce(context.Background()) }()
+	select {
+	case err := <-secondDone:
+		if err != nil {
+			t.Fatalf("skipped cycle should return cleanly: %v", err)
+		}
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("overlapping cycle did not skip")
+	}
+
+	close(firstSrc.release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first cycle: %v", err)
+	}
+	if secondSrc.idx != 0 {
+		t.Errorf("skipped cycle fetched the feed %d times", secondSrc.idx)
+	}
+	if len(n.notes) != 0 {
+		t.Fatalf("skipped cycle must not notify: %+v", n.notes)
 	}
 }

@@ -38,6 +38,9 @@ type App struct {
 
 	cancel context.CancelFunc
 	runID  uint64
+	// pollMu is shared by the periodic watcher and every CheckNow watcher so
+	// overlapping triggers skip instead of sending duplicate notifications.
+	pollMu sync.Mutex
 }
 
 // New builds an App. show is the bubble callback supplied by the UI layer.
@@ -289,6 +292,7 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 		FetchConcurrency: cfg.Poll.Concurrency,
 		FetchSpacing:     cfg.Poll.RequestSpacing.D(),
 		OnCycle:          a.notifyUpdate,
+		CycleLock:        &a.pollMu,
 	}, a.log), nil
 }
 
