@@ -126,3 +126,97 @@ func TestStateSaveReplacesSnapshot(t *testing.T) {
 		t.Fatal("new feed missing")
 	}
 }
+
+func TestReadStateSurvivesWatcherSave(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	state := domain.NewSeenState()
+	fs := state.EnsureFeed("a/b")
+	fs.Releases = []domain.Release{
+		{ID: "release-1", Title: "v1"},
+		{ID: "release-2", Title: "v2"},
+	}
+	if err := s.Save(ctx, state); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := s.MarkReleaseRead(ctx, "a/b", "release-1"); err != nil {
+		t.Fatalf("MarkReleaseRead: %v", err)
+	}
+
+	got, err := s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load after single mark: %v", err)
+	}
+	if _, ok := got.Feeds["a/b"].ReadIDs["release-1"]; !ok {
+		t.Fatal("single release was not marked read")
+	}
+	if _, ok := got.Feeds["a/b"].ReadIDs["release-2"]; ok {
+		t.Fatal("unmarked release became read")
+	}
+
+	if err := s.MarkAllReleasesRead(ctx, "a/b"); err != nil {
+		t.Fatalf("MarkAllReleasesRead: %v", err)
+	}
+	got, err = s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load after mark all: %v", err)
+	}
+	for _, id := range []string{"release-1", "release-2"} {
+		if _, ok := got.Feeds["a/b"].ReadIDs[id]; !ok {
+			t.Fatalf("%s was not marked read", id)
+		}
+	}
+
+	// A watcher snapshot has no read state; saving it must not clear the
+	// independent read table.
+	got.Feeds["a/b"].ReadIDs = nil
+	if err := s.Save(ctx, got); err != nil {
+		t.Fatalf("Save watcher state: %v", err)
+	}
+	got, err = s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load after watcher save: %v", err)
+	}
+	if len(got.Feeds["a/b"].ReadIDs) != 2 {
+		t.Fatalf("read ids lost after watcher save: %v", got.Feeds["a/b"].ReadIDs)
+	}
+}
+
+func TestReadStateBackfillsExistingReleases(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "feedwatch.db")
+	s, err := OpenAt(path)
+	if err != nil {
+		t.Fatalf("OpenAt: %v", err)
+	}
+	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx, `DROP TABLE read_id`); err != nil {
+		t.Fatalf("drop read_id: %v", err)
+	}
+	state := domain.NewSeenState()
+	state.EnsureFeed("a/b").Releases = []domain.Release{
+		{ID: "old-1", Title: "v1"},
+		{ID: "old-2", Title: "v2"},
+	}
+	if err := s.Save(ctx, state); err != nil {
+		t.Fatalf("Save legacy state: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close legacy store: %v", err)
+	}
+
+	s, err = OpenAt(path)
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	got, err := s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	for _, id := range []string{"old-1", "old-2"} {
+		if _, ok := got.Feeds["a/b"].ReadIDs[id]; !ok {
+			t.Fatalf("legacy release %s was not marked read", id)
+		}
+	}
+}

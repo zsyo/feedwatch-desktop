@@ -155,11 +155,46 @@ func (a *App) FeedSnapshot(name string) domain.FeedSnapshot {
 	if fs == nil {
 		return domain.FeedSnapshot{}
 	}
+	unread := make(map[string]bool)
+	for _, r := range fs.Releases {
+		key := r.Key()
+		if key == "" {
+			continue
+		}
+		if _, read := fs.ReadIDs[key]; !read {
+			unread[key] = true
+		}
+	}
 	return domain.FeedSnapshot{
 		LastChecked: fs.LastChecked,
 		LastVersion: fs.LastVersion,
 		Releases:    append([]domain.Release(nil), fs.Releases...),
+		UnreadIDs:   unread,
 	}
+}
+
+// MarkReleaseRead implements ui.Controller. It records one release as read
+// without touching the watcher's state snapshot.
+func (a *App) MarkReleaseRead(feed, id string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := a.st.MarkReleaseRead(ctx, feed, id); err != nil {
+		a.log.Error("mark release read", "feed", feed, "id", id, "err", err)
+		return err
+	}
+	return nil
+}
+
+// MarkAllReleasesRead implements ui.Controller. It records every release
+// currently displayed for the feed as read.
+func (a *App) MarkAllReleasesRead(feed string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := a.st.MarkAllReleasesRead(ctx, feed); err != nil {
+		a.log.Error("mark all releases read", "feed", feed, "err", err)
+		return err
+	}
+	return nil
 }
 
 // LatestReleaseTimes returns each feed's newest release publish time, used

@@ -36,6 +36,17 @@ func (r Release) EffectiveTime() time.Time {
 	return r.UpdatedAt
 }
 
+// Key is the stable identity used by the UI and by per-release read state.
+func (r Release) Key() string {
+	if r.ID != "" {
+		return r.ID
+	}
+	if r.URL != "" {
+		return r.URL
+	}
+	return r.Title
+}
+
 // FeedState is the persisted knowledge about a single configured feed.
 type FeedState struct {
 	SeenIDs      map[string]time.Time `json:"seen_ids"`
@@ -49,6 +60,9 @@ type FeedState struct {
 	// Releases holds the latest filtered releases from the last successful
 	// fetch, so the UI can show what a subscription currently offers.
 	Releases []Release `json:"releases,omitempty"`
+	// ReadIDs records releases the user has opened. Releases without an
+	// entry are new until the row or the view action is used.
+	ReadIDs map[string]time.Time `json:"read_ids,omitempty"`
 }
 
 // FeedSnapshot is a read-only view of one feed's latest poll for the UI.
@@ -56,6 +70,7 @@ type FeedSnapshot struct {
 	LastChecked time.Time
 	LastVersion string
 	Releases    []Release
+	UnreadIDs   map[string]bool
 }
 
 // SeenState is the whole persisted state, keyed by feed name.
@@ -89,6 +104,9 @@ func (s *SeenState) EnsureFeed(name string) *FeedState {
 	}
 	if fs.SeenIDs == nil {
 		fs.SeenIDs = make(map[string]time.Time)
+	}
+	if fs.ReadIDs == nil {
+		fs.ReadIDs = make(map[string]time.Time)
 	}
 	return fs
 }

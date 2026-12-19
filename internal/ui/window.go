@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"log"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -42,6 +43,8 @@ type Controller interface {
 	CheckUpdate(channel, currentVersion string, done func(domain.UpdateInfo, error))
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
+	MarkReleaseRead(feed, id string) error
+	MarkAllReleasesRead(feed string) error
 	LatestReleaseTimes() map[string]time.Time
 	LastCheckedTimes() map[string]time.Time
 	OnUpdate(fn func())
@@ -108,6 +111,13 @@ var (
 		s.FontSize(11), s.FontWeight(s.Medium),
 		s.Background(s.Palette.Selection),
 		s.TextColor(s.Palette.Accent),
+	)
+
+	newBadgeStyle = s.Of(
+		s.Padding(2, 7), s.Radius(999),
+		s.FontSize(11), s.FontWeight(s.Semibold),
+		s.Background(s.Palette.Accent),
+		s.TextColor(s.Palette.Background),
 	)
 
 	subsListStyle = s.Of(
@@ -386,6 +396,40 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 				return
 			}
 			snapshot.Set(ctrl.FeedSnapshot(name))
+		}
+		markReleaseRead := func(rel domain.Release) {
+			feed := selected.Get()
+			key := rel.Key()
+			if feed == "" || key == "" {
+				return
+			}
+			if err := ctrl.MarkReleaseRead(feed, key); err != nil {
+				ui.Current().Toast("标记已读失败: " + err.Error())
+				return
+			}
+			next := snapshot.Get()
+			if !next.UnreadIDs[key] {
+				return
+			}
+			unread := make(map[string]bool, len(next.UnreadIDs))
+			maps.Copy(unread, next.UnreadIDs)
+			delete(unread, key)
+			next.UnreadIDs = unread
+			snapshot.Set(next)
+		}
+		markAllRead := func() {
+			feed := selected.Get()
+			if feed == "" || len(snapshot.Get().UnreadIDs) == 0 {
+				return
+			}
+			if err := ctrl.MarkAllReleasesRead(feed); err != nil {
+				ui.Current().Toast("全部标记已读失败: " + err.Error())
+				return
+			}
+			next := snapshot.Get()
+			next.UnreadIDs = map[string]bool{}
+			snapshot.Set(next)
+			ui.Current().Toast("已全部标记已读")
 		}
 		refresh := func() {
 			next := append([]config.RepoConfig(nil), ctrl.Repos()...)
@@ -714,6 +758,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
 							ui.Text("发布数据").Style(sectionStyle)
 							ui.Text(func() string { return fmt.Sprintf("%d 条", len(snapshot.Get().Releases)) }).Style(subStyle)
+							ui.Box().Style(s.Grow(1))
+							ui.Button("全部标记已读").Style(primaryBtn).OnClick(markAllRead)
 						})
 
 						ui.Show(func() bool { return len(snapshot.Get().Releases) == 0 }, func() {
@@ -730,15 +776,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
 								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
 									ui.For(func() []domain.Release { return snapshot.Get().Releases }, func(r domain.Release) string {
-										if r.ID != "" {
-											return r.ID
-										}
-										if r.URL != "" {
-											return r.URL
-										}
-										return r.Title
+										return r.Key()
 									}, func(r domain.Release) {
-										releaseRow(r, viewing)
+										releaseRow(r, snapshot.Get().UnreadIDs[r.Key()], viewing, markReleaseRead)
 									})
 								})
 							})

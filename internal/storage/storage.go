@@ -111,9 +111,27 @@ CREATE TABLE IF NOT EXISTS seen_id (
     PRIMARY KEY (feed, id)
 );
 CREATE INDEX IF NOT EXISTS seen_id_feed ON seen_id(feed);
+CREATE TABLE IF NOT EXISTS read_id (
+    feed    TEXT NOT NULL,
+    id      TEXT NOT NULL,
+    read_at TEXT NOT NULL,
+    PRIMARY KEY (feed, id)
+);
 `
+	hadReadIDs, err := s.hasTable(ctx, "read_id")
+	if err != nil {
+		return err
+	}
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("storage: migrate: %w", err)
+	}
+	// On upgrade from a database without read tracking, existing releases
+	// are already known to the user. Mark them read once so only genuinely
+	// new fetches receive the "new" badge.
+	if !hadReadIDs {
+		if err := s.backfillReadIDs(ctx); err != nil {
+			return err
+		}
 	}
 	// Databases created before releases were stored lack the column; add it
 	// in place instead of recreating the table.
@@ -146,6 +164,65 @@ func (s *Store) ensureColumn(ctx context.Context, table, column, ddl string) err
 	}
 	if _, err := s.db.ExecContext(ctx, `ALTER TABLE `+table+` ADD COLUMN `+ddl); err != nil {
 		return fmt.Errorf("storage: add %s.%s: %w", table, column, err)
+	}
+	return nil
+}
+
+func (s *Store) hasTable(ctx context.Context, name string) (bool, error) {
+	var count int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name,
+	).Scan(&count); err != nil {
+		return false, fmt.Errorf("storage: check table %s: %w", name, err)
+	}
+	return count > 0, nil
+}
+
+// backfillReadIDs marks releases already persisted before read tracking was
+// introduced as read. It runs only when the read_id table is first created.
+func (s *Store) backfillReadIDs(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT name, releases FROM feed_state`)
+	if err != nil {
+		return fmt.Errorf("storage: backfill read ids: %w", err)
+	}
+	type pendingRead struct{ feed, key string }
+	var pending []pendingRead
+	for rows.Next() {
+		var feed, raw string
+		if err := rows.Scan(&feed, &raw); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("storage: scan feed for read ids: %w", err)
+		}
+		if raw == "" {
+			continue
+		}
+		var releases []domain.Release
+		if err := json.Unmarshal([]byte(raw), &releases); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("storage: decode releases for %s: %w", feed, err)
+		}
+		for _, r := range releases {
+			if key := r.Key(); key != "" {
+				pending = append(pending, pendingRead{feed: feed, key: key})
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("storage: iterate feeds for read ids: %w", err)
+	}
+	// Close the cursor before writing: this store allows only one connection.
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("storage: close read id scan: %w", err)
+	}
+
+	now := formatTime(time.Now().UTC())
+	for _, p := range pending {
+		if _, err := s.db.ExecContext(ctx, `
+INSERT INTO read_id(feed, id, read_at) VALUES(?, ?, ?)
+ON CONFLICT(feed, id) DO NOTHING`, p.feed, p.key, now); err != nil {
+			return fmt.Errorf("storage: backfill read id %s/%s: %w", p.feed, p.key, err)
+		}
 	}
 	return nil
 }
@@ -208,11 +285,17 @@ func (s *Store) RenameFeed(ctx context.Context, oldName, newName string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM feed_state WHERE name = ?`, newName); err != nil {
 		return fmt.Errorf("storage: clear target feed state: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM read_id WHERE feed = ?`, newName); err != nil {
+		return fmt.Errorf("storage: clear target read ids: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE feed_state SET name = ? WHERE name = ?`, newName, oldName); err != nil {
 		return fmt.Errorf("storage: rename feed state: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE seen_id SET feed = ? WHERE feed = ?`, newName, oldName); err != nil {
 		return fmt.Errorf("storage: rename seen ids: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE read_id SET feed = ? WHERE feed = ?`, newName, oldName); err != nil {
+		return fmt.Errorf("storage: rename read ids: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("storage: commit rename feed: %w", err)
@@ -283,6 +366,7 @@ func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
 		}
 		state.Feeds[name] = &domain.FeedState{
 			SeenIDs:      make(map[string]time.Time),
+			ReadIDs:      make(map[string]time.Time),
 			ETag:         etag,
 			LastModified: modified,
 			LastChecked:  lastChecked,
@@ -318,7 +402,88 @@ func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
 	if err := seenRows.Err(); err != nil {
 		return domain.SeenState{}, fmt.Errorf("storage: iterate seen ids: %w", err)
 	}
+
+	readRows, err := s.db.QueryContext(ctx, `SELECT feed, id, read_at FROM read_id`)
+	if err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: list read ids: %w", err)
+	}
+	defer readRows.Close()
+	for readRows.Next() {
+		var feed, id, readAt string
+		if err := readRows.Scan(&feed, &id, &readAt); err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: scan read id: %w", err)
+		}
+		t, err := parseTime(readAt)
+		if err != nil {
+			return domain.SeenState{}, fmt.Errorf("storage: decode read_at: %w", err)
+		}
+		fs := state.Feeds[feed]
+		if fs == nil {
+			fs = &domain.FeedState{SeenIDs: make(map[string]time.Time), ReadIDs: make(map[string]time.Time)}
+			state.Feeds[feed] = fs
+		}
+		if fs.ReadIDs == nil {
+			fs.ReadIDs = make(map[string]time.Time)
+		}
+		fs.ReadIDs[id] = t
+	}
+	if err := readRows.Err(); err != nil {
+		return domain.SeenState{}, fmt.Errorf("storage: iterate read ids: %w", err)
+	}
 	return state, nil
+}
+
+// MarkReleaseRead records one release as read. It writes only the read_id
+// table so a polling cycle saving its own state cannot overwrite the change.
+func (s *Store) MarkReleaseRead(ctx context.Context, feed, id string) error {
+	if feed == "" || id == "" {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO read_id(feed, id, read_at) VALUES(?, ?, ?)
+ON CONFLICT(feed, id) DO UPDATE SET read_at = excluded.read_at`, feed, id, formatTime(time.Now().UTC()))
+	if err != nil {
+		return fmt.Errorf("storage: mark release %s/%s read: %w", feed, id, err)
+	}
+	return nil
+}
+
+// MarkAllReleasesRead records every release currently shown for a feed as
+// read. New releases fetched later are still unread.
+func (s *Store) MarkAllReleasesRead(ctx context.Context, feed string) error {
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT releases FROM feed_state WHERE name = ?`, feed).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) || raw == "" {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("storage: load releases for %s: %w", feed, err)
+	}
+	var releases []domain.Release
+	if err := json.Unmarshal([]byte(raw), &releases); err != nil {
+		return fmt.Errorf("storage: decode releases for %s: %w", feed, err)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("storage: begin mark all read: %w", err)
+	}
+	defer tx.Rollback()
+	now := formatTime(time.Now().UTC())
+	for _, r := range releases {
+		key := r.Key()
+		if key == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO read_id(feed, id, read_at) VALUES(?, ?, ?)
+ON CONFLICT(feed, id) DO UPDATE SET read_at = excluded.read_at`, feed, key, now); err != nil {
+			return fmt.Errorf("storage: mark release %s/%s read: %w", feed, key, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("storage: commit mark all read: %w", err)
+	}
+	return nil
 }
 
 // Save implements store.StateStore. It replaces the whole state in one

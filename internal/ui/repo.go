@@ -59,9 +59,9 @@ func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect fun
 }
 
 // releaseRow renders one release of the selected subscription. Clicking the
-// row opens its URL in the system browser; the eye icon button opens the full
-// release message in a dialog.
-func releaseRow(rel domain.Release, viewing *ui.Signal[*domain.Release]) {
+// row marks it read and opens its URL; the eye icon button marks it read and
+// opens the full release message in a dialog.
+func releaseRow(rel domain.Release, unread bool, viewing *ui.Signal[*domain.Release], onRead func(domain.Release)) {
 	title := rel.Title
 	if title == "" {
 		title = rel.Version
@@ -69,27 +69,39 @@ func releaseRow(rel domain.Release, viewing *ui.Signal[*domain.Release]) {
 	if title == "" {
 		title = rel.ID
 	}
-	st := s.Of(releaseRowStyle)
-	if rel.URL != "" {
-		st = s.Of(st, s.Cursor(s.CursorPointer))
-	}
+	st := s.Of(releaseRowStyle, s.Cursor(s.CursorPointer))
 	row := ui.Row().Style(st).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
-			ui.Text(title).Style(s.Of(
-				s.FontSize(14), s.FontWeight(s.Semibold),
-				s.TextColor(s.Palette.Text), s.SingleLine(true),
-			))
+			ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
+				ui.Text(title).Style(s.Of(
+					s.FontSize(14), s.FontWeight(s.Semibold),
+					s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
+				))
+				if unread {
+					ui.Text("新").Style(newBadgeStyle)
+				}
+			})
 			if t := rel.EffectiveTime(); !t.IsZero() {
 				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
 					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
 				))
 			}
 		})
-		iconButton(iconEye, "查看发版说明", s.Palette.TextMuted, func() { viewing.Set(&rel) })
+		iconButton(iconEye, "查看发版说明", s.Palette.TextMuted, func() {
+			if onRead != nil {
+				onRead(rel)
+			}
+			viewing.Set(&rel)
+		})
 	})
-	if rel.URL != "" {
-		row.OnClick(func() { ui.Current().OpenURL(rel.URL) })
-	}
+	row.OnClick(func() {
+		if onRead != nil {
+			onRead(rel)
+		}
+		if rel.URL != "" {
+			ui.Current().OpenURL(rel.URL)
+		}
+	})
 }
 
 // repoRow renders one repository as a horizontal card with its status and
