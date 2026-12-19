@@ -249,12 +249,17 @@ func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
 
 // contentThemes returns the light and dark window themes with the inactive
 // accent left unset: the accent keeps its color when the window loses focus,
-// so only the native title bar grays out, not the content.
+// so only the native title bar grays out, not the content. The inverse pair
+// is kept in-theme so toasts read as normal surface text.
 func contentThemes() (light, dark *ui.Theme) {
 	light = ui.LightTheme()
 	light.InactiveAccent = s.Color{}
+	light.Inverse = light.Surface
+	light.InverseText = light.Text
 	dark = ui.DarkTheme()
 	dark.InactiveAccent = s.Color{}
+	dark.Inverse = dark.Surface
+	dark.InverseText = dark.Text
 	return light, dark
 }
 
