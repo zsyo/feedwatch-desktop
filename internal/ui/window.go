@@ -301,6 +301,13 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 	return func() {
 		ctx := ui.Current()
 		ctx.SetThemes(contentThemes())
+		ctx.SetTooltipStyle(s.Of(
+			s.Background(s.Palette.Surface),
+			s.TextColor(s.Palette.Text),
+			s.BorderWidth(1),
+			s.BorderColor(s.Palette.Border),
+			s.Radius(8),
+		))
 		page := ui.NewSignal(pageSubs)
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)
