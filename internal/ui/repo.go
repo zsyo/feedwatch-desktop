@@ -61,7 +61,7 @@ func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect fun
 // releaseRow renders one release of the selected subscription. Clicking the
 // row marks it read and opens its URL; the eye icon button marks it read and
 // opens the full release message in a dialog.
-func releaseRow(rel domain.Release, unread bool, viewing *ui.Signal[*domain.Release], onRead func(domain.Release)) {
+func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[*domain.Release], onRead func(domain.Release)) {
 	title := rel.Title
 	if title == "" {
 		title = rel.Version
@@ -77,9 +77,9 @@ func releaseRow(rel domain.Release, unread bool, viewing *ui.Signal[*domain.Rele
 					s.FontSize(14), s.FontWeight(s.Semibold),
 					s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
 				))
-				if unread {
+				ui.Show(func() bool { return unread.Get() }, func() {
 					ui.Text("新").Style(newBadgeStyle)
-				}
+				})
 			})
 			if t := rel.EffectiveTime(); !t.IsZero() {
 				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(

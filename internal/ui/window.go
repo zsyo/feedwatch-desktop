@@ -324,6 +324,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		snapshot := ui.NewSignalFunc(initialSnapshot, func(a, b domain.FeedSnapshot) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		unreadSignals := make(map[string]*ui.Signal[bool])
 		latestTimes := ui.NewSignalFunc(ctrl.LatestReleaseTimes(), func(a, b map[string]time.Time) bool {
 			return reflect.DeepEqual(a, b)
 		})
@@ -389,13 +390,32 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			}
 			enabled.Set(on)
 		}
+		unreadSignal := func(key string) *ui.Signal[bool] {
+			sig := unreadSignals[key]
+			if sig == nil {
+				sig = ui.NewSignal(false)
+				unreadSignals[key] = sig
+			}
+			return sig
+		}
+		syncUnreadSignals := func() {
+			unread := snapshot.Get().UnreadIDs
+			for key, sig := range unreadSignals {
+				sig.Set(unread[key])
+			}
+			for key := range unread {
+				unreadSignal(key).Set(true)
+			}
+		}
+		syncUnreadSignals()
 		refreshSnapshot := func() {
 			name := selected.Get()
 			if name == "" {
 				snapshot.Set(domain.FeedSnapshot{})
-				return
+			} else {
+				snapshot.Set(ctrl.FeedSnapshot(name))
 			}
-			snapshot.Set(ctrl.FeedSnapshot(name))
+			syncUnreadSignals()
 		}
 		markReleaseRead := func(rel domain.Release) {
 			feed := selected.Get()
@@ -406,6 +426,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			if err := ctrl.MarkReleaseRead(feed, key); err != nil {
 				ui.Current().Toast("标记已读失败: " + err.Error())
 				return
+			}
+			if sig := unreadSignals[key]; sig != nil {
+				sig.Set(false)
 			}
 			next := snapshot.Get()
 			if !next.UnreadIDs[key] {
@@ -425,6 +448,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			if err := ctrl.MarkAllReleasesRead(feed); err != nil {
 				ui.Current().Toast("全部标记已读失败: " + err.Error())
 				return
+			}
+			for _, sig := range unreadSignals {
+				sig.Set(false)
 			}
 			next := snapshot.Get()
 			next.UnreadIDs = map[string]bool{}
@@ -778,7 +804,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 									ui.For(func() []domain.Release { return snapshot.Get().Releases }, func(r domain.Release) string {
 										return r.Key()
 									}, func(r domain.Release) {
-										releaseRow(r, snapshot.Get().UnreadIDs[r.Key()], viewing, markReleaseRead)
+										releaseRow(r, unreadSignal(r.Key()), viewing, markReleaseRead)
 									})
 								})
 							})
