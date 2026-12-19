@@ -59,8 +59,7 @@ func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect fun
 }
 
 // releaseRow renders one release of the selected subscription. Clicking the
-// row marks it read and opens its URL; the eye icon button marks it read and
-// opens the full release message in a dialog.
+// row marks it read and opens the full release message in a dialog.
 func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[*domain.Release], onRead func(domain.Release)) {
 	title := rel.Title
 	if title == "" {
@@ -70,37 +69,31 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 		title = rel.ID
 	}
 	st := s.Of(releaseRowStyle, s.Cursor(s.CursorPointer))
-	row := ui.Row().Style(st).Children(func() {
-		ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
-			ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
-				ui.Text(title).Style(s.Of(
-					s.FontSize(14), s.FontWeight(s.Semibold),
-					s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
-				))
-				ui.Show(func() bool { return unread.Get() }, func() {
-					ui.Text("新").Style(newBadgeStyle)
+	row := ui.Row().Style(st).Tooltip("查看发版说明").
+		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
+		Children(func() {
+			ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
+				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
+					ui.Text(title).Style(s.Of(
+						s.FontSize(14), s.FontWeight(s.Semibold),
+						s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
+					))
+					ui.Show(func() bool { return unread.Get() }, func() {
+						ui.Text("新").Style(newBadgeStyle)
+					})
 				})
+				if t := rel.EffectiveTime(); !t.IsZero() {
+					ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
+						s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+					))
+				}
 			})
-			if t := rel.EffectiveTime(); !t.IsZero() {
-				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
-					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
-				))
-			}
 		})
-		iconButton(iconEye, "查看发版说明", s.Palette.TextMuted, func() {
-			if onRead != nil {
-				onRead(rel)
-			}
-			viewing.Set(&rel)
-		})
-	})
 	row.OnClick(func() {
 		if onRead != nil {
 			onRead(rel)
 		}
-		if rel.URL != "" {
-			ui.Current().OpenURL(rel.URL)
-		}
+		viewing.Set(&rel)
 	})
 }
 
