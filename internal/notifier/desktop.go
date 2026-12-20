@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
+	"time"
 
 	"feedwatch/internal/domain"
 )
@@ -23,13 +25,21 @@ type Message struct {
 // mygo UI. It may be called from the watcher's background goroutine.
 type ShowFunc func(Message)
 
+// PlayFunc presents the notification sound. It is supplied by the app layer
+// so this package stays free of mygo audio.
+type PlayFunc func()
+
 // Desktop implements notifier.Notifier by forwarding rendered messages to a
 // ShowFunc. The first poll's baseline is intentionally silent: the watcher
 // still commits its state, but no bubble is shown, so starting the app never
 // floods the user with the current versions of every repo.
 type Desktop struct {
 	show ShowFunc
+	play PlayFunc
 	log  *slog.Logger
+
+	mu           sync.Mutex
+	lastPlayedAt time.Time
 }
 
 // NewDesktop builds a desktop notifier. A nil show function turns it into a
@@ -39,6 +49,15 @@ func NewDesktop(show ShowFunc, log *slog.Logger) *Desktop {
 		log = slog.Default()
 	}
 	return &Desktop{show: show, log: log}
+}
+
+// SetPlay installs the sound callback. Notifications carrying the same
+// generated time belong to one watcher round and play at most once.
+func (d *Desktop) SetPlay(play PlayFunc) {
+	d.mu.Lock()
+	d.play = play
+	d.lastPlayedAt = time.Time{}
+	d.mu.Unlock()
 }
 
 func (d *Desktop) Type() string { return "desktop" }
@@ -60,7 +79,26 @@ func (d *Desktop) Send(ctx context.Context, n domain.Notification) error {
 		return nil
 	}
 	d.show(Render(n))
+	// Digest mode sends one batch per round. The timestamp guard also keeps
+	// per-feed fan-out to one sound when several batches share a round.
+	d.playOnce(n.GeneratedAt)
 	return nil
+}
+
+func (d *Desktop) playOnce(generatedAt time.Time) {
+	d.mu.Lock()
+	if d.play == nil {
+		d.mu.Unlock()
+		return
+	}
+	if !generatedAt.IsZero() && generatedAt.Equal(d.lastPlayedAt) {
+		d.mu.Unlock()
+		return
+	}
+	d.lastPlayedAt = generatedAt
+	play := d.play
+	d.mu.Unlock()
+	play()
 }
 
 // Render turns a notification into the bubble's title and body.

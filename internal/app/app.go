@@ -20,6 +20,7 @@ import (
 	"feedwatch/internal/filter"
 	"feedwatch/internal/logging"
 	"feedwatch/internal/notifier"
+	"feedwatch/internal/sound"
 	"feedwatch/internal/source"
 	"feedwatch/internal/source/atom"
 	"feedwatch/internal/source/github"
@@ -30,13 +31,14 @@ import (
 
 // App owns the running watcher and the application configuration.
 type App struct {
-	mu       sync.RWMutex
-	st       *storage.Store
-	cfg      config.Config
-	show     notifier.ShowFunc
-	onUpdate func()
-	log      *slog.Logger
-	logFile  *logging.Logger
+	mu          sync.RWMutex
+	st          *storage.Store
+	cfg         config.Config
+	show        notifier.ShowFunc
+	notifySound *sound.Notification
+	onUpdate    func()
+	log         *slog.Logger
+	logFile     *logging.Logger
 
 	cancel context.CancelFunc
 	runID  uint64
@@ -56,11 +58,16 @@ func New(st *storage.Store, show notifier.ShowFunc, log *slog.Logger) (*App, err
 	if err != nil {
 		return nil, fmt.Errorf("app: load config: %w", err)
 	}
+	notifySound, err := sound.NewNotification()
+	if err != nil {
+		return nil, fmt.Errorf("app: load notification sound: %w", err)
+	}
 	return &App{
-		st:   st,
-		cfg:  cfg,
-		show: show,
-		log:  log,
+		st:          st,
+		cfg:         cfg,
+		show:        show,
+		notifySound: notifySound,
+		log:         log,
 	}, nil
 }
 
@@ -341,6 +348,7 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 	tasks := a.buildTasks(cfg)
 	n := notifier.NewDesktop(a.show, a.log)
+	n.SetPlay(a.notifySound.Play)
 	return watcher.New(tasks, a.st, n, watcher.Options{
 		Interval:         cfg.Poll.Interval.D(),
 		Timeout:          2 * time.Minute,
