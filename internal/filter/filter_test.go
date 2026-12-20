@@ -123,6 +123,27 @@ func TestCustomVersionPatternAcceptsTitledTwoSegmentFeed(t *testing.T) {
 	}
 }
 
+func TestDisplayOnlyVersionPatternKeepsEveryEntry(t *testing.T) {
+	f, err := New(Rules{VersionPattern: `(\d+(?:\.\d+)+)`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{
+		"Leonida-Map-Tracker 1.34",
+		"Python 3.10 end of life",
+		"1.99.0-beta.1",
+		"no version",
+	} {
+		if _, ok := f.Keep(rel(title)); !ok {
+			t.Errorf("display-only pattern dropped %q", title)
+		}
+	}
+	r, _ := f.Keep(rel("Leonida-Map-Tracker 1.34"))
+	if r.Version != "1.34" || r.CoreVersion != "1.34" {
+		t.Fatalf("version = %q, core = %q, want 1.34 / 1.34", r.Version, r.CoreVersion)
+	}
+}
+
 func TestCustomIncludeAndExclude(t *testing.T) {
 	f, err := New(Rules{StableOnly: true, Include: []string{`^go`}})
 	if err != nil {

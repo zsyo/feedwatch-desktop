@@ -146,7 +146,7 @@ type strSignal = *ui.Signal[string]
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
-	fName, fType, fURL, fToken, fScope, fVersionPattern strSignal,
+	fName, fType, fURL, fToken, fScope strSignal,
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
@@ -174,21 +174,23 @@ func repoForm(
 				ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
 			})
 		})
-		ui.Field("发布范围", func() {
-			ui.SelectNamed(fScope, []string{
-				config.ReleaseScopeStable,
-				config.ReleaseScopePrerelease,
-				config.ReleaseScopeAll,
-			}, scopeName)
-		})
-		ui.Show(func() bool { return fType.Get() == "atom" }, func() {
-			ui.Field("版本正则", func() {
-				ui.TextInput(fVersionPattern).Placeholder(`可选，默认 x.y.z；两段版本填 (\d+\.\d+)`)
-			})
-		})
 		ui.Show(func() bool { return fType.Get() == "github" }, func() {
+			ui.Field("发布范围", func() {
+				ui.SelectNamed(fScope, []string{
+					config.ReleaseScopeStable,
+					config.ReleaseScopePrerelease,
+					config.ReleaseScopeAll,
+				}, scopeName)
+			})
 			ui.Field("Token", func() {
 				ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
+			})
+		})
+		ui.Show(func() bool { return fType.Get() == "atom" }, func() {
+			ui.Field("发布条目", func() {
+				ui.Text("Atom 订阅固定获取全部条目，不区分正式版和预发布。").Style(s.Of(
+					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+				))
 			})
 		})
 	})

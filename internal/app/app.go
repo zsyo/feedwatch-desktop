@@ -58,6 +58,27 @@ func New(st *storage.Store, show notifier.ShowFunc, log *slog.Logger) (*App, err
 	if err != nil {
 		return nil, fmt.Errorf("app: load config: %w", err)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	configChanged := false
+	for i := range cfg.Repos {
+		r := &cfg.Repos[i]
+		if r.Type != "atom" || !needsAtomFullFetchInvalidation(*r) {
+			continue
+		}
+		if err := st.InvalidateFeed(ctx, r.Name); err != nil {
+			return nil, fmt.Errorf("app: invalidate legacy atom cache %q: %w", r.Name, err)
+		}
+		r.ReleaseScope = config.ReleaseScopeAll
+		r.Filter = config.FilterConfig{}
+		configChanged = true
+		log.Info("invalidated legacy atom filter cache", "feed", r.Name)
+	}
+	if configChanged {
+		if err := st.SaveConfig(cfg); err != nil {
+			return nil, fmt.Errorf("app: save normalized atom config: %w", err)
+		}
+	}
 	notifySound, err := sound.NewNotification()
 	if err != nil {
 		return nil, fmt.Errorf("app: load notification sound: %w", err)
@@ -69,6 +90,17 @@ func New(st *storage.Store, show notifier.ShowFunc, log *slog.Logger) (*App, err
 		notifySound: notifySound,
 		log:         log,
 	}, nil
+}
+
+// needsAtomFullFetchInvalidation reports whether an Atom subscription still
+// carries filter settings from before Atom was switched to full fetch. Those
+// validators must be cleared once so the next poll refills the release list.
+func needsAtomFullFetchInvalidation(r config.RepoConfig) bool {
+	if r.ReleaseScope != "" && r.ReleaseScope != config.ReleaseScopeAll {
+		return true
+	}
+	return r.Filter.StableOnly || r.Filter.VersionPattern != "" ||
+		len(r.Filter.Include) > 0 || len(r.Filter.Exclude) > 0
 }
 
 // SetShow installs the bubble presentation callback. It must be called before
@@ -317,22 +349,20 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 			continue
 		}
 
-		trust := r.Type == "github"
-		rules := filter.Rules{
-			TrustSourceStability: trust,
-			Include:              r.Filter.Include,
-			Exclude:              r.Filter.Exclude,
-			VersionPattern:       r.Filter.VersionPattern,
-		}
-		if trust {
-			rules.StableOnly = r.Filter.StableOnly
-		} else {
-			switch scope {
-			case config.ReleaseScopeStable:
-				rules.StableOnly = true
-			case config.ReleaseScopePrerelease:
-				rules.PrereleaseOnly = true
+		var rules filter.Rules
+		if r.Type == "github" {
+			rules = filter.Rules{
+				TrustSourceStability: true,
+				Include:              r.Filter.Include,
+				Exclude:              r.Filter.Exclude,
+				VersionPattern:       r.Filter.VersionPattern,
+				StableOnly:           r.Filter.StableOnly,
 			}
+		} else {
+			// Atom has no structured stable/prerelease field. Keep every entry;
+			// the pattern only extracts a readable version for display.
+			const atomDisplayVersionPattern = `(\d+(?:\.\d+)+)`
+			rules = filter.Rules{VersionPattern: atomDisplayVersionPattern}
 		}
 		f, err := filter.New(rules)
 		if err != nil {
