@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -194,8 +195,12 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 	defer release()
 
 	var cur source.Cursor
+	cachedReleases := 0
+	lastVersion := ""
 	if fs := state.Feeds[t.Name]; fs != nil {
 		cur = source.Cursor{ETag: fs.ETag, LastModified: fs.LastModified}
+		cachedReleases = len(fs.Releases)
+		lastVersion = fs.LastVersion
 	}
 	res, err := t.Source.Fetch(ctx, cur)
 	if err != nil {
@@ -204,15 +209,23 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 		return outcome{name: t.Name, err: err}
 	}
 	if res.NotModified {
-		w.log.Debug("feed not modified (304)", "feed", t.Name)
+		w.log.Debug("feed not modified (304)", "feed", t.Name,
+			"has_validator", cur.ETag != "" || cur.LastModified != "",
+			"cached_releases", cachedReleases, "cached_last_version", lastVersion)
 		return outcome{name: t.Name, res: res, notModified: true}
 	}
 	stable := res.Releases
 	if t.Filter != nil {
 		stable = t.Filter.Apply(res.Releases)
 	}
+	dropped := len(res.Releases) - len(stable)
 	w.log.Info("feed fetched", "feed", t.Name,
-		"entries", len(res.Releases), "stable", len(stable))
+		"entries", len(res.Releases), "stable", len(stable),
+		"dropped", dropped, "cached_releases", cachedReleases)
+	if dropped > 0 {
+		w.log.Debug("feed entries dropped by filter", "feed", t.Name,
+			"dropped", dropped, "titles", droppedTitles(res.Releases, stable, 3))
+	}
 	return outcome{name: t.Name, res: res, all: res.Releases, stable: stable}
 }
 
@@ -383,6 +396,8 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 			}
 		}
 		fs.Releases = compactReleases(o.name, o.stable)
+		w.log.Info("release cache updated", "feed", o.name,
+			"releases", len(fs.Releases), "last_version", fs.LastVersion)
 	}
 	state.UpdatedAt = now
 }
@@ -402,6 +417,36 @@ func needsMessageRefresh(fs *domain.FeedState) bool {
 		}
 	}
 	return false
+}
+
+// droppedTitles returns up to limit titles present in all but absent from
+// kept, in feed order. It is only used for diagnostic logging.
+func droppedTitles(all, kept []domain.Release, limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	keptKeys := make(map[string]struct{}, len(kept))
+	for _, r := range kept {
+		keptKeys[r.Key()] = struct{}{}
+	}
+	out := make([]string, 0, limit)
+	for _, r := range all {
+		if _, ok := keptKeys[r.Key()]; ok {
+			continue
+		}
+		title := strings.TrimSpace(r.Title)
+		if title == "" {
+			title = strings.TrimSpace(r.Version)
+		}
+		if title == "" {
+			continue
+		}
+		out = append(out, title)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
 }
 
 // compactReleases returns the newest releases in a lightweight form: no
