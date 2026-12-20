@@ -162,6 +162,35 @@ var (
 
 var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
 
+// intervalName renders a stored duration as a Chinese label. Matching the
+// parsed value handles both "5m" and its reload form "5m0s".
+func intervalName(v string) string {
+	d, err := time.ParseDuration(strings.TrimSpace(v))
+	if err != nil {
+		return v
+	}
+	switch d {
+	case 5 * time.Minute:
+		return "5分钟"
+	case 10 * time.Minute:
+		return "10分钟"
+	case 15 * time.Minute:
+		return "15分钟"
+	case 30 * time.Minute:
+		return "30分钟"
+	case time.Hour:
+		return "1小时"
+	case 2 * time.Hour:
+		return "2小时"
+	case 6 * time.Hour:
+		return "6小时"
+	case 12 * time.Hour:
+		return "12小时"
+	default:
+		return v
+	}
+}
+
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
 
 var logLevelOptions = []string{
@@ -850,7 +879,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 							})
 						})
 						settingRow("检查间隔", "间隔越短越及时，但会增加对 GitHub 的请求量。", func() {
-							ui.Select(interval, intervalOptions).Style(settingsSelectStyle).Label("检查间隔").OnChange(func() {
+							ui.SelectNamed(interval, intervalOptions, intervalName).Style(settingsSelectStyle).Label("检查间隔").OnChange(func() {
 								d, err := time.ParseDuration(interval.Get())
 								if err != nil {
 									return
