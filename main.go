@@ -19,10 +19,6 @@ import (
 	desktopui "feedwatch/internal/ui"
 )
 
-// quitting is set when the app is really exiting, so closing the main window
-// hides it to the tray during normal use but lets App.Quit shut down cleanly.
-var quitting bool
-
 // showWindow is installed in WhenReady and shows the main window from
 // tray actions, notification cards and later launches.
 var showWindow func()
@@ -86,8 +82,6 @@ func main() {
 	}
 	a.SetLogManager(logger)
 
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { quitting = true })
-
 	mygo.App.WhenReady(func() {
 		// The icon font must be registered before any view renders glyphs.
 		if err := assets.RegisterIconFont(); err != nil {
@@ -100,7 +94,9 @@ func main() {
 			if win == nil || win.IsDestroyed() {
 				win = desktopui.NewMainWindow(a, a.Config())
 				win.OnClose(func(e *mygo.CloseEvent) {
-					if !quitting {
+					// beta.14 reports quit-driven closes directly, so a normal
+					// close hides to the tray while an app quit can proceed.
+					if !e.Quitting {
 						e.PreventDefault()
 						win.Hide()
 					}
