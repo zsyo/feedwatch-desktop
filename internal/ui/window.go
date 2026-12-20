@@ -7,6 +7,7 @@ import (
 	"log"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -371,6 +372,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		fURL := ui.NewSignal("")
 		fToken := ui.NewSignal("")
 		fScope := ui.NewSignal(config.ReleaseScopeStable)
+		fVersionPattern := ui.NewSignal("")
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
@@ -387,6 +389,13 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 					return "请输入 owner/repo"
 				}
 				return "请输入 releases.atom 地址"
+			}
+			if fType.Get() == "atom" {
+				if pattern := strings.TrimSpace(fVersionPattern.Get()); pattern != "" {
+					if _, err := regexp.Compile(pattern); err != nil {
+						return "版本正则无效: " + err.Error()
+					}
+				}
 			}
 			return ""
 		})
@@ -572,6 +581,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			fURL.Set("")
 			fToken.Set("")
 			fScope.Set(config.ReleaseScopeStable)
+			fVersionPattern.Set("")
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
@@ -581,6 +591,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			fURL.Set(r.URL)
 			fToken.Set(r.Token)
 			fScope.Set(r.EffectiveReleaseScope())
+			fVersionPattern.Set(r.Filter.VersionPattern)
 			formOpen.Set(true)
 		}
 		saveForm := func(c *ui.Context) {
@@ -603,7 +614,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 				r.Filter = config.FilterConfig{StableOnly: false}
 			} else {
 				r.Filter = config.FilterConfig{
-					StableOnly: r.ReleaseScope == config.ReleaseScopeStable,
+					StableOnly:     r.ReleaseScope == config.ReleaseScopeStable,
+					VersionPattern: strings.TrimSpace(fVersionPattern.Get()),
 				}
 			}
 			// Editing an existing repo preserves its enabled flag; renaming
@@ -804,7 +816,12 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 							ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10))).Children(func() {
 								iconText(iconRss, 26, s.Palette.TextMuted)
 								ui.Text("暂无发布数据").Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
-								ui.Text("首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。").Style(subStyle)
+								ui.Text(func() string {
+									if snapshot.Get().LastChecked.IsZero() {
+										return "首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。"
+									}
+									return "当前过滤规则未匹配到发布；可调整发布范围或版本正则，也可以立即检查一次。"
+								}).Style(subStyle)
 								ui.Button("立即检查").Style(primaryBtn).OnClick(func() {
 									ctrl.CheckNow()
 									ui.Current().Toast("已开始检查")
@@ -964,7 +981,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(440))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, formErr, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fVersionPattern, formErr, saveForm)
 		})
 
 		// Release message dialog.

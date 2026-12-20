@@ -146,7 +146,7 @@ type strSignal = *ui.Signal[string]
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
-	fName, fType, fURL, fToken, fScope strSignal,
+	fName, fType, fURL, fToken, fScope, fVersionPattern strSignal,
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
@@ -180,6 +180,11 @@ func repoForm(
 				config.ReleaseScopePrerelease,
 				config.ReleaseScopeAll,
 			}, scopeName)
+		})
+		ui.Show(func() bool { return fType.Get() == "atom" }, func() {
+			ui.Field("版本正则", func() {
+				ui.TextInput(fVersionPattern).Placeholder(`可选，默认 x.y.z；两段版本填 (\d+\.\d+)`)
+			})
 		})
 		ui.Show(func() bool { return fType.Get() == "github" }, func() {
 			ui.Field("Token", func() {

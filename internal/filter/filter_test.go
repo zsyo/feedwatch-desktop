@@ -109,6 +109,20 @@ func TestCustomVersionPatternAllowsTwoSegments(t *testing.T) {
 	}
 }
 
+func TestCustomVersionPatternAcceptsTitledTwoSegmentFeed(t *testing.T) {
+	f, err := New(Rules{StableOnly: true, VersionPattern: `(\d+\.\d+)`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, ok := f.Keep(rel("Leonida-Map-Tracker 1.34"))
+	if !ok {
+		t.Fatal("custom pattern should accept a two-segment title")
+	}
+	if r.Version != "1.34" || r.CoreVersion != "1.34" {
+		t.Fatalf("version = %q, core = %q, want 1.34 / 1.34", r.Version, r.CoreVersion)
+	}
+}
+
 func TestCustomIncludeAndExclude(t *testing.T) {
 	f, err := New(Rules{StableOnly: true, Include: []string{`^go`}})
 	if err != nil {
