@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -48,6 +49,59 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 	if got.Theme != config.ThemeDark || len(got.Repos) != 1 || got.Repos[0].Name != "golang/go" {
 		t.Fatalf("round trip mismatch: %+v", got)
+	}
+}
+
+func TestNotifySoundEnabledCompatibility(t *testing.T) {
+	legacyNotify := func(raw map[string]any) {
+		delete(raw["notify"].(map[string]any), "sound_enabled")
+	}
+	explicitOff := func(raw map[string]any) {
+		raw["notify"].(map[string]any)["sound_enabled"] = false
+	}
+	cases := []struct {
+		name   string
+		mutate func(map[string]any)
+		want   bool
+	}{
+		{"fresh", nil, true},
+		{"legacy config keeps default", legacyNotify, true},
+		{"explicit off is preserved", explicitOff, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newTestStore(t)
+			if tc.mutate != nil {
+				storeRawConfig(t, s, tc.mutate)
+			}
+			got, err := s.LoadConfig()
+			if err != nil {
+				t.Fatalf("LoadConfig: %v", err)
+			}
+			if got.Notify.SoundEnabled != tc.want {
+				t.Fatalf("SoundEnabled = %v, want %v", got.Notify.SoundEnabled, tc.want)
+			}
+		})
+	}
+}
+
+func storeRawConfig(t *testing.T, s *Store, mutate func(map[string]any)) {
+	t.Helper()
+	b, err := json.Marshal(config.Default())
+	if err != nil {
+		t.Fatalf("marshal default config: %v", err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		t.Fatalf("unmarshal default config: %v", err)
+	}
+	mutate(raw)
+	b, err = json.Marshal(raw)
+	if err != nil {
+		t.Fatalf("marshal raw config: %v", err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO kv(key, value) VALUES(?, ?)`, keyConfig, string(b)); err != nil {
+		t.Fatalf("store raw config: %v", err)
 	}
 }
 

@@ -126,6 +126,8 @@ type HTTPConfig struct {
 type NotifyConfig struct {
 	// Duration is how long a bubble stays visible without hover.
 	Duration Duration `json:"duration"`
+	// SoundEnabled plays a short cue when new releases are announced.
+	SoundEnabled bool `json:"sound_enabled"`
 }
 
 // Log level values persisted in the configuration.
@@ -211,7 +213,8 @@ func Default() Config {
 			UserAgent:      "feedwatch-desktop/1.0",
 		},
 		Notify: NotifyConfig{
-			Duration: Duration(5 * time.Second),
+			Duration:     Duration(5 * time.Second),
+			SoundEnabled: true,
 		},
 		Log: LogConfig{
 			Enabled: true,

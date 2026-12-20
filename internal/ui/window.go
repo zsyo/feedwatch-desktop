@@ -36,6 +36,7 @@ type Controller interface {
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
+	SetNotifySoundEnabled(bool) error
 	SetLogEnabled(bool) error
 	SetLogLevel(string) error
 	SetProxy(string) error
@@ -383,6 +384,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
+		notifySoundEnabled := ui.NewSignal(cfg.Notify.SoundEnabled)
 		logEnabled := ui.NewSignal(cfg.Log.Enabled)
 		logLevel := ui.NewSignal(cfg.Log.Level)
 		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
@@ -911,6 +913,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 									ui.Current().Toast("通知展示时长设置失败: " + err.Error())
 								}
 							})
+						})
+						settingRow("播放提示音", "检测到新发布时播放提示音，关闭后通知仍会正常弹出。", func() {
+							ui.Switch(notifySoundEnabled, "").OnChange(func() {
+								enabled := notifySoundEnabled.Get()
+								if err := ctrl.SetNotifySoundEnabled(enabled); err != nil {
+									notifySoundEnabled.Set(!enabled)
+									ui.Current().Toast("播放提示音设置失败: " + err.Error())
+								}
+							}).Label("播放提示音")
 						})
 					})
 

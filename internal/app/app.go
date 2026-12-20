@@ -378,7 +378,7 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 	tasks := a.buildTasks(cfg)
 	n := notifier.NewDesktop(a.show, a.log)
-	n.SetPlay(a.notifySound.Play)
+	n.SetPlay(a.playNotifySound)
 	return watcher.New(tasks, a.st, n, watcher.Options{
 		Interval:         cfg.Poll.Interval.D(),
 		Timeout:          2 * time.Minute,
@@ -667,6 +667,35 @@ func (a *App) SetNotifyDuration(d time.Duration) error {
 	a.mu.Lock()
 	next := a.cfg
 	next.Notify.Duration = config.Duration(d)
+	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	return nil
+}
+
+// playNotifySound reads the live setting so the UI switch takes effect on the
+// next notification without rebuilding the watcher.
+func (a *App) playNotifySound() {
+	a.mu.RLock()
+	enabled := a.cfg.Notify.SoundEnabled
+	a.mu.RUnlock()
+	if !enabled {
+		return
+	}
+	a.notifySound.Play()
+}
+
+// SetNotifySoundEnabled implements ui.Controller. The switch is persisted
+// before the live config is updated so a failed save leaves the old value.
+func (a *App) SetNotifySoundEnabled(enabled bool) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Notify.SoundEnabled = enabled
 	a.mu.Unlock()
 
 	if err := a.st.SaveConfig(next); err != nil {
