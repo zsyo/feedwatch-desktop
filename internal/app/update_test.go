@@ -1,7 +1,9 @@
 package app
 
 import (
+	"reflect"
 	"testing"
+	"time"
 
 	"feedwatch/internal/domain"
 )
@@ -50,5 +52,23 @@ func TestCanonicalVersion(t *testing.T) {
 	}
 	if got := canonicalVersion("dev"); got != "" {
 		t.Fatalf("canonicalVersion(dev) = %q, want empty", got)
+	}
+}
+
+func TestUnreadFeedsFromState(t *testing.T) {
+	state := domain.NewSeenState()
+	partial := state.EnsureFeed("partial")
+	partial.Releases = []domain.Release{{ID: "read"}, {ID: "unread"}}
+	partial.ReadIDs["read"] = time.Now()
+	clear := state.EnsureFeed("clear")
+	clear.Releases = []domain.Release{{ID: "read"}}
+	clear.ReadIDs["read"] = time.Now()
+	empty := state.EnsureFeed("empty")
+	empty.Releases = []domain.Release{{}}
+
+	got := unreadFeedsFromState(state)
+	want := map[string]bool{"partial": true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("unread feeds = %v, want %v", got, want)
 	}
 }

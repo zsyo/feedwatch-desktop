@@ -194,7 +194,44 @@ func (a *App) FeedSnapshot(name string) domain.FeedSnapshot {
 	if fs == nil {
 		return domain.FeedSnapshot{}
 	}
+	unread := unreadReleaseIDs(fs)
+	return domain.FeedSnapshot{
+		LastChecked: fs.LastChecked,
+		LastVersion: fs.LastVersion,
+		Releases:    append([]domain.Release(nil), fs.Releases...),
+		UnreadIDs:   unread,
+	}
+}
+
+// UnreadFeeds reports which feeds currently have at least one unread release.
+func (a *App) UnreadFeeds() map[string]bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	state, err := a.st.Load(ctx)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			a.log.Error("load unread feeds", "err", err)
+		}
+		return nil
+	}
+	return unreadFeedsFromState(state)
+}
+
+func unreadFeedsFromState(state domain.SeenState) map[string]bool {
+	out := make(map[string]bool, len(state.Feeds))
+	for name, fs := range state.Feeds {
+		if len(unreadReleaseIDs(fs)) > 0 {
+			out[name] = true
+		}
+	}
+	return out
+}
+
+func unreadReleaseIDs(fs *domain.FeedState) map[string]bool {
 	unread := make(map[string]bool)
+	if fs == nil {
+		return unread
+	}
 	for _, r := range fs.Releases {
 		key := r.Key()
 		if key == "" {
@@ -204,12 +241,7 @@ func (a *App) FeedSnapshot(name string) domain.FeedSnapshot {
 			unread[key] = true
 		}
 	}
-	return domain.FeedSnapshot{
-		LastChecked: fs.LastChecked,
-		LastVersion: fs.LastVersion,
-		Releases:    append([]domain.Release(nil), fs.Releases...),
-		UnreadIDs:   unread,
-	}
+	return unread
 }
 
 // MarkReleaseRead implements ui.Controller. It records one release as read

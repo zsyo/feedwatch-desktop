@@ -21,7 +21,13 @@ func iconButton(glyph rune, tip string, color s.Color, onClick func()) ui.Elemen
 
 // repoListItem renders one subscription in the left list of the "my
 // subscriptions" page. Clicking it selects the subscription on the right.
-func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect func(string), lastChecked *ui.Signal[map[string]time.Time]) {
+func repoListItem(
+	r config.RepoConfig,
+	selected *ui.Signal[string],
+	onSelect func(string),
+	lastChecked *ui.Signal[map[string]time.Time],
+	unreadFeeds *ui.Signal[map[string]bool],
+) {
 	ui.Column().Style(s.Of(
 		repoItemStyle,
 		s.Dynamic(func() s.Attr {
@@ -36,6 +42,9 @@ func repoListItem(r config.RepoConfig, selected *ui.Signal[string], onSelect fun
 				s.FontSize(14), s.FontWeight(s.Semibold),
 				s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
 			))
+			ui.Show(func() bool { return unreadFeeds.Get()[r.Name] }, func() {
+				ui.Text("新").Style(newBadgeStyle)
+			})
 			if !r.Enabled {
 				ui.Text("已停用").Style(s.Of(
 					s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),

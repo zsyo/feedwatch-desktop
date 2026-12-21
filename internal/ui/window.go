@@ -48,6 +48,7 @@ type Controller interface {
 	MarkAllReleasesRead(feed string) error
 	LatestReleaseTimes() map[string]time.Time
 	LastCheckedTimes() map[string]time.Time
+	UnreadFeeds() map[string]bool
 	OnUpdate(fn func())
 }
 
@@ -373,6 +374,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		lastChecked := ui.NewSignalFunc(ctrl.LastCheckedTimes(), func(a, b map[string]time.Time) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		unreadFeeds := ui.NewSignalFunc(ctrl.UnreadFeeds(), func(a, b map[string]bool) bool {
+			return reflect.DeepEqual(a, b)
+		})
 		filter := ui.NewSignal("")
 		sortField := ui.NewSignal("updated") // name | sub | updated
 		sortDir := ui.NewSignal("desc")      // asc | desc
@@ -451,6 +455,19 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			}
 		}
 		syncUnreadSignals()
+		setUnreadFeed := func(name string, unread bool) {
+			if name == "" {
+				return
+			}
+			next := make(map[string]bool, len(unreadFeeds.Get())+1)
+			maps.Copy(next, unreadFeeds.Get())
+			if unread {
+				next[name] = true
+			} else {
+				delete(next, name)
+			}
+			unreadFeeds.Set(next)
+		}
 		refreshSnapshot := func() {
 			name := selected.Get()
 			if name == "" {
@@ -482,6 +499,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			delete(unread, key)
 			next.UnreadIDs = unread
 			snapshot.Set(next)
+			if len(unread) == 0 {
+				setUnreadFeed(feed, false)
+			}
 		}
 		markAllRead := func() {
 			feed := selected.Get()
@@ -498,6 +518,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			next := snapshot.Get()
 			next.UnreadIDs = map[string]bool{}
 			snapshot.Set(next)
+			setUnreadFeed(feed, false)
 			ui.Current().Toast("已全部标记已读")
 		}
 		refresh := func() {
@@ -522,6 +543,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			refreshSnapshot()
 			latestTimes.Set(ctrl.LatestReleaseTimes())
 			lastChecked.Set(ctrl.LastCheckedTimes())
+			unreadFeeds.Set(ctrl.UnreadFeeds())
 		}
 		selectRepo := func(name string) {
 			selected.Set(name)
@@ -743,7 +765,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
 								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
 									ui.For(visible, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
-										repoListItem(r, selected, selectRepo, lastChecked)
+										repoListItem(r, selected, selectRepo, lastChecked, unreadFeeds)
 									})
 								})
 							})
