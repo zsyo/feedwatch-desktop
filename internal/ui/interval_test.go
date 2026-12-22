@@ -18,3 +18,19 @@ func TestIntervalName(t *testing.T) {
 		}
 	}
 }
+
+func TestNotifyDurationName(t *testing.T) {
+	cases := map[string]string{
+		"3s":      "3秒",
+		"5s":      "5秒",
+		"5s0ms":   "5秒",
+		"30s":     "30秒",
+		"7s":      "7s",
+		"invalid": "invalid",
+	}
+	for in, want := range cases {
+		if got := notifyDurationName(in); got != want {
+			t.Errorf("notifyDurationName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

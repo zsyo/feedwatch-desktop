@@ -195,6 +195,29 @@ func intervalName(v string) string {
 
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
 
+// notifyDurationName renders a stored duration as a Chinese label. Matching
+// the parsed value handles normalized forms such as "5s0ms".
+func notifyDurationName(v string) string {
+	d, err := time.ParseDuration(strings.TrimSpace(v))
+	if err != nil {
+		return v
+	}
+	switch d {
+	case 3 * time.Second:
+		return "3秒"
+	case 5 * time.Second:
+		return "5秒"
+	case 10 * time.Second:
+		return "10秒"
+	case 15 * time.Second:
+		return "15秒"
+	case 30 * time.Second:
+		return "30秒"
+	default:
+		return v
+	}
+}
+
 var logLevelOptions = []string{
 	config.LogLevelDebug, config.LogLevelInfo, config.LogLevelWarn, config.LogLevelError,
 }
@@ -926,7 +949,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 					ui.Column().Style(cardStyle).Children(func() {
 						ui.Text("通知设置").Style(sectionStyle)
 						settingRow("通知展示时长", "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。", func() {
-							ui.Select(notifyDuration, notifyDurationOptions).Style(settingsSelectStyle).Label("通知展示时长").OnChange(func() {
+							ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label("通知展示时长").OnChange(func() {
 								d, err := time.ParseDuration(notifyDuration.Get())
 								if err != nil {
 									return
