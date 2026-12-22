@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/egoist/mygo v1.0.0-beta.14
-	golang.org/x/mod v0.42.0
-	modernc.org/sqlite v1.62.0
+	golang.org/x/mod v0.44.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
