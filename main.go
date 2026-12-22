@@ -118,7 +118,11 @@ func main() {
 		})
 		a.SetShow(bubbles.Show)
 
-		app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })
+		tray := app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })
+		if tray != nil {
+			tray.SetUnread(a.HasUnread())
+			a.OnUnreadChange(func() { tray.SetUnread(a.HasUnread()) })
+		}
 
 		// A launch caused by the login item starts in the tray without showing
 		// the main window; manual launches still open it.

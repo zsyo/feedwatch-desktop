@@ -31,14 +31,15 @@ import (
 
 // App owns the running watcher and the application configuration.
 type App struct {
-	mu          sync.RWMutex
-	st          *storage.Store
-	cfg         config.Config
-	show        notifier.ShowFunc
-	notifySound *sound.Notification
-	onUpdate    func()
-	log         *slog.Logger
-	logFile     *logging.Logger
+	mu             sync.RWMutex
+	st             *storage.Store
+	cfg            config.Config
+	show           notifier.ShowFunc
+	notifySound    *sound.Notification
+	onUpdate       func()
+	onUnreadChange func()
+	log            *slog.Logger
+	logFile        *logging.Logger
 
 	cancel context.CancelFunc
 	runID  uint64
@@ -170,9 +171,27 @@ func (a *App) OnUpdate(fn func()) {
 	a.mu.Unlock()
 }
 
+// OnUnreadChange installs a callback that runs after persisted read state
+// changes, including watcher cycles and mark-read actions.
+func (a *App) OnUnreadChange(fn func()) {
+	a.mu.Lock()
+	a.onUnreadChange = fn
+	a.mu.Unlock()
+}
+
 func (a *App) notifyUpdate() {
 	a.mu.RLock()
 	fn := a.onUpdate
+	a.mu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+	a.notifyUnreadChange()
+}
+
+func (a *App) notifyUnreadChange() {
+	a.mu.RLock()
+	fn := a.onUnreadChange
 	a.mu.RUnlock()
 	if fn != nil {
 		fn()
@@ -217,6 +236,9 @@ func (a *App) UnreadFeeds() map[string]bool {
 	return unreadFeedsFromState(state)
 }
 
+// HasUnread reports whether any feed currently has an unread release.
+func (a *App) HasUnread() bool { return len(a.UnreadFeeds()) > 0 }
+
 func unreadFeedsFromState(state domain.SeenState) map[string]bool {
 	out := make(map[string]bool, len(state.Feeds))
 	for name, fs := range state.Feeds {
@@ -253,6 +275,7 @@ func (a *App) MarkReleaseRead(feed, id string) error {
 		a.log.Error("mark release read", "feed", feed, "id", id, "err", err)
 		return err
 	}
+	a.notifyUnreadChange()
 	return nil
 }
 
@@ -265,6 +288,7 @@ func (a *App) MarkAllReleasesRead(feed string) error {
 		a.log.Error("mark all releases read", "feed", feed, "err", err)
 		return err
 	}
+	a.notifyUnreadChange()
 	return nil
 }
 

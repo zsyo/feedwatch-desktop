@@ -14,9 +14,40 @@ import (
 // a double click on the tray icon.
 const trayDoubleClickInterval = 500 * time.Millisecond
 
+// Tray is the app's system tray icon and its unread presentation state.
+type Tray struct {
+	native *mygo.Tray
+	log    *slog.Logger
+	mu     sync.Mutex
+	unread bool
+}
+
+// SetUnread switches between the normal icon and the icon with an unread dot.
+func (t *Tray) SetUnread(unread bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.unread == unread {
+		return
+	}
+	icon := assets.TrayIcon()
+	if unread {
+		generated, err := assets.TrayUnreadIcon()
+		if err != nil {
+			t.log.Error("generate unread tray icon", "err", err)
+			return
+		}
+		icon = generated
+	}
+	if err := t.native.SetIcon(icon, false); err != nil {
+		t.log.Error("set tray unread state", "unread", unread, "err", err)
+		return
+	}
+	t.unread = unread
+}
+
 // SetupTray creates the system tray icon and menu. show brings the main
 // window forward, check triggers a one-off poll, quit exits the app.
-func SetupTray(log *slog.Logger, show, check func(), quit func()) {
+func SetupTray(log *slog.Logger, show, check func(), quit func()) *Tray {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -39,7 +70,7 @@ func SetupTray(log *slog.Logger, show, check func(), quit func()) {
 	})
 	if err != nil {
 		log.Error("create tray icon failed", "err", err)
-		return
+		return nil
 	}
 
 	var mu sync.Mutex
@@ -96,4 +127,5 @@ func SetupTray(log *slog.Logger, show, check func(), quit func()) {
 		mu.Unlock()
 		popMenu()
 	})
+	return &Tray{native: tray, log: log}
 }
