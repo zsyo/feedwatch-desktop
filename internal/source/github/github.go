@@ -114,9 +114,6 @@ func newSource(spec source.SourceSpec, log *slog.Logger) (*Source, error) {
 	if api == "" {
 		api = apiBase
 	}
-	if err != nil {
-		return nil, err
-	}
 	ua := strings.TrimSpace(spec.Options["user_agent"])
 	if ua == "" {
 		ua = "feedwatch/1.0"

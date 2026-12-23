@@ -100,15 +100,6 @@ var (
 	subStyle      = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 	sectionStyle  = s.Of(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
 
-	rowStyle = s.Of(
-		s.Direction(s.Horizontal), s.Align(s.Center),
-		s.Gap(10), s.Padding(10, 12),
-		s.Radius(10),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-
 	badgeStyle = s.Of(
 		s.Padding(2, 8), s.Radius(999),
 		s.FontSize(11), s.FontWeight(s.Medium),

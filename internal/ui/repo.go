@@ -112,41 +112,6 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 	})
 }
 
-// repoRow renders one repository as a horizontal card with its status and
-// edit/delete actions.
-func repoRow(
-	ctrl Controller,
-	refresh func(),
-	openEdit func(config.RepoConfig),
-	r config.RepoConfig,
-) {
-	enabled := ui.NewSignal(r.Enabled)
-	ui.Row().Style(rowStyle).Children(func() {
-		ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
-			ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
-				ui.Text(r.Name).Style(s.Of(s.FontWeight(s.Semibold), s.NoWrap(true)))
-				ui.Text(typeLabel(r.Type)).Style(badgeStyle)
-			})
-			ui.Text(r.URL).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
-		})
-
-		ui.Switch(enabled, "").OnChange(func() {
-			_ = ctrl.SetEnabled(r.Name, enabled.Get())
-			refresh()
-		}).Label("启用或停用该仓库")
-
-		ui.Button("编辑").Style(primaryBtn).OnClick(func() { openEdit(r) })
-		ui.Button("删除").Style(s.Of(s.Radius(8), s.TextColor(s.Palette.Danger))).OnClick(func() {
-			if err := ctrl.RemoveRepo(r.Name); err != nil {
-				ui.Current().Toast("删除失败: " + err.Error())
-				return
-			}
-			refresh()
-			ui.Current().Toast("已删除 " + r.Name)
-		})
-	})
-}
-
 func typeLabel(t string) string {
 	if t == "atom" {
 		return "Atom"
