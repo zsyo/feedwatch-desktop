@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,9 @@ const (
 	deckMaxPeek       = 2
 	maxExpandedCards  = 5
 	defaultBubbleLife = 5 * time.Second
+	// bubbleRevealFallback guards against a lost or delayed first-frame
+	// readiness event (notably on login autostart with no main window).
+	bubbleRevealFallback = time.Second
 )
 
 // sourceCard is one notification card in the deck, grouping all new releases
@@ -99,16 +103,27 @@ type bubbleTimer struct {
 	remaining time.Duration
 	deadline  time.Time
 	paused    bool
+	started   bool
 	stopped   bool
 	onExpire  func()
 }
 
+// newBubbleTimer prepares a countdown that starts only once the bubble is
+// actually visible; Start is called by BubbleManager's reveal path.
 func newBubbleTimer(d time.Duration, onExpire func()) *bubbleTimer {
-	t := &bubbleTimer{remaining: d, onExpire: onExpire}
+	return &bubbleTimer{remaining: d, onExpire: onExpire}
+}
+
+func (t *bubbleTimer) Start() {
 	t.mu.Lock()
-	t.scheduleLocked(d)
-	t.mu.Unlock()
-	return t
+	defer t.mu.Unlock()
+	if t.started || t.stopped {
+		return
+	}
+	t.started = true
+	if !t.paused {
+		t.scheduleLocked(t.remaining)
+	}
 }
 
 func (t *bubbleTimer) scheduleLocked(d time.Duration) {
@@ -136,6 +151,9 @@ func (t *bubbleTimer) Pause() {
 		return
 	}
 	t.paused = true
+	if !t.started {
+		return
+	}
 	if t.timer != nil {
 		t.timer.Stop()
 	}
@@ -153,6 +171,10 @@ func (t *bubbleTimer) Resume() {
 		return
 	}
 	t.paused = false
+	if !t.started {
+		t.mu.Unlock()
+		return
+	}
 	if t.remaining <= 0 {
 		t.stopped = true
 		t.mu.Unlock()
@@ -207,6 +229,7 @@ type BubbleManager struct {
 	windows  []*bubbleWindow
 	onOpen   func(feed string)
 	duration func() time.Duration
+	log      *slog.Logger
 }
 
 // NewBubbleManager builds a manager. onOpen is called when the user views a
@@ -215,6 +238,24 @@ type BubbleManager struct {
 // duration each time a bubble is shown.
 func NewBubbleManager(onOpen func(feed string), duration func() time.Duration) *BubbleManager {
 	return &BubbleManager{onOpen: onOpen, duration: duration}
+}
+
+// SetLogger installs the logger used to report bubble creation, reveal and
+// dismissal. Call it before starting the watcher.
+func (b *BubbleManager) SetLogger(log *slog.Logger) {
+	b.mu.Lock()
+	b.log = log
+	b.mu.Unlock()
+}
+
+func (b *BubbleManager) logger() *slog.Logger {
+	b.mu.Lock()
+	log := b.log
+	b.mu.Unlock()
+	if log == nil {
+		return slog.Default()
+	}
+	return log
 }
 
 func (b *BubbleManager) showDuration() time.Duration {
@@ -270,7 +311,8 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	y := layout.yFor(windowHeight)
 
 	var win *mygo.Window
-	timer := newBubbleTimer(b.showDuration(), func() { b.dismiss(win) })
+	life := b.showDuration()
+	timer := newBubbleTimer(life, func() { b.dismiss(win, "timeout") })
 	setInputRegion := func(expanded bool) {
 		visible := collapsedDeckHeight(cardCount)
 		if expanded {
@@ -281,6 +323,31 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 			regionY = max(windowHeight-visible, 0)
 		}
 		win.SetInputRegion([]mygo.Rectangle{{X: 0, Y: regionY, Width: bubbleWidth, Height: visible}})
+	}
+	var revealOnce sync.Once
+	var fallbackMu sync.Mutex
+	var fallback *time.Timer
+	stopFallback := func() {
+		fallbackMu.Lock()
+		if fallback != nil {
+			fallback.Stop()
+			fallback = nil
+		}
+		fallbackMu.Unlock()
+	}
+	reveal := func(cause string) {
+		revealOnce.Do(func() {
+			stopFallback()
+			if win == nil || win.IsDestroyed() {
+				return
+			}
+			win.ShowInactive()
+			setInputRegion(false)
+			timer.Start()
+			b.logger().Info("bubble shown", "cause", cause, "cards", len(cards),
+				"x", x, "y", y, "width", bubbleWidth, "height", windowHeight,
+				"duration", life)
+		})
 	}
 	onHover := func(in bool) {
 		if win == nil {
@@ -300,7 +367,7 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		cardCount = remaining
 		if remaining <= 0 {
 			timer.Stop()
-			b.dismiss(win)
+			b.dismiss(win, "removed")
 			return
 		}
 		collapsed := collapsedDeckHeight(remaining)
@@ -349,15 +416,29 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 	b.windows = append(b.windows, record)
 	b.mu.Unlock()
 
+	b.logger().Info("bubble created", "cards", len(cards),
+		"x", x, "y", y, "width", bubbleWidth, "height", windowHeight)
+	// Register readiness before any other cross-thread window call: mygo fires
+	// OnReadyToShow once and does not replay it to late listeners.
+	win.OnReadyToShow(func() { reveal("ready") })
 	setInputRegion(false)
-	win.OnReadyToShow(win.ShowInactive)
+	fallbackMu.Lock()
+	fallback = time.AfterFunc(bubbleRevealFallback, func() {
+		if win.IsDestroyed() || win.IsVisible() {
+			return
+		}
+		b.logger().Warn("bubble first frame not ready in time; revealing directly")
+		reveal("fallback")
+	})
+	fallbackMu.Unlock()
 }
 
 // dismiss closes a bubble and removes it from the stack.
-func (b *BubbleManager) dismiss(win *mygo.Window) {
+func (b *BubbleManager) dismiss(win *mygo.Window, reason string) {
 	if win == nil || win.IsDestroyed() {
 		return
 	}
+	b.logger().Info("bubble dismissed", "reason", reason)
 	win.Close()
 	b.mu.Lock()
 	for i, w := range b.windows {

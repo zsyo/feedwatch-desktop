@@ -116,6 +116,7 @@ func main() {
 		bubbles := desktopui.NewBubbleManager(openFeed, func() time.Duration {
 			return a.Config().Notify.Duration.D()
 		})
+		bubbles.SetLogger(logf)
 		a.SetShow(bubbles.Show)
 
 		tray := app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })
