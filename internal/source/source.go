@@ -15,6 +15,37 @@ import (
 
 var ErrUnknownType = errors.New("unknown source type")
 
+// HTTPStatusError carries the status code of a failed feed request, so the
+// watcher can distinguish permanent "cannot reach this feed anymore" errors
+// from transient ones without depending on a concrete source implementation.
+type HTTPStatusError struct {
+	Code int
+}
+
+func (e *HTTPStatusError) Error() string { return fmt.Sprintf("HTTP %d", e.Code) }
+
+// PermanentErrorCode reports whether code means the feed can no longer be
+// accessed and should be skipped on later polls. 403 is deliberately excluded:
+// GitHub can return it for rate limiting or temporary access problems.
+func PermanentErrorCode(code int) bool {
+	switch code {
+	case http.StatusNotFound, http.StatusGone, http.StatusUnavailableForLegalReasons:
+		return true
+	default:
+		return false
+	}
+}
+
+// PermanentError returns the permanent HTTP status code carried by err, or 0
+// when err is transient or has no HTTP status code.
+func PermanentError(err error) int {
+	var se *HTTPStatusError
+	if errors.As(err, &se) && PermanentErrorCode(se.Code) {
+		return se.Code
+	}
+	return 0
+}
+
 // Source returns every entry currently visible in the feed window (before
 // filtering). The watcher performs the diff against the persisted seen IDs.
 type Source interface {

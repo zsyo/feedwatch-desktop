@@ -339,6 +339,27 @@ func (a *App) LastCheckedTimes() map[string]time.Time {
 	return out
 }
 
+// FeedErrors returns the permanent HTTP status code recorded for each
+// unreachable feed, used by the UI to show error badges.
+func (a *App) FeedErrors() map[string]int {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	state, err := a.st.Load(ctx)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			a.log.Error("load feed errors", "err", err)
+		}
+		return nil
+	}
+	out := make(map[string]int)
+	for name, fs := range state.Feeds {
+		if fs != nil && fs.UnavailableCode != 0 {
+			out[name] = fs.UnavailableCode
+		}
+	}
+	return out
+}
+
 // buildHTTPClient returns a shared client configured with the proxy from cfg,
 // or nil when no proxy is configured so sources keep their default client.
 func buildHTTPClient(cfg config.Config) (*http.Client, error) {

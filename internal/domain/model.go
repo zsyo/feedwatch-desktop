@@ -63,6 +63,9 @@ type FeedState struct {
 	// ReadIDs records releases the user has opened. Releases without an
 	// entry are new until the row or the view action is used.
 	ReadIDs map[string]time.Time `json:"read_ids,omitempty"`
+	// UnavailableCode records a permanent HTTP status (404, 410, 451) that
+	// made the feed unreachable. Non-zero means subsequent polls skip it.
+	UnavailableCode int `json:"unavailable_code,omitempty"`
 }
 
 // FeedSnapshot is a read-only view of one feed's latest poll for the UI.

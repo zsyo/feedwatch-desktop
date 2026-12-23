@@ -3,6 +3,7 @@ package atom
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -146,20 +147,26 @@ func TestFetch429WithZeroRetryAfter(t *testing.T) {
 }
 
 func TestFetchNonRetryableStatusAndBadBody(t *testing.T) {
-	t.Run("404 is not retried", func(t *testing.T) {
-		var calls atomic.Int32
-		srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			calls.Add(1)
-			w.WriteHeader(http.StatusNotFound)
-		}))
-		s := testSource(t, srv, nil)
-		if _, err := s.Fetch(context.Background(), source.Cursor{}); err == nil {
-			t.Error("404 should fail")
-		}
-		if calls.Load() != 1 {
-			t.Errorf("404 must not be retried, got %d calls", calls.Load())
-		}
-	})
+	for _, code := range []int{http.StatusNotFound, http.StatusGone, http.StatusUnavailableForLegalReasons} {
+		t.Run(fmt.Sprintf("%d is not retried", code), func(t *testing.T) {
+			var calls atomic.Int32
+			srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(code)
+			}))
+			s := testSource(t, srv, nil)
+			_, err := s.Fetch(context.Background(), source.Cursor{})
+			if err == nil {
+				t.Errorf("%d should fail", code)
+			}
+			if got := source.PermanentError(err); got != code {
+				t.Errorf("PermanentError(%v) = %d, want %d", err, got, code)
+			}
+			if calls.Load() != 1 {
+				t.Errorf("%d must not be retried, got %d calls", code, calls.Load())
+			}
+		})
+	}
 
 	t.Run("malformed XML is not retried", func(t *testing.T) {
 		var calls atomic.Int32

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -272,5 +273,32 @@ func TestReadStateBackfillsExistingReleases(t *testing.T) {
 		if _, ok := got.Feeds["a/b"].ReadIDs[id]; !ok {
 			t.Fatalf("legacy release %s was not marked read", id)
 		}
+	}
+}
+
+func TestUnavailableCodeRoundTripAndInvalidate(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	state := domain.NewSeenState()
+	state.EnsureFeed("a/b").UnavailableCode = http.StatusUnavailableForLegalReasons
+	if err := s.Save(ctx, state); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	got, err := s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if code := got.Feeds["a/b"].UnavailableCode; code != http.StatusUnavailableForLegalReasons {
+		t.Fatalf("UnavailableCode = %d, want 451", code)
+	}
+	if err := s.InvalidateFeed(ctx, "a/b"); err != nil {
+		t.Fatalf("InvalidateFeed: %v", err)
+	}
+	got, err = s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load after invalidate: %v", err)
+	}
+	if code := got.Feeds["a/b"].UnavailableCode; code != 0 {
+		t.Fatalf("UnavailableCode after invalidate = %d, want 0", code)
 	}
 }

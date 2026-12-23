@@ -89,12 +89,13 @@ func New(tasks []FeedTask, st store.StateStore, n notifier.Notifier, opt Options
 }
 
 type outcome struct {
-	name        string
-	res         source.Result
-	all         []domain.Release
-	stable      []domain.Release
-	notModified bool
-	err         error
+	name            string
+	res             source.Result
+	all             []domain.Release
+	stable          []domain.Release
+	notModified     bool
+	err             error
+	unavailableCode int // permanent HTTP status (404, 410, 451)
 }
 
 // RunOnce executes exactly one poll cycle. It is the entry point for -once and
@@ -188,6 +189,15 @@ func (w *Watcher) fetchAll(ctx context.Context, state domain.SeenState) []outcom
 
 func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) outcome {
 	t := w.tasks[i]
+	fs := state.Feeds[t.Name]
+	// Feeds that previously returned a permanent error are skipped without
+	// acquiring a rate-limit slot or making an HTTP request. Editing the
+	// subscription clears the marker via InvalidateFeed.
+	if fs != nil && fs.UnavailableCode != 0 {
+		w.log.Debug("feed skipped: permanently unavailable", "feed", t.Name,
+			"status", fs.UnavailableCode)
+		return outcome{name: t.Name, unavailableCode: fs.UnavailableCode}
+	}
 	release, err := w.fetchGate.Acquire(ctx)
 	if err != nil {
 		return outcome{name: t.Name, err: err}
@@ -197,13 +207,19 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 	var cur source.Cursor
 	cachedReleases := 0
 	lastVersion := ""
-	if fs := state.Feeds[t.Name]; fs != nil {
+	if fs != nil {
 		cur = source.Cursor{ETag: fs.ETag, LastModified: fs.LastModified}
 		cachedReleases = len(fs.Releases)
 		lastVersion = fs.LastVersion
 	}
 	res, err := t.Source.Fetch(ctx, cur)
 	if err != nil {
+		code := source.PermanentError(err)
+		if code != 0 {
+			w.log.Warn("feed permanently unavailable; skipping future polls",
+				"feed", t.Name, "status", code, "err", err)
+			return outcome{name: t.Name, err: err, unavailableCode: code}
+		}
 		w.log.Error("feed fetch failed; skipping this feed for this cycle",
 			"feed", t.Name, "err", err)
 		return outcome{name: t.Name, err: err}
@@ -235,7 +251,7 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 // does NOT apply here: the baseline is always one summary.
 func (w *Watcher) baseline(ctx context.Context, state *domain.SeenState, outs []outcome, now time.Time) error {
 	for _, o := range outs {
-		if o.err != nil {
+		if o.err != nil && o.unavailableCode == 0 {
 			w.log.Warn("baseline postponed because a feed failed", "feed", o.name, "err", o.err)
 			return nil
 		}
@@ -243,7 +259,7 @@ func (w *Watcher) baseline(ctx context.Context, state *domain.SeenState, outs []
 
 	items := make([]domain.ReleaseItem, 0, len(outs))
 	for _, o := range outs {
-		if o.notModified {
+		if o.err != nil || o.notModified {
 			continue
 		}
 		if latest := latestStable(o.stable); latest != nil {
@@ -367,6 +383,13 @@ func (w *Watcher) batch(items []domain.ReleaseItem) []notificationBatch {
 // re-notified.
 func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time, blocked map[string]struct{}) {
 	for _, o := range outs {
+		if o.unavailableCode != 0 {
+			fs := state.EnsureFeed(o.name)
+			fs.UnavailableCode = o.unavailableCode
+			fs.ETag = ""
+			fs.LastModified = ""
+			continue
+		}
 		if o.err != nil {
 			continue
 		}
@@ -374,6 +397,7 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 			continue
 		}
 		fs := state.EnsureFeed(o.name)
+		fs.UnavailableCode = 0
 		fs.LastChecked = now
 		if o.notModified {
 			// 304: never rewrite SeenIDs or validators.

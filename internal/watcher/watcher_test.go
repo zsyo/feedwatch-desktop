@@ -7,6 +7,8 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net/http"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -722,5 +724,96 @@ func TestSharedCycleLockSkipsOverlappingRunOnce(t *testing.T) {
 	}
 	if len(n.notes) != 0 {
 		t.Fatalf("skipped cycle must not notify: %+v", n.notes)
+	}
+}
+
+func TestPermanentHTTPErrorSkipsFuturePolls(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusGone, http.StatusUnavailableForLegalReasons} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			src := &fakeSource{steps: []step{{err: &source.HTTPStatusError{Code: code}}}}
+			st := &memStore{}
+			n := &recordingNotifier{}
+			w := newWatcher(st, n, "digest", FeedTask{Name: "a/b", Source: src})
+
+			if err := w.RunOnce(context.Background()); err != nil {
+				t.Fatalf("first RunOnce: %v", err)
+			}
+			if got := st.state.Feeds["a/b"].UnavailableCode; got != code {
+				t.Fatalf("UnavailableCode = %d, want %d", got, code)
+			}
+			if src.idx != 1 {
+				t.Fatalf("expected 1 fetch, got %d", src.idx)
+			}
+
+			if err := w.RunOnce(context.Background()); err != nil {
+				t.Fatalf("second RunOnce: %v", err)
+			}
+			if src.idx != 1 {
+				t.Fatalf("unavailable feed must not be requested again, got %d fetches", src.idx)
+			}
+
+			// Editing the subscription clears the marker through InvalidateFeed.
+			st.state.Feeds["a/b"].UnavailableCode = 0
+			src.steps = []step{{result: res(rel("id-1", "v1.0.0", fixedNow))}}
+			src.idx = 0
+			if err := w.RunOnce(context.Background()); err != nil {
+				t.Fatalf("RunOnce after recovery: %v", err)
+			}
+			if src.idx != 1 || st.state.Feeds["a/b"].UnavailableCode != 0 {
+				t.Fatalf("feed did not recover: fetches=%d code=%d", src.idx, st.state.Feeds["a/b"].UnavailableCode)
+			}
+		})
+	}
+}
+
+type countingErrSource struct {
+	calls int
+	err   error
+}
+
+func (s *countingErrSource) Type() string { return "counting" }
+
+func (s *countingErrSource) Fetch(context.Context, source.Cursor) (source.Result, error) {
+	s.calls++
+	return source.Result{}, s.err
+}
+
+func TestTransientHTTPErrorDoesNotSkip(t *testing.T) {
+	src := &countingErrSource{err: &source.HTTPStatusError{Code: http.StatusTooManyRequests}}
+	st := &memStore{}
+	w := newWatcher(st, &recordingNotifier{}, "digest", FeedTask{Name: "a/b", Source: src})
+	for i := range 2 {
+		if err := w.RunOnce(context.Background()); err != nil {
+			t.Fatalf("RunOnce %d: %v", i+1, err)
+		}
+	}
+	if src.calls != 2 {
+		t.Fatalf("transient error must be retried, got %d fetches", src.calls)
+	}
+	if fs := st.state.Feeds["a/b"]; fs != nil && fs.UnavailableCode != 0 {
+		t.Fatalf("transient error recorded UnavailableCode = %d", fs.UnavailableCode)
+	}
+}
+
+func TestBaselineCommitsWhenFeedPermanentlyUnavailable(t *testing.T) {
+	broken := &fakeSource{steps: []step{{err: &source.HTTPStatusError{Code: http.StatusNotFound}}}}
+	healthy := &fakeSource{steps: []step{{result: res(rel("id-1", "v1.2.3", fixedNow))}}}
+	st := &memStore{}
+	n := &recordingNotifier{}
+	w := newWatcher(st, n, "digest",
+		FeedTask{Name: "broken", Source: broken},
+		FeedTask{Name: "healthy", Source: healthy},
+	)
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatalf("RunOnce: %v", err)
+	}
+	if len(n.notes) != 1 || n.notes[0].Kind != domain.KindBaseline {
+		t.Fatalf("baseline should not be blocked by a permanent error: %+v", n.notes)
+	}
+	if code := st.state.Feeds["broken"].UnavailableCode; code != http.StatusNotFound {
+		t.Fatalf("broken feed UnavailableCode = %d, want 404", code)
+	}
+	if _, ok := st.state.Feeds["healthy"].SeenIDs["id-1"]; !ok {
+		t.Fatal("healthy feed IDs should be committed")
 	}
 }

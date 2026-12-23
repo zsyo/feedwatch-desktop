@@ -134,7 +134,7 @@ func (b *GraphQLBatchFetcher) prefetchBatch(ctx context.Context, repos []string)
 		return nil, fmt.Errorf("body exceeds %d bytes", maxBodyBytes)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &statusError{code: resp.StatusCode}
+		return nil, &source.HTTPStatusError{Code: resp.StatusCode}
 	}
 	var parsed graphQLResponse
 	if err := json.Unmarshal(body, &parsed); err != nil {

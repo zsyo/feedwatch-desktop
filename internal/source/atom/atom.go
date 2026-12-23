@@ -17,10 +17,6 @@ import (
 
 const maxBodyBytes = 4 << 20 // 4 MiB guard against an abnormal response
 
-type statusError struct{ code int }
-
-func (e *statusError) Error() string { return fmt.Sprintf("atom: HTTP %d", e.code) }
-
 type Source struct {
 	name           string
 	url            string
@@ -201,9 +197,9 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 	case resp.StatusCode == http.StatusNotModified:
 		return source.Result{NotModified: true, ETag: etag, LastModified: lastModified}, false, 0, nil
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
-		return zero, true, parseRetryAfter(resp.Header, time.Now()), &statusError{code: resp.StatusCode}
+		return zero, true, parseRetryAfter(resp.Header, time.Now()), &source.HTTPStatusError{Code: resp.StatusCode}
 	case resp.StatusCode != http.StatusOK:
-		return zero, false, 0, &statusError{code: resp.StatusCode}
+		return zero, false, 0, &source.HTTPStatusError{Code: resp.StatusCode}
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))

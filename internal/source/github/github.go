@@ -18,10 +18,6 @@ const (
 	apiBase      = "https://api.github.com"
 )
 
-type statusError struct{ code int }
-
-func (e *statusError) Error() string { return fmt.Sprintf("github: HTTP %d", e.code) }
-
 // Source fetches the releases of a single GitHub repository via REST. The
 // source layer deliberately does no prerelease filtering via title heuristics:
 // GitHub's is_prerelease/is_draft flags are authoritative, and the filter
@@ -264,9 +260,9 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 	case resp.StatusCode == http.StatusNotModified:
 		return source.Result{NotModified: true, ETag: etag, LastModified: lastModified}, false, 0, nil
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
-		return zero, true, parseRetryAfter(resp.Header, time.Now()), &statusError{code: resp.StatusCode}
+		return zero, true, parseRetryAfter(resp.Header, time.Now()), &source.HTTPStatusError{Code: resp.StatusCode}
 	case resp.StatusCode != http.StatusOK:
-		return zero, false, 0, &statusError{code: resp.StatusCode}
+		return zero, false, 0, &source.HTTPStatusError{Code: resp.StatusCode}
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))

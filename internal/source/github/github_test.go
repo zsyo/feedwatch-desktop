@@ -199,17 +199,25 @@ func TestFetchRejectsBadScope(t *testing.T) {
 	}
 }
 
-func TestFetchDoesNotRetry404(t *testing.T) {
-	var hits atomic.Int32
-	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	s := testSource(t, srv, nil)
-	if _, err := s.Fetch(context.Background(), source.Cursor{}); err == nil {
-		t.Fatal("404 must fail")
-	}
-	if hits.Load() != 1 {
-		t.Errorf("404 should not retry, got %d requests", hits.Load())
+func TestFetchDoesNotRetryPermanentErrors(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusGone, http.StatusUnavailableForLegalReasons} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			var hits atomic.Int32
+			srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				w.WriteHeader(code)
+			}))
+			s := testSource(t, srv, nil)
+			_, err := s.Fetch(context.Background(), source.Cursor{})
+			if err == nil {
+				t.Fatalf("%d must fail", code)
+			}
+			if got := source.PermanentError(err); got != code {
+				t.Errorf("PermanentError(%v) = %d, want %d", err, got, code)
+			}
+			if hits.Load() != 1 {
+				t.Errorf("%d should not retry, got %d requests", code, hits.Load())
+			}
+		})
 	}
 }

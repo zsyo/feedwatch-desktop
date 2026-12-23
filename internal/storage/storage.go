@@ -97,12 +97,13 @@ CREATE TABLE IF NOT EXISTS kv (
     value TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS feed_state (
-    name          TEXT PRIMARY KEY,
-    etag          TEXT NOT NULL DEFAULT '',
-    last_modified TEXT NOT NULL DEFAULT '',
-    last_checked  TEXT NOT NULL DEFAULT '',
-    last_version  TEXT NOT NULL DEFAULT '',
-    releases      TEXT NOT NULL DEFAULT ''
+    name             TEXT PRIMARY KEY,
+    etag             TEXT NOT NULL DEFAULT '',
+    last_modified    TEXT NOT NULL DEFAULT '',
+    last_checked     TEXT NOT NULL DEFAULT '',
+    last_version     TEXT NOT NULL DEFAULT '',
+    releases         TEXT NOT NULL DEFAULT '',
+    unavailable_code INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS seen_id (
     feed    TEXT NOT NULL,
@@ -133,10 +134,15 @@ CREATE TABLE IF NOT EXISTS read_id (
 			return err
 		}
 	}
-	// Databases created before releases were stored lack the column; add it
-	// in place instead of recreating the table.
-	if err := s.ensureColumn(ctx, "feed_state", "releases", "releases TEXT NOT NULL DEFAULT ''"); err != nil {
-		return err
+	// Older databases lack newer feed_state columns; add them in place
+	// instead of recreating the table.
+	for _, col := range []struct{ name, ddl string }{
+		{"releases", "releases TEXT NOT NULL DEFAULT ''"},
+		{"unavailable_code", "unavailable_code INTEGER NOT NULL DEFAULT 0"},
+	} {
+		if err := s.ensureColumn(ctx, "feed_state", col.name, col.ddl); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -303,12 +309,12 @@ func (s *Store) RenameFeed(ctx context.Context, oldName, newName string) error {
 	return nil
 }
 
-// InvalidateFeed clears cached HTTP validators for a feed so the next poll
-// performs a full fetch. Seen IDs and cached releases stay until that poll
-// replaces them.
+// InvalidateFeed clears cached HTTP validators and any permanent error for a
+// feed so the next poll performs a full fetch. Seen IDs and cached releases
+// stay until that poll replaces them.
 func (s *Store) InvalidateFeed(ctx context.Context, name string) error {
 	if _, err := s.db.ExecContext(ctx,
-		`UPDATE feed_state SET etag = '', last_modified = '' WHERE name = ?`, name); err != nil {
+		`UPDATE feed_state SET etag = '', last_modified = '', unavailable_code = 0 WHERE name = ?`, name); err != nil {
 		return fmt.Errorf("storage: invalidate feed %q: %w", name, err)
 	}
 	return nil
@@ -344,14 +350,16 @@ func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
 		}
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT name, etag, last_modified, last_checked, last_version, releases FROM feed_state`)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT name, etag, last_modified, last_checked, last_version, releases, unavailable_code FROM feed_state`)
 	if err != nil {
 		return domain.SeenState{}, fmt.Errorf("storage: list feeds: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var name, etag, modified, checked, version, releases string
-		if err := rows.Scan(&name, &etag, &modified, &checked, &version, &releases); err != nil {
+		var unavailableCode int
+		if err := rows.Scan(&name, &etag, &modified, &checked, &version, &releases, &unavailableCode); err != nil {
 			return domain.SeenState{}, fmt.Errorf("storage: scan feed: %w", err)
 		}
 		lastChecked, err := parseTime(checked)
@@ -365,13 +373,14 @@ func (s *Store) Load(ctx context.Context) (domain.SeenState, error) {
 			}
 		}
 		state.Feeds[name] = &domain.FeedState{
-			SeenIDs:      make(map[string]time.Time),
-			ReadIDs:      make(map[string]time.Time),
-			ETag:         etag,
-			LastModified: modified,
-			LastChecked:  lastChecked,
-			LastVersion:  version,
-			Releases:     rs,
+			SeenIDs:         make(map[string]time.Time),
+			ReadIDs:         make(map[string]time.Time),
+			ETag:            etag,
+			LastModified:    modified,
+			LastChecked:     lastChecked,
+			LastVersion:     version,
+			Releases:        rs,
+			UnavailableCode: unavailableCode,
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -526,8 +535,8 @@ ON CONFLICT(key) DO UPDATE SET value = excluded.value`, m.key, m.value); err != 
 			releases = string(b)
 		}
 		if _, err := tx.ExecContext(ctx, `
-INSERT INTO feed_state(name, etag, last_modified, last_checked, last_version, releases)
-VALUES(?, ?, ?, ?, ?, ?)`, name, fs.ETag, fs.LastModified, formatTime(fs.LastChecked), fs.LastVersion, releases); err != nil {
+INSERT INTO feed_state(name, etag, last_modified, last_checked, last_version, releases, unavailable_code)
+VALUES(?, ?, ?, ?, ?, ?, ?)`, name, fs.ETag, fs.LastModified, formatTime(fs.LastChecked), fs.LastVersion, releases, fs.UnavailableCode); err != nil {
 			return fmt.Errorf("storage: write feed %s: %w", name, err)
 		}
 		for id, seenAt := range fs.SeenIDs {
