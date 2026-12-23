@@ -49,6 +49,7 @@ type Controller interface {
 	LatestReleaseTimes() map[string]time.Time
 	LastCheckedTimes() map[string]time.Time
 	UnreadFeeds() map[string]bool
+	FeedErrors() map[string]int
 	OnUpdate(fn func())
 }
 
@@ -120,6 +121,13 @@ var (
 		s.FontSize(11), s.FontWeight(s.Semibold),
 		s.Background(s.Palette.Accent),
 		s.TextColor(s.Palette.Background),
+	)
+
+	errorBadgeStyle = s.Of(
+		s.Padding(2, 7), s.Radius(999),
+		s.FontSize(11), s.FontWeight(s.Semibold),
+		s.Background(s.LightDark(s.RGBA(220, 38, 38, 0.14), s.RGBA(239, 68, 68, 0.20))),
+		s.TextColor(s.Palette.Danger),
 	)
 
 	subsListStyle = s.Of(
@@ -400,6 +408,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		unreadFeeds := ui.NewSignalFunc(ctrl.UnreadFeeds(), func(a, b map[string]bool) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		feedErrors := ui.NewSignalFunc(ctrl.FeedErrors(), func(a, b map[string]int) bool {
+			return reflect.DeepEqual(a, b)
+		})
 		filter := ui.NewSignal("")
 		sortField := ui.NewSignal("updated") // name | sub | updated
 		sortDir := ui.NewSignal("desc")      // asc | desc
@@ -567,6 +578,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			latestTimes.Set(ctrl.LatestReleaseTimes())
 			lastChecked.Set(ctrl.LastCheckedTimes())
 			unreadFeeds.Set(ctrl.UnreadFeeds())
+			feedErrors.Set(ctrl.FeedErrors())
 		}
 		selectRepo := func(name string) {
 			selected.Set(name)
@@ -788,7 +800,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
 								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
 									ui.For(visible, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
-										repoListItem(r, selected, selectRepo, lastChecked, unreadFeeds)
+										repoListItem(r, selected, selectRepo, lastChecked, unreadFeeds, feedErrors)
 									})
 								})
 							})
@@ -823,8 +835,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 										s.FontSize(22), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text),
 										s.NoWrap(true), s.FixedLineHeight(28),
 									))
-									ui.Row().Style(s.Of(s.Height(28), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
+									ui.Row().Style(s.Of(s.Height(28), s.Gap(6), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
 										ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
+										ui.Show(func() bool { return feedErrors.Get()[selected.Get()] != 0 }, func() {
+											errorBadge(feedErrors.Get()[selected.Get()])
+										})
 									})
 								})
 								ui.Text(func() string { return currentRepo().URL }).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))

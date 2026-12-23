@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+	"net/http"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -27,6 +29,7 @@ func repoListItem(
 	onSelect func(string),
 	lastChecked *ui.Signal[map[string]time.Time],
 	unreadFeeds *ui.Signal[map[string]bool],
+	feedErrors *ui.Signal[map[string]int],
 ) {
 	ui.Column().Style(s.Of(
 		repoItemStyle,
@@ -44,6 +47,9 @@ func repoListItem(
 			))
 			ui.Show(func() bool { return unreadFeeds.Get()[r.Name] }, func() {
 				ui.Text("新").Style(newBadgeStyle)
+			})
+			ui.Show(func() bool { return feedErrors.Get()[r.Name] != 0 }, func() {
+				errorBadge(feedErrors.Get()[r.Name])
 			})
 			if !r.Enabled {
 				ui.Text("已停用").Style(s.Of(
@@ -146,6 +152,30 @@ func typeLabel(t string) string {
 		return "Atom"
 	}
 	return "GitHub"
+}
+
+// errorBadgeLabel names a permanent HTTP status for the red subscription badge.
+func errorBadgeLabel(code int) string {
+	switch code {
+	case http.StatusNotFound:
+		return "源不存在"
+	case http.StatusGone:
+		return "源已删除"
+	case http.StatusUnavailableForLegalReasons:
+		return "DMCA"
+	default:
+		return "不可访问"
+	}
+}
+
+// errorBadge renders the red badge for a feed that is permanently unreachable.
+func errorBadge(code int) ui.Element {
+	label := errorBadgeLabel(code)
+	return ui.Row().Tooltip(fmt.Sprintf("HTTP %d：%s，已自动跳过请求", code, label)).
+		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
+		Children(func() {
+			ui.Text(label).Style(errorBadgeStyle)
+		})
 }
 
 // Signal aliases keep the form helper signatures readable.
