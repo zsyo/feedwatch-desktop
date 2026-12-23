@@ -302,3 +302,35 @@ func TestUnavailableCodeRoundTripAndInvalidate(t *testing.T) {
 		t.Fatalf("UnavailableCode after invalidate = %d, want 0", code)
 	}
 }
+
+func TestSaveAddsInheritedReadIDs(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	base := domain.NewSeenState()
+	base.EnsureFeed("a/b").Releases = []domain.Release{{ID: "old-1", Title: "v1"}}
+	if err := s.Save(ctx, base); err != nil {
+		t.Fatalf("Save base: %v", err)
+	}
+	if err := s.MarkReleaseRead(ctx, "a/b", "old-1"); err != nil {
+		t.Fatalf("MarkReleaseRead: %v", err)
+	}
+
+	now := time.Now().UTC()
+	next := domain.NewSeenState()
+	fs := next.EnsureFeed("a/b")
+	fs.Releases = []domain.Release{{ID: "new-1", Title: "v1"}}
+	fs.SeenIDs["new-1"] = now
+	fs.ReadIDs["new-1"] = now
+	if err := s.Save(ctx, next); err != nil {
+		t.Fatalf("Save inherited read state: %v", err)
+	}
+	got, err := s.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	for _, id := range []string{"old-1", "new-1"} {
+		if _, ok := got.Feeds["a/b"].ReadIDs[id]; !ok {
+			t.Errorf("read id %s was not preserved", id)
+		}
+	}
+}

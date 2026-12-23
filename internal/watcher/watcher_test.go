@@ -817,3 +817,50 @@ func TestBaselineCommitsWhenFeedPermanentlyUnavailable(t *testing.T) {
 		t.Fatal("healthy feed IDs should be committed")
 	}
 }
+
+func TestFeedURLChangeInheritsSeenAndReadState(t *testing.T) {
+	oldAt := fixedNow.Add(-time.Hour)
+	oldRead := rel("old-1", "v1.2.3", oldAt)
+	oldRead.URL = "https://old.example/v1.2.3"
+	oldRead.Summary = "release notes"
+	oldUnread := rel("old-2", "v1.2.2", oldAt.Add(-time.Hour))
+	oldUnread.URL = "https://old.example/v1.2.2"
+	oldUnread.Summary = "older notes"
+
+	newRead := rel("new-1", "v1.2.3", oldAt)
+	newRead.URL = "https://new.example/v1.2.3"
+	newRead.Summary = "release notes"
+	newUnread := rel("new-2", "v1.2.2", oldAt.Add(-time.Hour))
+	newUnread.URL = "https://new.example/v1.2.2"
+	newUnread.Summary = "older notes"
+	fresh := rel("new-3", "v1.3.0", fixedNow)
+	fresh.URL = "https://new.example/v1.3.0"
+	fresh.Summary = "brand new"
+
+	st := domain.NewSeenState()
+	fs := st.EnsureFeed("a/b")
+	fs.ETag = `"old"`
+	fs.Releases = []domain.Release{oldRead, oldUnread}
+	fs.SeenIDs["old-1"] = oldAt
+	fs.SeenIDs["old-2"] = oldAt
+	fs.ReadIDs["old-1"] = oldAt
+	storeMem := &memStore{state: st, exists: true}
+	n := &recordingNotifier{}
+	w := newWatcher(storeMem, n, "digest", stableTask("a/b", step{result: res(newRead, newUnread, fresh)}))
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatalf("RunOnce: %v", err)
+	}
+	got := storeMem.state.Feeds["a/b"]
+	if _, ok := got.ReadIDs["new-1"]; !ok {
+		t.Error("read state of a content-identical release was not inherited")
+	}
+	if _, ok := got.ReadIDs["new-2"]; ok {
+		t.Error("previously unread release must stay unread")
+	}
+	if _, ok := got.ReadIDs["new-3"]; ok {
+		t.Error("genuinely new release must stay unread")
+	}
+	if len(n.notes) != 1 || len(n.notes[0].Items) != 1 || n.notes[0].Items[0].Version != "v1.3.0" {
+		t.Fatalf("only genuinely new releases should be notified: %+v", n.notes)
+	}
+}

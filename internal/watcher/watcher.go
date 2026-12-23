@@ -294,16 +294,30 @@ func (w *Watcher) regular(ctx context.Context, state *domain.SeenState, outs []o
 		if o.err != nil || o.notModified {
 			continue
 		}
-		// Looking up a nil map is safe, so there is no need to copy SeenIDs
-		// into a set just to test membership: this phase only reads state.
-		var seen map[string]time.Time
-		if fs := state.Feeds[o.name]; fs != nil {
-			seen = fs.SeenIDs
+		fs := state.EnsureFeed(o.name)
+		seen := fs.SeenIDs
+		var history map[string]string
+		if len(fs.Releases) > 0 {
+			history = releaseHistoryIndex(fs.Releases)
 		}
 		for _, r := range o.stable {
-			if _, ok := seen[r.ID]; !ok {
-				newItems = append(newItems, toItem(o.name, r, true))
+			if _, ok := seen[r.Key()]; ok {
+				continue
 			}
+			// Changing a subscription's feed URL often changes every source
+			// ID while returning the same releases. Inherit seen/read state
+			// from a content match in the previous history so those releases
+			// are neither re-notified nor marked unread.
+			if old := matchHistoryKey(history, r); old != "" {
+				if _, wasSeen := seen[old]; wasSeen {
+					seen[r.Key()] = now
+					if readAt, wasRead := fs.ReadIDs[old]; wasRead {
+						fs.ReadIDs[r.Key()] = readAt
+					}
+					continue
+				}
+			}
+			newItems = append(newItems, toItem(o.name, r, true))
 		}
 	}
 
@@ -406,11 +420,12 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 		fs.ETag = o.res.ETag
 		fs.LastModified = o.res.LastModified
 		for _, r := range o.all {
-			if r.ID == "" {
+			key := r.Key()
+			if key == "" {
 				continue
 			}
-			if _, exists := fs.SeenIDs[r.ID]; !exists {
-				fs.SeenIDs[r.ID] = now
+			if _, exists := fs.SeenIDs[key]; !exists {
+				fs.SeenIDs[key] = now
 			}
 		}
 		if latest := latestStable(o.stable); latest != nil {
@@ -492,6 +507,69 @@ func compactReleases(feed string, releases []domain.Release) []domain.Release {
 		out = out[:maxStoredReleases]
 	}
 	return out
+}
+
+// releaseFingerprints returns candidate keys identifying the same release
+// even when switching a subscription's URL changes the source's own ID.
+// Ordered from strongest to weakest; any match is enough to inherit state.
+func releaseFingerprints(r domain.Release) []string {
+	var out []string
+	if u := strings.TrimSpace(r.URL); u != "" {
+		out = append(out, "url:"+u)
+	}
+	title := strings.ToLower(strings.TrimSpace(r.Title))
+	if title == "" {
+		title = strings.ToLower(strings.TrimSpace(r.Version))
+	}
+	summary := summaryFingerprint(r.Summary)
+	if title == "" {
+		return out
+	}
+	if t := r.EffectiveTime().UTC(); !t.IsZero() {
+		out = append(out, "tt:"+title+"|"+t.Format(time.RFC3339))
+		if summary != "" {
+			out = append(out, "td:"+title+"|"+t.Format("2006-01-02")+"|"+
+				strings.ToLower(strings.TrimSpace(r.Version))+"|"+summary)
+		}
+	}
+	if summary != "" {
+		out = append(out, "ts:"+title+"|"+summary)
+	}
+	return out
+}
+
+func summaryFingerprint(s string) string {
+	s = strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(s))), " ")
+	const limit = 120
+	if runes := []rune(s); len(runes) > limit {
+		s = string(runes[:limit])
+	}
+	return s
+}
+
+func releaseHistoryIndex(releases []domain.Release) map[string]string {
+	idx := make(map[string]string, len(releases)*3)
+	for _, r := range releases {
+		key := r.Key()
+		if key == "" {
+			continue
+		}
+		for _, fp := range releaseFingerprints(r) {
+			if _, exists := idx[fp]; !exists {
+				idx[fp] = key
+			}
+		}
+	}
+	return idx
+}
+
+func matchHistoryKey(idx map[string]string, r domain.Release) string {
+	for _, fp := range releaseFingerprints(r) {
+		if key, ok := idx[fp]; ok {
+			return key
+		}
+	}
+	return ""
 }
 
 // save uses its own short, cancellation-independent deadline. A poll cycle

@@ -545,6 +545,15 @@ INSERT INTO seen_id(feed, id, seen_at) VALUES(?, ?, ?)`, name, id, formatTime(se
 				return fmt.Errorf("storage: write seen id: %w", err)
 			}
 		}
+		// Inherited read markers (e.g. after a feed URL change) are added
+		// without deleting rows written concurrently by MarkReleaseRead.
+		for id, readAt := range fs.ReadIDs {
+			if _, err := tx.ExecContext(ctx, `
+INSERT INTO read_id(feed, id, read_at) VALUES(?, ?, ?)
+ON CONFLICT(feed, id) DO NOTHING`, name, id, formatTime(readAt)); err != nil {
+				return fmt.Errorf("storage: write read id: %w", err)
+			}
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
