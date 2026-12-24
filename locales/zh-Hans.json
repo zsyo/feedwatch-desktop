@@ -1,0 +1,5 @@
+{
+  "mygo.appName": "FeedWatch",
+  "mygo.appDescription": "订阅 GitHub Releases 与 Atom/RSS 源，及时获取更新",
+  "mygo.desktopShortcut": "创建桌面快捷方式"
+}
