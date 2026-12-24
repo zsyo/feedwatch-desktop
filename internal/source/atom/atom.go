@@ -139,7 +139,7 @@ func (s *Source) Fetch(ctx context.Context, since source.Cursor) (source.Result,
 			break
 		}
 		s.log.Warn("atom fetch failed, retrying",
-			"feed", s.name, "attempt", attempt+1, "err", err)
+			"feed", s.name, "url", s.url, "attempt", attempt+1, "err", err)
 	}
 	return source.Result{}, lastErr
 }
@@ -182,20 +182,32 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 		}
 	}
 
+	s.log.Debug("atom request started", "feed", s.name, "url", s.url,
+		"has_etag", since.ETag != "", "has_last_modified", since.LastModified != "")
 	resp, err := s.client.Do(req)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return zero, false, 0, ctxErr
 		}
 		if strings.Contains(err.Error(), "stopped after ") && strings.Contains(err.Error(), "redirects") {
+			s.log.Warn("atom stopped after too many redirects", "feed", s.name, "url", s.url, "err", err)
 			return zero, false, 0, &source.RedirectContentError{Err: err}
 		}
 		return zero, true, 0, fmt.Errorf("atom: GET %s: %w", s.url, err)
 	}
 	defer resp.Body.Close()
 
+	finalURL := s.url
+	redirected := false
+	if resp.Request != nil && resp.Request.URL != nil && req.URL != nil {
+		finalURL = resp.Request.URL.String()
+		redirected = finalURL != req.URL.String()
+	}
 	etag := resp.Header.Get("ETag")
 	lastModified := resp.Header.Get("Last-Modified")
+	s.log.Debug("atom response received", "feed", s.name, "url", s.url,
+		"final_url", finalURL, "redirected", redirected, "status", resp.StatusCode,
+		"content_type", resp.Header.Get("Content-Type"), "etag", etag, "last_modified", lastModified)
 	switch {
 	case resp.StatusCode == http.StatusNotModified:
 		return source.Result{NotModified: true, ETag: etag, LastModified: lastModified}, false, 0, nil
@@ -217,13 +229,16 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 		// http.Client follows 3xx responses automatically, so a redirect to an
 		// HTML page arrives here as a 200 with a non-feed body. Report it as a
 		// redirect error when the final URL differs from the configured one.
-		if resp.Request != nil && resp.Request.URL != nil && req.URL != nil &&
-			resp.Request.URL.String() != req.URL.String() {
-			return zero, false, 0, &source.RedirectContentError{Err: err}
+		if redirected {
+			s.log.Warn("atom redirected to non-feed content", "feed", s.name,
+				"url", s.url, "final_url", finalURL, "status", resp.StatusCode,
+				"content_type", resp.Header.Get("Content-Type"), "err", err)
+			return zero, false, 0, &source.RedirectContentError{Err: err, FinalURL: finalURL}
 		}
 		return zero, false, 0, err
 	}
-	s.log.Debug("atom feed fetched", "feed", s.name, "entries", len(releases))
+	s.log.Debug("atom feed fetched", "feed", s.name, "url", s.url,
+		"final_url", finalURL, "entries", len(releases))
 	return source.Result{Releases: releases, ETag: etag, LastModified: lastModified}, false, 0, nil
 }
 

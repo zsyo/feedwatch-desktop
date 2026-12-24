@@ -1,10 +1,14 @@
 package app
 
 import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
 	"reflect"
 	"testing"
 	"time"
 
+	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 )
 
@@ -70,5 +74,28 @@ func TestUnreadFeedsFromState(t *testing.T) {
 	want := map[string]bool{"partial": true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("unread feeds = %v, want %v", got, want)
+	}
+}
+
+func TestLogSubscriptionChange(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	old := config.RepoConfig{Name: "demo", Type: "atom", URL: "https://example.test/old.xml", Token: "secret-token"}
+	next := old
+	next.URL = "https://example.test/new.xml"
+	logSubscriptionChange(log, "update", old, next, "")
+
+	var entry map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &entry); err != nil {
+		t.Fatalf("decode log: %v", err)
+	}
+	if entry["msg"] != "subscription config changed" || entry["action"] != "update" {
+		t.Fatalf("unexpected log entry: %v", entry)
+	}
+	if entry["old_url"] != old.URL || entry["url"] != next.URL || entry["url_changed"] != true {
+		t.Fatalf("log does not record the address change: %v", entry)
+	}
+	if bytes.Contains(buf.Bytes(), []byte("secret-token")) {
+		t.Error("token must not appear in the log")
 	}
 }

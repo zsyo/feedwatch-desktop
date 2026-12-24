@@ -1,7 +1,9 @@
 package watcher
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -926,5 +928,61 @@ func TestRedirectErrorClearedOnRecovery(t *testing.T) {
 	}
 	if !fs.LastChecked.Equal(fixedNow) {
 		t.Errorf("LastChecked = %v, want %v", fs.LastChecked, fixedNow)
+	}
+}
+
+func TestFeedLogsIncludeURL(t *testing.T) {
+	const feedURL = "https://example.test/feed.xml"
+	const landingURL = "https://example.test/landing"
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	src := &fakeSource{steps: []step{
+		{err: &source.RedirectContentError{
+			Err:      errors.New("atom: unsupported feed root <html>"),
+			FinalURL: landingURL,
+		}},
+		{result: res(rel("id-1", "v1.0.0", fixedNow))},
+	}}
+	st := existingStore()
+	w := New([]FeedTask{{Name: "golang/go", URL: feedURL, Source: src}}, st,
+		&recordingNotifier{}, Options{Interval: time.Hour, Timeout: time.Second}, log)
+	w.now = func() time.Time { return fixedNow }
+	for range 2 {
+		if err := w.RunOnce(context.Background()); err != nil {
+			t.Fatalf("RunOnce: %v", err)
+		}
+	}
+
+	wantMsgs := map[string]bool{
+		"feed fetch started":                  false,
+		"feed redirected to non-feed content": false,
+		"feed fetched":                        false,
+		"feed recovered":                      false,
+		"release cache updated":               false,
+	}
+	for line := range bytes.SplitSeq(bytes.TrimSpace(buf.Bytes()), []byte("\n")) {
+		var entry map[string]any
+		if err := json.Unmarshal(line, &entry); err != nil {
+			t.Fatalf("decode log line %q: %v", line, err)
+		}
+		msg, _ := entry["msg"].(string)
+		if _, ok := wantMsgs[msg]; !ok {
+			continue
+		}
+		wantMsgs[msg] = true
+		if entry["url"] != feedURL {
+			t.Errorf("%s log missing url: %v", msg, entry)
+		}
+		if msg == "feed redirected to non-feed content" && entry["final_url"] != landingURL {
+			t.Errorf("redirect log missing final_url: %v", entry)
+		}
+		if msg == "feed recovered" && entry["previous_error"] != domain.FeedErrorRedirect {
+			t.Errorf("recovered log missing previous_error: %v", entry)
+		}
+	}
+	for msg, seen := range wantMsgs {
+		if !seen {
+			t.Errorf("expected log message %q", msg)
+		}
 	}
 }

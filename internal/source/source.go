@@ -49,10 +49,14 @@ func PermanentError(err error) int {
 // RedirectContentError reports that following a 3xx redirect did not yield a
 // usable feed, for example when the server redirected to an HTML page.
 type RedirectContentError struct {
-	Err error
+	Err      error
+	FinalURL string
 }
 
 func (e *RedirectContentError) Error() string {
+	if e.FinalURL != "" {
+		return fmt.Sprintf("redirected feed content is invalid (final url %s): %v", e.FinalURL, e.Err)
+	}
 	return fmt.Sprintf("redirected feed content is invalid: %v", e.Err)
 }
 

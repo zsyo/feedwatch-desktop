@@ -197,7 +197,7 @@ func (s *Source) Fetch(ctx context.Context, since source.Cursor) (source.Result,
 			break
 		}
 		s.log.Warn("github fetch failed, retrying",
-			"repo", s.repo, "attempt", attempt+1, "err", err)
+			"repo", s.repo, "url", s.url, "attempt", attempt+1, "err", err)
 	}
 	return source.Result{}, lastErr
 }
@@ -242,6 +242,8 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 		}
 	}
 
+	s.log.Debug("github request started", "repo", s.repo, "url", s.url,
+		"has_etag", since.ETag != "", "has_last_modified", since.LastModified != "")
 	resp, err := s.client.Do(req)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -251,8 +253,17 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 	}
 	defer resp.Body.Close()
 
+	finalURL := s.url
+	redirected := false
+	if resp.Request != nil && resp.Request.URL != nil && req.URL != nil {
+		finalURL = resp.Request.URL.String()
+		redirected = finalURL != req.URL.String()
+	}
 	etag := resp.Header.Get("ETag")
 	lastModified := resp.Header.Get("Last-Modified")
+	s.log.Debug("github response received", "repo", s.repo, "url", s.url,
+		"final_url", finalURL, "redirected", redirected, "status", resp.StatusCode,
+		"etag", etag, "last_modified", lastModified)
 	switch {
 	case resp.StatusCode == http.StatusNotModified:
 		return source.Result{NotModified: true, ETag: etag, LastModified: lastModified}, false, 0, nil
@@ -273,7 +284,8 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 	if err != nil {
 		return zero, false, 0, err
 	}
-	s.log.Debug("github releases fetched", "repo", s.repo, "releases", len(releases))
+	s.log.Debug("github releases fetched", "repo", s.repo, "url", s.url,
+		"final_url", finalURL, "releases", len(releases))
 	return source.Result{Releases: releases, ETag: etag, LastModified: lastModified}, false, 0, nil
 }
 

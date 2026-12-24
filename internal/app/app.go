@@ -434,7 +434,7 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 			Client:  client,
 		}, a.log)
 		if err != nil {
-			a.log.Error("build source", "feed", r.Name, "err", err)
+			a.log.Error("build source", "feed", r.Name, "url", r.URL, "err", err)
 			continue
 		}
 
@@ -455,10 +455,10 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		}
 		f, err := filter.New(rules)
 		if err != nil {
-			a.log.Error("build filter", "feed", r.Name, "err", err)
+			a.log.Error("build filter", "feed", r.Name, "url", r.URL, "err", err)
 			continue
 		}
-		tasks = append(tasks, watcher.FeedTask{Name: r.Name, Source: src, Filter: f})
+		tasks = append(tasks, watcher.FeedTask{Name: r.Name, URL: r.URL, Source: src, Filter: f})
 	}
 	return tasks
 }
@@ -497,7 +497,11 @@ func (a *App) restartWatcher() {
 		a.log.Error("start watcher", "err", err)
 		return
 	}
-	a.log.Debug("watcher restarted", "repos", len(cfg.Repos))
+	feeds := make([]string, 0, len(cfg.Repos))
+	for _, r := range cfg.Repos {
+		feeds = append(feeds, r.Name+"="+r.URL)
+	}
+	a.log.Debug("watcher restarted", "repos", len(cfg.Repos), "feeds", feeds)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	// A newer restart won the race; discard this one.
@@ -544,6 +548,26 @@ func feedNeedsRefresh(old, next config.RepoConfig) bool {
 		return true
 	}
 	return !reflect.DeepEqual(old.Filter, next.Filter)
+}
+
+// logSubscriptionChange records what actually changed, in particular old and
+// new URLs, so the log can distinguish a user-driven address change from a
+// feed recovering on its own. Credentials such as tokens are never logged.
+func logSubscriptionChange(log *slog.Logger, action string, old, next config.RepoConfig, oldName string) {
+	attrs := []any{
+		"action", action,
+		"feed", next.Name,
+		"url", next.URL,
+		"type", next.Type,
+		"old_url", old.URL,
+		"old_type", old.Type,
+		"url_changed", old.URL != next.URL,
+		"type_changed", old.Type != next.Type,
+	}
+	if oldName != "" && oldName != next.Name {
+		attrs = append(attrs, "old_name", oldName)
+	}
+	log.Info("subscription config changed", attrs...)
 }
 
 // UpdateRepo implements ui.Controller. It replaces the subscription named
@@ -612,6 +636,7 @@ func (a *App) UpdateRepo(oldName string, r config.RepoConfig) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	logSubscriptionChange(a.log, "update", old, r, oldName)
 	a.restartWatcher()
 	return nil
 }
@@ -651,6 +676,11 @@ func (a *App) UpsertRepo(r config.RepoConfig) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	if found {
+		logSubscriptionChange(a.log, "update", old, r, "")
+	} else {
+		logSubscriptionChange(a.log, "add", config.RepoConfig{}, r, "")
+	}
 	a.restartWatcher()
 	return nil
 }
@@ -660,9 +690,12 @@ func (a *App) RemoveRepo(name string) error {
 	a.mu.Lock()
 	next := a.cfg
 	next.Repos = make([]config.RepoConfig, 0, len(a.cfg.Repos))
+	var removed config.RepoConfig
 	for _, r := range a.cfg.Repos {
 		if r.Name != name {
 			next.Repos = append(next.Repos, r)
+		} else {
+			removed = r
 		}
 	}
 	a.mu.Unlock()
@@ -673,6 +706,8 @@ func (a *App) RemoveRepo(name string) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	a.log.Info("subscription config changed", "action", "remove",
+		"feed", name, "url", removed.URL, "type", removed.Type)
 	a.restartWatcher()
 	return nil
 }
@@ -683,9 +718,11 @@ func (a *App) SetEnabled(name string, enabled bool) error {
 	next := a.cfg
 	next.Repos = append([]config.RepoConfig(nil), a.cfg.Repos...)
 	found := false
+	var target config.RepoConfig
 	for i := range next.Repos {
 		if next.Repos[i].Name == name {
 			next.Repos[i].Enabled = enabled
+			target = next.Repos[i]
 			found = true
 			break
 		}
@@ -702,6 +739,8 @@ func (a *App) SetEnabled(name string, enabled bool) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	a.log.Info("subscription enabled state changed", "feed", name,
+		"url", target.URL, "enabled", enabled)
 	a.restartWatcher()
 	return nil
 }

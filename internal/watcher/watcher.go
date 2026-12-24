@@ -24,6 +24,7 @@ import (
 
 type FeedTask struct {
 	Name   string
+	URL    string // configured feed address, logged with every poll event
 	Source source.Source
 	Filter filter.Filter // nil means "no filtering" (useful for tests / custom sources)
 }
@@ -90,6 +91,7 @@ func New(tasks []FeedTask, st store.StateStore, n notifier.Notifier, opt Options
 
 type outcome struct {
 	name            string
+	url             string
 	res             source.Result
 	all             []domain.Release
 	stable          []domain.Release
@@ -196,60 +198,65 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 	// subscription clears the marker via InvalidateFeed.
 	if fs != nil && fs.UnavailableCode != 0 {
 		w.log.Debug("feed skipped: permanently unavailable", "feed", t.Name,
-			"status", fs.UnavailableCode)
-		return outcome{name: t.Name, unavailableCode: fs.UnavailableCode}
+			"url", t.URL, "status", fs.UnavailableCode)
+		return outcome{name: t.Name, url: t.URL, unavailableCode: fs.UnavailableCode}
 	}
 	release, err := w.fetchGate.Acquire(ctx)
 	if err != nil {
-		return outcome{name: t.Name, err: err}
+		return outcome{name: t.Name, url: t.URL, err: err}
 	}
 	defer release()
 
 	var cur source.Cursor
 	cachedReleases := 0
 	lastVersion := ""
+	hadError := false
 	if fs != nil {
 		cur = source.Cursor{ETag: fs.ETag, LastModified: fs.LastModified}
 		cachedReleases = len(fs.Releases)
 		lastVersion = fs.LastVersion
+		hadError = fs.ErrorKind != "" || fs.UnavailableCode != 0
 	}
+	w.log.Debug("feed fetch started", "feed", t.Name, "url", t.URL,
+		"has_etag", cur.ETag != "", "has_last_modified", cur.LastModified != "",
+		"cached_releases", cachedReleases, "had_error", hadError)
 	res, err := t.Source.Fetch(ctx, cur)
 	if err != nil {
 		code := source.PermanentError(err)
 		if code != 0 {
 			w.log.Warn("feed permanently unavailable; skipping future polls",
-				"feed", t.Name, "status", code, "err", err)
-			return outcome{name: t.Name, err: err, unavailableCode: code,
+				"feed", t.Name, "url", t.URL, "status", code, "err", err)
+			return outcome{name: t.Name, url: t.URL, err: err, unavailableCode: code,
 				errorKind: domain.FeedErrorKindForStatus(code)}
 		}
-		if _, ok := errors.AsType[*source.RedirectContentError](err); ok {
+		if redir, ok := errors.AsType[*source.RedirectContentError](err); ok {
 			w.log.Warn("feed redirected to non-feed content",
-				"feed", t.Name, "err", err)
-			return outcome{name: t.Name, err: err, errorKind: domain.FeedErrorRedirect}
+				"feed", t.Name, "url", t.URL, "final_url", redir.FinalURL, "err", err)
+			return outcome{name: t.Name, url: t.URL, err: err, errorKind: domain.FeedErrorRedirect}
 		}
 		w.log.Error("feed fetch failed; skipping this feed for this cycle",
-			"feed", t.Name, "err", err)
-		return outcome{name: t.Name, err: err}
+			"feed", t.Name, "url", t.URL, "err", err)
+		return outcome{name: t.Name, url: t.URL, err: err}
 	}
 	if res.NotModified {
-		w.log.Debug("feed not modified (304)", "feed", t.Name,
+		w.log.Debug("feed not modified (304)", "feed", t.Name, "url", t.URL,
 			"has_validator", cur.ETag != "" || cur.LastModified != "",
 			"cached_releases", cachedReleases, "cached_last_version", lastVersion)
-		return outcome{name: t.Name, res: res, notModified: true}
+		return outcome{name: t.Name, url: t.URL, res: res, notModified: true}
 	}
 	stable := res.Releases
 	if t.Filter != nil {
 		stable = t.Filter.Apply(res.Releases)
 	}
 	dropped := len(res.Releases) - len(stable)
-	w.log.Info("feed fetched", "feed", t.Name,
+	w.log.Info("feed fetched", "feed", t.Name, "url", t.URL,
 		"entries", len(res.Releases), "stable", len(stable),
 		"dropped", dropped, "cached_releases", cachedReleases)
 	if dropped > 0 {
-		w.log.Debug("feed entries dropped by filter", "feed", t.Name,
+		w.log.Debug("feed entries dropped by filter", "feed", t.Name, "url", t.URL,
 			"dropped", dropped, "titles", droppedTitles(res.Releases, stable, 3))
 	}
-	return outcome{name: t.Name, res: res, all: res.Releases, stable: stable}
+	return outcome{name: t.Name, url: t.URL, res: res, all: res.Releases, stable: stable}
 }
 
 // baseline sends exactly one summary mail listing each feed's current latest
@@ -259,7 +266,8 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 func (w *Watcher) baseline(ctx context.Context, state *domain.SeenState, outs []outcome, now time.Time) error {
 	for _, o := range outs {
 		if o.err != nil && o.unavailableCode == 0 && o.errorKind == "" {
-			w.log.Warn("baseline postponed because a feed failed", "feed", o.name, "err", o.err)
+			w.log.Warn("baseline postponed because a feed failed",
+				"feed", o.name, "url", o.url, "err", o.err)
 			return nil
 		}
 	}
@@ -426,6 +434,13 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 			continue
 		}
 		fs := state.EnsureFeed(o.name)
+		prevKind := fs.ErrorKind
+		prevErrorAt := fs.ErrorAt
+		if prevKind != "" || fs.UnavailableCode != 0 {
+			w.log.Info("feed recovered", "feed", o.name, "url", o.url,
+				"previous_error", prevKind, "previous_error_at", prevErrorAt,
+				"not_modified", o.notModified)
+		}
 		fs.UnavailableCode = 0
 		fs.ErrorKind = ""
 		fs.ErrorAt = time.Time{}
@@ -452,7 +467,7 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 			}
 		}
 		fs.Releases = compactReleases(o.name, o.stable)
-		w.log.Info("release cache updated", "feed", o.name,
+		w.log.Info("release cache updated", "feed", o.name, "url", o.url,
 			"releases", len(fs.Releases), "last_version", fs.LastVersion)
 	}
 	state.UpdatedAt = now
