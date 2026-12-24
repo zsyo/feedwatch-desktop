@@ -17,17 +17,17 @@ type systemProcess struct {
 	name     string
 }
 
-func installerClosingProcess() string {
+func snapshotProcesses() ([]systemProcess, string, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return ""
+		return nil, "", err
 	}
 	defer windows.CloseHandle(snap)
 
 	var entry windows.ProcessEntry32
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	if err := windows.Process32First(snap, &entry); err != nil {
-		return ""
+		return nil, "", err
 	}
 	exe, err := os.Executable()
 	appDir := ""
@@ -44,6 +44,27 @@ func installerClosingProcess() string {
 		if err := windows.Process32Next(snap, &entry); err != nil {
 			break
 		}
+	}
+	return procs, appDir, nil
+}
+
+func installerProcess() string {
+	procs, appDir, err := snapshotProcesses()
+	if err != nil {
+		return ""
+	}
+	for _, p := range procs {
+		if isInstallerProcess(p.name, installerCandidatePath(p.name, p.pid), appDir) {
+			return p.name
+		}
+	}
+	return ""
+}
+
+func installerClosingProcess() string {
+	procs, appDir, err := snapshotProcesses()
+	if err != nil {
+		return ""
 	}
 	installers := make(map[uint32]string)
 	for _, p := range procs {

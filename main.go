@@ -140,15 +140,46 @@ func main() {
 			a.OnUnreadChange(func() { tray.SetUnread(a.HasUnread()) })
 		}
 
-		// CloseMainWindow() does not deliver WM_CLOSE while the window is
-		// hidden in the tray, so watch for the installer's close-app helper.
+		// mygo's installer runs close-app.ps1 twice: first with MYGO_APP_CHECK=1
+		// to decide whether to ask the user, then after they confirm. Quitting
+		// during the first run would skip the confirmation dialog. Only quit
+		// when the helper appears again after the check, or when a long-lived
+		// helper shows the first check was missed.
 		go func() {
-			ticker := time.NewTicker(400 * time.Millisecond)
+			ticker := time.NewTicker(150 * time.Millisecond)
 			defer ticker.Stop()
+			const (
+				waiting = iota
+				checking
+				checkDone
+			)
+			phase := waiting
+			var checkingAt time.Time
 			for range ticker.C {
-				if installer := app.InstallerClosingProcess(); installer != "" {
-					quitForInstaller(installer)
-					return
+				installer := app.InstallerClosingProcess()
+				switch phase {
+				case waiting:
+					if installer != "" {
+						phase = checking
+						checkingAt = time.Now()
+						logf.Debug("installer check started", "installer_process", installer)
+					}
+				case checking:
+					if installer == "" {
+						phase = checkDone
+						logf.Debug("installer check finished; waiting for confirmation")
+					} else if time.Since(checkingAt) > 2*time.Second {
+						quitForInstaller(installer)
+						return
+					}
+				case checkDone:
+					if installer != "" {
+						quitForInstaller(installer)
+						return
+					}
+					if app.InstallerProcess() == "" {
+						phase = waiting
+					}
 				}
 			}
 		}()

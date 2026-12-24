@@ -10,6 +10,10 @@ const (
 	closerProcess   = "powershell.exe"
 )
 
+// InstallerProcess returns the name of a running installer or uninstaller for
+// this app, or "" when none is running.
+func InstallerProcess() string { return installerProcess() }
+
 // InstallerClosingProcess returns the name of the installer whose close-app
 // helper is running, or "" when no installer is closing the app. A WM_CLOSE
 // from the installer and a user clicking the window close button are the same

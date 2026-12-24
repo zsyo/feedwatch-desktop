@@ -2,4 +2,5 @@
 
 package app
 
+func installerProcess() string       { return "" }
 func installerClosingProcess() string { return "" }
