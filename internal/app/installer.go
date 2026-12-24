@@ -5,18 +5,17 @@ import (
 	"strings"
 )
 
-const installerPrefix = "feedwatch-setup"
+const (
+	installerPrefix = "feedwatch-setup"
+	closerProcess   = "powershell.exe"
+)
 
-// InstallerProcess returns the name of a running NSIS installer or uninstaller
-// for this app, or "" when none is running. The installer asks running
-// processes to close before replacing files, but CloseMainWindow() does not
-// deliver WM_CLOSE to a window hidden in the tray; detecting the process lets
-// the app quit on its own in that case too.
-func InstallerProcess() string { return installerProcess() }
-
-// InstallerRunning reports whether an NSIS installer or uninstaller for this
-// app is currently running.
-func InstallerRunning() bool { return InstallerProcess() != "" }
+// InstallerClosingProcess returns the name of the installer whose close-app
+// helper is running, or "" when no installer is closing the app. A WM_CLOSE
+// from the installer and a user clicking the window close button are the same
+// Windows message, so the app distinguishes them by the PowerShell helper that
+// mygo's NSIS installer spawns while waiting for the app to exit.
+func InstallerClosingProcess() string { return installerClosingProcess() }
 
 // isInstallerProcess checks whether a process is this app's installer or an
 // uninstaller located in the app directory.
@@ -29,4 +28,10 @@ func isInstallerProcess(name, path, appDir string) bool {
 		return false
 	}
 	return strings.EqualFold(filepath.Dir(path), appDir)
+}
+
+// isInstallerCloser checks whether a process is the close-app helper started
+// directly by one of the installer processes.
+func isInstallerCloser(name string, parentPID uint32, installerPIDs map[uint32]bool) bool {
+	return strings.EqualFold(name, closerProcess) && installerPIDs[parentPID]
 }

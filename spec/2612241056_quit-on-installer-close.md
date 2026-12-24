@@ -7,11 +7,12 @@
 ## 方案
 
 - mygo 生成的 NSIS 安装包通过 `Process.CloseMainWindow()` 发送 WM_CLOSE，对应 `CloseEvent.Quitting == false`；当前 `main.go` 会 `PreventDefault()` 并 `Hide()`，进程留在托盘，安装器的 `WaitForExit` 只能等满 10 秒后 `Stop-Process -Force`。
-- 在 `internal/app` 新增 `InstallerProcess()` / `InstallerRunning()`：Windows 上用 `CreateToolhelp32Snapshot` 枚举进程，识别安装器进程（`feedwatch-setup*.exe`）以及位于当前可执行文件目录的 NSIS 卸载器（`unins*.exe`）；返回匹配到的进程名便于日志诊断；其他平台返回空。纯匹配逻辑抽成 `isInstallerProcess` 便于测试。
+- 在 `internal/app` 新增 `InstallerClosingProcess()`：Windows 上用 `CreateToolhelp32Snapshot` 枚举进程，先识别安装器进程（`feedwatch-setup*.exe`）及位于当前可执行文件目录的 NSIS 卸载器（`unins*.exe`），再寻找由这些安装器直接启动的 `powershell.exe` 子进程；返回安装器名称便于日志诊断，其他平台返回空。纯匹配逻辑抽成 `isInstallerProcess` / `isInstallerCloser` 便于测试。
 - 初次实现只在 `OnClose` 检测，实测无效：窗口隐藏到托盘时 `.NET Process.CloseMainWindow()` 取不到可见主窗口句柄，根本不会发送 WM_CLOSE，应用收不到关闭事件，安装器仍等满 10 秒后强杀。
-- 修正后的 `main.go`：在 `WhenReady` 启动 400ms 巡检 goroutine，一旦发现安装器/卸载器进程就调用 `mygo.App.Quit()`，让 mygo 的退出序列（`Quitting: true`）正常关闭窗口、取消 watcher、落盘日志并退出；`OnClose` 保留同样的检测，覆盖窗口可见时安装器发来 WM_CLOSE 的路径，并记录 `close requested` 调试日志。两处共用 `sync.Once` 避免重复退出。用户手动点 X 关闭仍隐藏到托盘。
+- 第二次实现改为巡检「有安装器进程」，实测引入误判：同时打开多个安装器时，用户点 X 关闭可见窗口也会被判定为安装器触发而直接退出。WM_CLOSE 本身无法区分用户点击和安装器发送（消息无发送者信息）。
+- 最终方案：mygo 的 NSIS 在 `CloseApp` 阶段必然同步运行 `close-app.ps1` 的 PowerShell 子进程，且该进程由安装器直接创建（父进程 PID 为安装器）。只在这个「安装器正在关闭应用」信号出现时才退出；`main.go` 的 400ms 巡检与 `OnClose` 共用 `sync.Once` 调用 `mygo.App.Quit()`，并保留 `close requested` 调试日志。多个安装器只停在向导界面时没有该子进程，用户点 X 仍隐藏到托盘。
 - `go.mod` 将 `golang.org/x/sys` 提升为直接依赖（Windows API 调用所需）。
-- 增加 `isInstallerProcess` 单元测试，覆盖安装器名称、卸载器路径与误判场景。
+- 增加 `isInstallerProcess` / `isInstallerCloser` 单元测试，覆盖安装器名称、卸载器路径、PowerShell 父进程与误判场景。
 
 ## 完成标准
 

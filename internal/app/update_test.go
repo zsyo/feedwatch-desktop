@@ -169,3 +169,31 @@ func TestIsInstallerProcess(t *testing.T) {
 		})
 	}
 }
+
+func TestIsInstallerCloser(t *testing.T) {
+	installers := map[uint32]bool{100: true, 200: true}
+	tests := []struct {
+		name      string
+		exe       string
+		parentPID uint32
+		closer    bool
+	}{
+		{name: "powershell spawned by installer", exe: "powershell.exe", parentPID: 100, closer: true},
+		{name: "powershell case insensitive", exe: "POWERSHELL.EXE", parentPID: 200, closer: true},
+		{name: "powershell spawned by unrelated process", exe: "powershell.exe", parentPID: 300, closer: false},
+		{name: "other process spawned by installer", exe: "cmd.exe", parentPID: 100, closer: false},
+		{name: "no installers", exe: "powershell.exe", parentPID: 100, closer: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pids := installers
+			if tt.name == "no installers" {
+				pids = map[uint32]bool{}
+			}
+			if got := isInstallerCloser(tt.exe, tt.parentPID, pids); got != tt.closer {
+				t.Fatalf("isInstallerCloser(%q, %d) = %v, want %v", tt.exe, tt.parentPID, got, tt.closer)
+			}
+		})
+	}
+}

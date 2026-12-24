@@ -93,7 +93,7 @@ func main() {
 		var quitOnce sync.Once
 		quitForInstaller := func(installer string) {
 			quitOnce.Do(func() {
-				logf.Info("installer detected; quitting instead of hiding to tray", "installer_process", installer)
+				logf.Info("installer closing app; quitting instead of hiding to tray", "installer_process", installer)
 				mygo.App.Quit()
 			})
 		}
@@ -104,7 +104,7 @@ func main() {
 				win.OnClose(func(e *mygo.CloseEvent) {
 					// beta.14 reports quit-driven closes directly, so a normal
 					// close hides to the tray while an app quit can proceed.
-					installer := app.InstallerProcess()
+					installer := app.InstallerClosingProcess()
 					logf.Debug("close requested", "quitting", e.Quitting, "installer_process", installer)
 					if e.Quitting {
 						return
@@ -141,12 +141,12 @@ func main() {
 		}
 
 		// CloseMainWindow() does not deliver WM_CLOSE while the window is
-		// hidden in the tray, so watch for the installer process directly too.
+		// hidden in the tray, so watch for the installer's close-app helper.
 		go func() {
 			ticker := time.NewTicker(400 * time.Millisecond)
 			defer ticker.Stop()
 			for range ticker.C {
-				if installer := app.InstallerProcess(); installer != "" {
+				if installer := app.InstallerClosingProcess(); installer != "" {
 					quitForInstaller(installer)
 					return
 				}
