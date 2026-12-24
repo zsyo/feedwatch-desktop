@@ -46,6 +46,18 @@ func PermanentError(err error) int {
 	return 0
 }
 
+// RedirectContentError reports that following a 3xx redirect did not yield a
+// usable feed, for example when the server redirected to an HTML page.
+type RedirectContentError struct {
+	Err error
+}
+
+func (e *RedirectContentError) Error() string {
+	return fmt.Sprintf("redirected feed content is invalid: %v", e.Err)
+}
+
+func (e *RedirectContentError) Unwrap() error { return e.Err }
+
 // Source returns every entry currently visible in the feed window (before
 // filtering). The watcher performs the diff against the persisted seen IDs.
 type Source interface {

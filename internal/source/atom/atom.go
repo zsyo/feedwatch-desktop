@@ -187,6 +187,9 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return zero, false, 0, ctxErr
 		}
+		if strings.Contains(err.Error(), "stopped after ") && strings.Contains(err.Error(), "redirects") {
+			return zero, false, 0, &source.RedirectContentError{Err: err}
+		}
 		return zero, true, 0, fmt.Errorf("atom: GET %s: %w", s.url, err)
 	}
 	defer resp.Body.Close()
@@ -211,6 +214,13 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 	}
 	releases, err := parseFeed(body, s.name, s.policy)
 	if err != nil {
+		// http.Client follows 3xx responses automatically, so a redirect to an
+		// HTML page arrives here as a 200 with a non-feed body. Report it as a
+		// redirect error when the final URL differs from the configured one.
+		if resp.Request != nil && resp.Request.URL != nil && req.URL != nil &&
+			resp.Request.URL.String() != req.URL.String() {
+			return zero, false, 0, &source.RedirectContentError{Err: err}
+		}
 		return zero, false, 0, err
 	}
 	s.log.Debug("atom feed fetched", "feed", s.name, "entries", len(releases))

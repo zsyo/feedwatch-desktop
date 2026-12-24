@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"fmt"
-	"net/http"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -29,7 +27,7 @@ func repoListItem(
 	onSelect func(string),
 	lastChecked *ui.Signal[map[string]time.Time],
 	unreadFeeds *ui.Signal[map[string]bool],
-	feedErrors *ui.Signal[map[string]int],
+	feedErrors *ui.Signal[map[string]domain.FeedError],
 ) {
 	ui.Column().Style(s.Of(
 		repoItemStyle,
@@ -48,7 +46,7 @@ func repoListItem(
 			ui.Show(func() bool { return unreadFeeds.Get()[r.Name] }, func() {
 				ui.Text("新").Style(newBadgeStyle)
 			})
-			ui.Show(func() bool { return feedErrors.Get()[r.Name] != 0 }, func() {
+			ui.Show(func() bool { return feedErrors.Get()[r.Name].Kind != "" }, func() {
 				errorBadge(feedErrors.Get()[r.Name])
 			})
 			if !r.Enabled {
@@ -63,6 +61,12 @@ func repoListItem(
 			))
 			ui.Box().Style(s.Grow(1))
 			ui.Text(func() string {
+				if err := feedErrors.Get()[r.Name]; err.Kind != "" {
+					if err.At.IsZero() {
+						return "检查失败"
+					}
+					return "检查失败 " + err.At.Local().Format("01-02 15:04")
+				}
 				t := lastChecked.Get()[r.Name]
 				if t.IsZero() {
 					return "未检查"
@@ -119,24 +123,44 @@ func typeLabel(t string) string {
 	return "GitHub"
 }
 
-// errorBadgeLabel names a permanent HTTP status for the red subscription badge.
-func errorBadgeLabel(code int) string {
-	switch code {
-	case http.StatusNotFound:
+func errorBadgeLabel(kind string) string {
+	switch kind {
+	case domain.FeedErrorNotFound:
 		return "源不存在"
-	case http.StatusGone:
+	case domain.FeedErrorGone:
 		return "源已删除"
-	case http.StatusUnavailableForLegalReasons:
+	case domain.FeedErrorDMCA:
 		return "DMCA"
+	case domain.FeedErrorRedirect:
+		return "重定向错误"
 	default:
 		return "不可访问"
 	}
 }
 
-// errorBadge renders the red badge for a feed that is permanently unreachable.
-func errorBadge(code int) ui.Element {
-	label := errorBadgeLabel(code)
-	return ui.Row().Tooltip(fmt.Sprintf("HTTP %d：%s，已自动跳过请求", code, label)).
+func errorBadgeDescription(kind string) string {
+	switch kind {
+	case domain.FeedErrorNotFound:
+		return "源不存在，已自动跳过请求"
+	case domain.FeedErrorGone:
+		return "源已删除，已自动跳过请求"
+	case domain.FeedErrorDMCA:
+		return "DMCA 下架，已自动跳过请求"
+	case domain.FeedErrorRedirect:
+		return "重定向后的地址不是 Atom/RSS 格式，下一轮会重试"
+	default:
+		return "订阅源访问异常"
+	}
+}
+
+// errorBadge renders the red badge for a feed with a current fetch error.
+func errorBadge(err domain.FeedError) ui.Element {
+	label := errorBadgeLabel(err.Kind)
+	tip := errorBadgeDescription(err.Kind)
+	if !err.At.IsZero() {
+		tip += " · 最近失败 " + err.At.Local().Format("01-02 15:04")
+	}
+	return ui.Row().Tooltip(tip).
 		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
 		Children(func() {
 			ui.Text(label).Style(errorBadgeStyle)

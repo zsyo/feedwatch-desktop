@@ -741,6 +741,12 @@ func TestPermanentHTTPErrorSkipsFuturePolls(t *testing.T) {
 			if got := st.state.Feeds["a/b"].UnavailableCode; got != code {
 				t.Fatalf("UnavailableCode = %d, want %d", got, code)
 			}
+			if got := st.state.Feeds["a/b"].ErrorKind; got != domain.FeedErrorKindForStatus(code) {
+				t.Errorf("ErrorKind = %q, want %q", got, domain.FeedErrorKindForStatus(code))
+			}
+			if !st.state.Feeds["a/b"].ErrorAt.Equal(fixedNow) {
+				t.Errorf("ErrorAt = %v, want %v", st.state.Feeds["a/b"].ErrorAt, fixedNow)
+			}
 			if src.idx != 1 {
 				t.Fatalf("expected 1 fetch, got %d", src.idx)
 			}
@@ -862,5 +868,63 @@ func TestFeedURLChangeInheritsSeenAndReadState(t *testing.T) {
 	}
 	if len(n.notes) != 1 || len(n.notes[0].Items) != 1 || n.notes[0].Items[0].Version != "v1.3.0" {
 		t.Fatalf("only genuinely new releases should be notified: %+v", n.notes)
+	}
+}
+
+func TestRedirectErrorShowsBadgeAndRetriesNextCycle(t *testing.T) {
+	src := &countingErrSource{err: &source.RedirectContentError{
+		Err: errors.New("atom: unsupported feed root <html>"),
+	}}
+	st := existingStore("id-old")
+	before := st.state.Feeds["golang/go"].LastChecked
+	w := newWatcher(st, &recordingNotifier{}, "digest", FeedTask{Name: "golang/go", Source: src})
+
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatalf("first RunOnce: %v", err)
+	}
+	fs := st.state.Feeds["golang/go"]
+	if fs.ErrorKind != domain.FeedErrorRedirect {
+		t.Fatalf("ErrorKind = %q, want %q", fs.ErrorKind, domain.FeedErrorRedirect)
+	}
+	if !fs.ErrorAt.Equal(fixedNow) {
+		t.Errorf("ErrorAt = %v, want %v", fs.ErrorAt, fixedNow)
+	}
+	if fs.UnavailableCode != 0 {
+		t.Errorf("redirect error must not permanently skip the feed, got %d", fs.UnavailableCode)
+	}
+	if !fs.LastChecked.Equal(before) {
+		t.Errorf("failed check must not rewrite LastChecked: %v -> %v", before, fs.LastChecked)
+	}
+
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatalf("second RunOnce: %v", err)
+	}
+	if src.calls != 2 {
+		t.Errorf("redirect error must be retried, got %d fetches", src.calls)
+	}
+}
+
+func TestRedirectErrorClearedOnRecovery(t *testing.T) {
+	src := &fakeSource{steps: []step{
+		{err: &source.RedirectContentError{Err: errors.New("atom: unsupported feed root <html>")}},
+		{result: res(rel("id-1", "v1.0.0", fixedNow))},
+	}}
+	st := existingStore()
+	w := newWatcher(st, &recordingNotifier{}, "digest", FeedTask{Name: "golang/go", Source: src})
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatalf("first RunOnce: %v", err)
+	}
+	if st.state.Feeds["golang/go"].ErrorKind != domain.FeedErrorRedirect {
+		t.Fatal("first cycle should record the redirect error")
+	}
+	if err := w.RunOnce(context.Background()); err != nil {
+		t.Fatalf("second RunOnce: %v", err)
+	}
+	fs := st.state.Feeds["golang/go"]
+	if fs.ErrorKind != "" || !fs.ErrorAt.IsZero() {
+		t.Fatalf("error state was not cleared on recovery: kind=%q at=%v", fs.ErrorKind, fs.ErrorAt)
+	}
+	if !fs.LastChecked.Equal(fixedNow) {
+		t.Errorf("LastChecked = %v, want %v", fs.LastChecked, fixedNow)
 	}
 }

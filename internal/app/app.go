@@ -219,7 +219,19 @@ func (a *App) FeedSnapshot(name string) domain.FeedSnapshot {
 		LastVersion: fs.LastVersion,
 		Releases:    append([]domain.Release(nil), fs.Releases...),
 		UnreadIDs:   unread,
+		Error:       feedErrorFor(fs),
 	}
+}
+
+func feedErrorFor(fs *domain.FeedState) domain.FeedError {
+	if fs == nil {
+		return domain.FeedError{}
+	}
+	kind := fs.ErrorKind
+	if kind == "" {
+		kind = domain.FeedErrorKindForStatus(fs.UnavailableCode)
+	}
+	return domain.FeedError{Kind: kind, At: fs.ErrorAt}
 }
 
 // UnreadFeeds reports which feeds currently have at least one unread release.
@@ -339,9 +351,9 @@ func (a *App) LastCheckedTimes() map[string]time.Time {
 	return out
 }
 
-// FeedErrors returns the permanent HTTP status code recorded for each
-// unreachable feed, used by the UI to show error badges.
-func (a *App) FeedErrors() map[string]int {
+// FeedErrors returns the current fetch error of each feed, used by the UI to
+// show error badges and the latest failure time.
+func (a *App) FeedErrors() map[string]domain.FeedError {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	state, err := a.st.Load(ctx)
@@ -351,10 +363,10 @@ func (a *App) FeedErrors() map[string]int {
 		}
 		return nil
 	}
-	out := make(map[string]int)
+	out := make(map[string]domain.FeedError)
 	for name, fs := range state.Feeds {
-		if fs != nil && fs.UnavailableCode != 0 {
-			out[name] = fs.UnavailableCode
+		if err := feedErrorFor(fs); err.Kind != "" {
+			out[name] = err
 		}
 	}
 	return out

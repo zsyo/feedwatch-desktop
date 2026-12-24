@@ -95,7 +95,8 @@ type outcome struct {
 	stable          []domain.Release
 	notModified     bool
 	err             error
-	unavailableCode int // permanent HTTP status (404, 410, 451)
+	unavailableCode int    // permanent HTTP status (404, 410, 451)
+	errorKind       string // visible error badge kind (redirect, etc.)
 }
 
 // RunOnce executes exactly one poll cycle. It is the entry point for -once and
@@ -218,7 +219,13 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 		if code != 0 {
 			w.log.Warn("feed permanently unavailable; skipping future polls",
 				"feed", t.Name, "status", code, "err", err)
-			return outcome{name: t.Name, err: err, unavailableCode: code}
+			return outcome{name: t.Name, err: err, unavailableCode: code,
+				errorKind: domain.FeedErrorKindForStatus(code)}
+		}
+		if _, ok := errors.AsType[*source.RedirectContentError](err); ok {
+			w.log.Warn("feed redirected to non-feed content",
+				"feed", t.Name, "err", err)
+			return outcome{name: t.Name, err: err, errorKind: domain.FeedErrorRedirect}
 		}
 		w.log.Error("feed fetch failed; skipping this feed for this cycle",
 			"feed", t.Name, "err", err)
@@ -251,7 +258,7 @@ func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) o
 // does NOT apply here: the baseline is always one summary.
 func (w *Watcher) baseline(ctx context.Context, state *domain.SeenState, outs []outcome, now time.Time) error {
 	for _, o := range outs {
-		if o.err != nil && o.unavailableCode == 0 {
+		if o.err != nil && o.unavailableCode == 0 && o.errorKind == "" {
 			w.log.Warn("baseline postponed because a feed failed", "feed", o.name, "err", o.err)
 			return nil
 		}
@@ -400,8 +407,16 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 		if o.unavailableCode != 0 {
 			fs := state.EnsureFeed(o.name)
 			fs.UnavailableCode = o.unavailableCode
+			fs.ErrorKind = domain.FeedErrorKindForStatus(o.unavailableCode)
+			fs.ErrorAt = now
 			fs.ETag = ""
 			fs.LastModified = ""
+			continue
+		}
+		if o.errorKind != "" {
+			fs := state.EnsureFeed(o.name)
+			fs.ErrorKind = o.errorKind
+			fs.ErrorAt = now
 			continue
 		}
 		if o.err != nil {
@@ -412,6 +427,8 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 		}
 		fs := state.EnsureFeed(o.name)
 		fs.UnavailableCode = 0
+		fs.ErrorKind = ""
+		fs.ErrorAt = time.Time{}
 		fs.LastChecked = now
 		if o.notModified {
 			// 304: never rewrite SeenIDs or validators.

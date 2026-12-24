@@ -2,7 +2,10 @@
 // source, notifier and store. It must not import any other internal package.
 package domain
 
-import "time"
+import (
+	"net/http"
+	"time"
+)
 
 // SchemaVersion allows the state file format to evolve without breaking
 // existing deployments. Version 2 invalidates cached validators once after
@@ -66,6 +69,38 @@ type FeedState struct {
 	// UnavailableCode records a permanent HTTP status (404, 410, 451) that
 	// made the feed unreachable. Non-zero means subsequent polls skip it.
 	UnavailableCode int `json:"unavailable_code,omitempty"`
+	// ErrorKind and ErrorAt record the most recent visible fetch error for
+	// the UI badge. They are cleared on the next successful fetch or 304.
+	ErrorKind string    `json:"error_kind,omitempty"`
+	ErrorAt   time.Time `json:"error_at,omitzero"`
+}
+
+// Feed error kinds shown as red badges in the UI.
+const (
+	FeedErrorNotFound = "not_found"
+	FeedErrorGone     = "gone"
+	FeedErrorDMCA     = "dmca"
+	FeedErrorRedirect = "redirect"
+)
+
+// FeedError is the UI-facing summary of a subscription's current fetch error.
+type FeedError struct {
+	Kind string
+	At   time.Time
+}
+
+// FeedErrorKindForStatus maps a permanent HTTP status to its badge kind.
+func FeedErrorKindForStatus(code int) string {
+	switch code {
+	case http.StatusNotFound:
+		return FeedErrorNotFound
+	case http.StatusGone:
+		return FeedErrorGone
+	case http.StatusUnavailableForLegalReasons:
+		return FeedErrorDMCA
+	default:
+		return ""
+	}
 }
 
 // FeedSnapshot is a read-only view of one feed's latest poll for the UI.
@@ -74,6 +109,7 @@ type FeedSnapshot struct {
 	LastVersion string
 	Releases    []Release
 	UnreadIDs   map[string]bool
+	Error       FeedError
 }
 
 // SeenState is the whole persisted state, keyed by feed name.

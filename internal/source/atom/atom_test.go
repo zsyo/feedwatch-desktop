@@ -146,6 +146,47 @@ func TestFetch429WithZeroRetryAfter(t *testing.T) {
 	}
 }
 
+func TestFetchRedirectToNonFeedContent(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path == "/landing" {
+			_, _ = io.WriteString(w, "<html><body>not a feed</body></html>")
+			return
+		}
+		http.Redirect(w, r, "/landing", http.StatusFound)
+	}))
+	s := testSource(t, srv, nil)
+	_, err := s.Fetch(context.Background(), source.Cursor{})
+	if err == nil {
+		t.Fatal("redirect to HTML must fail")
+	}
+	if _, ok := errors.AsType[*source.RedirectContentError](err); !ok {
+		t.Fatalf("want RedirectContentError, got %v", err)
+	}
+	if calls.Load() != 2 {
+		t.Errorf("want 2 requests (302 + landing), got %d", calls.Load())
+	}
+}
+
+func TestFetchRedirectToValidFeedSucceeds(t *testing.T) {
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/feed" {
+			_, _ = io.WriteString(w, atomBody)
+			return
+		}
+		http.Redirect(w, r, "/feed", http.StatusMovedPermanently)
+	}))
+	s := testSource(t, srv, nil)
+	res, err := s.Fetch(context.Background(), source.Cursor{})
+	if err != nil {
+		t.Fatalf("valid redirected feed should succeed: %v", err)
+	}
+	if len(res.Releases) != 1 {
+		t.Fatalf("want 1 release, got %d", len(res.Releases))
+	}
+}
+
 func TestFetchNonRetryableStatusAndBadBody(t *testing.T) {
 	for _, code := range []int{http.StatusNotFound, http.StatusGone, http.StatusUnavailableForLegalReasons} {
 		t.Run(fmt.Sprintf("%d is not retried", code), func(t *testing.T) {

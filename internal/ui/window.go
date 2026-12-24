@@ -49,7 +49,7 @@ type Controller interface {
 	LatestReleaseTimes() map[string]time.Time
 	LastCheckedTimes() map[string]time.Time
 	UnreadFeeds() map[string]bool
-	FeedErrors() map[string]int
+	FeedErrors() map[string]domain.FeedError
 	OnUpdate(fn func())
 }
 
@@ -399,7 +399,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 		unreadFeeds := ui.NewSignalFunc(ctrl.UnreadFeeds(), func(a, b map[string]bool) bool {
 			return reflect.DeepEqual(a, b)
 		})
-		feedErrors := ui.NewSignalFunc(ctrl.FeedErrors(), func(a, b map[string]int) bool {
+		feedErrors := ui.NewSignalFunc(ctrl.FeedErrors(), func(a, b map[string]domain.FeedError) bool {
 			return reflect.DeepEqual(a, b)
 		})
 		filter := ui.NewSignal("")
@@ -828,7 +828,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 									))
 									ui.Row().Style(s.Of(s.Height(28), s.Gap(6), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
 										ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
-										ui.Show(func() bool { return feedErrors.Get()[selected.Get()] != 0 }, func() {
+										ui.Show(func() bool { return feedErrors.Get()[selected.Get()].Kind != "" }, func() {
 											errorBadge(feedErrors.Get()[selected.Get()])
 										})
 									})
@@ -841,9 +841,16 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 									if !repo.UpdatedAt.IsZero() {
 										parts = append(parts, "订阅时间: "+repo.UpdatedAt.Local().Format("2006-01-02 15:04"))
 									}
-									if snap.LastChecked.IsZero() {
+									switch {
+									case snap.Error.Kind != "":
+										if snap.Error.At.IsZero() {
+											parts = append(parts, "最近检查失败")
+										} else {
+											parts = append(parts, "最近检查失败: "+snap.Error.At.Local().Format("2006-01-02 15:04"))
+										}
+									case snap.LastChecked.IsZero():
 										parts = append(parts, "尚未检查")
-									} else {
+									default:
 										checked := "最近检查: " + snap.LastChecked.Local().Format("2006-01-02 15:04")
 										if snap.LastVersion != "" {
 											checked += " · 最新版本: " + snap.LastVersion

@@ -280,7 +280,11 @@ func TestUnavailableCodeRoundTripAndInvalidate(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	state := domain.NewSeenState()
-	state.EnsureFeed("a/b").UnavailableCode = http.StatusUnavailableForLegalReasons
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	fs := state.EnsureFeed("a/b")
+	fs.UnavailableCode = http.StatusUnavailableForLegalReasons
+	fs.ErrorKind = domain.FeedErrorDMCA
+	fs.ErrorAt = now
 	if err := s.Save(ctx, state); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -291,6 +295,9 @@ func TestUnavailableCodeRoundTripAndInvalidate(t *testing.T) {
 	if code := got.Feeds["a/b"].UnavailableCode; code != http.StatusUnavailableForLegalReasons {
 		t.Fatalf("UnavailableCode = %d, want 451", code)
 	}
+	if got.Feeds["a/b"].ErrorKind != domain.FeedErrorDMCA || !got.Feeds["a/b"].ErrorAt.Equal(now) {
+		t.Fatalf("error state mismatch: %+v", got.Feeds["a/b"])
+	}
 	if err := s.InvalidateFeed(ctx, "a/b"); err != nil {
 		t.Fatalf("InvalidateFeed: %v", err)
 	}
@@ -300,6 +307,9 @@ func TestUnavailableCodeRoundTripAndInvalidate(t *testing.T) {
 	}
 	if code := got.Feeds["a/b"].UnavailableCode; code != 0 {
 		t.Fatalf("UnavailableCode after invalidate = %d, want 0", code)
+	}
+	if got.Feeds["a/b"].ErrorKind != "" || !got.Feeds["a/b"].ErrorAt.IsZero() {
+		t.Fatalf("error state was not cleared by invalidate: %+v", got.Feeds["a/b"])
 	}
 }
 
