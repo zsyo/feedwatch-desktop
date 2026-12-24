@@ -5,22 +5,23 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-func installerRunning() bool {
+func installerProcess() string {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return false
+		return ""
 	}
 	defer windows.CloseHandle(snap)
 
 	var entry windows.ProcessEntry32
 	entry.Size = uint32(unsafe.Sizeof(entry))
 	if err := windows.Process32First(snap, &entry); err != nil {
-		return false
+		return ""
 	}
 	exe, err := os.Executable()
 	appDir := ""
@@ -29,13 +30,21 @@ func installerRunning() bool {
 	}
 	for {
 		name := windows.UTF16ToString(entry.ExeFile[:])
-		if isInstallerProcess(name, processImagePath(entry.ProcessID), appDir) {
-			return true
+		if isInstallerProcess(name, installerCandidatePath(name, entry.ProcessID), appDir) {
+			return name
 		}
 		if err := windows.Process32Next(snap, &entry); err != nil {
-			return false
+			return ""
 		}
 	}
+}
+
+func installerCandidatePath(name string, pid uint32) string {
+	lower := strings.ToLower(name)
+	if !strings.HasPrefix(lower, "unins") || !strings.HasSuffix(lower, ".exe") {
+		return ""
+	}
+	return processImagePath(pid)
 }
 
 func processImagePath(pid uint32) string {

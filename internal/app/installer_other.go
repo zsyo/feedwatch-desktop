@@ -2,4 +2,4 @@
 
 package app
 
-func installerRunning() bool { return false }
+func installerProcess() string { return "" }

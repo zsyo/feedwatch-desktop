@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -89,6 +90,13 @@ func main() {
 		}
 
 		var win *desktopui.MainWindow
+		var quitOnce sync.Once
+		quitForInstaller := func(installer string) {
+			quitOnce.Do(func() {
+				logf.Info("installer detected; quitting instead of hiding to tray", "installer_process", installer)
+				mygo.App.Quit()
+			})
+		}
 
 		showWindow = func() {
 			if win == nil || win.IsDestroyed() {
@@ -96,13 +104,14 @@ func main() {
 				win.OnClose(func(e *mygo.CloseEvent) {
 					// beta.14 reports quit-driven closes directly, so a normal
 					// close hides to the tray while an app quit can proceed.
+					installer := app.InstallerProcess()
+					logf.Debug("close requested", "quitting", e.Quitting, "installer_process", installer)
 					if e.Quitting {
 						return
 					}
 					e.PreventDefault()
-					if app.InstallerRunning() {
-						logf.Info("installer detected; quitting instead of hiding to tray")
-						mygo.App.Quit()
+					if installer != "" {
+						quitForInstaller(installer)
 						return
 					}
 					win.Hide()
@@ -130,6 +139,19 @@ func main() {
 			tray.SetUnread(a.HasUnread())
 			a.OnUnreadChange(func() { tray.SetUnread(a.HasUnread()) })
 		}
+
+		// CloseMainWindow() does not deliver WM_CLOSE while the window is
+		// hidden in the tray, so watch for the installer process directly too.
+		go func() {
+			ticker := time.NewTicker(400 * time.Millisecond)
+			defer ticker.Stop()
+			for range ticker.C {
+				if installer := app.InstallerProcess(); installer != "" {
+					quitForInstaller(installer)
+					return
+				}
+			}
+		}()
 
 		// A launch caused by the login item starts in the tray without showing
 		// the main window; manual launches still open it.

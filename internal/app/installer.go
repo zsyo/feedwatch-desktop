@@ -7,12 +7,16 @@ import (
 
 const installerPrefix = "feedwatch-setup"
 
+// InstallerProcess returns the name of a running NSIS installer or uninstaller
+// for this app, or "" when none is running. The installer asks running
+// processes to close before replacing files, but CloseMainWindow() does not
+// deliver WM_CLOSE to a window hidden in the tray; detecting the process lets
+// the app quit on its own in that case too.
+func InstallerProcess() string { return installerProcess() }
+
 // InstallerRunning reports whether an NSIS installer or uninstaller for this
-// app is currently running. The installer sends WM_CLOSE (CloseEvent.Quitting
-// is false) before replacing files; in that case the app must quit instead of
-// hiding to the tray so the installer does not wait for its timeout and kill
-// the process.
-func InstallerRunning() bool { return installerRunning() }
+// app is currently running.
+func InstallerRunning() bool { return InstallerProcess() != "" }
 
 // isInstallerProcess checks whether a process is this app's installer or an
 // uninstaller located in the app directory.
