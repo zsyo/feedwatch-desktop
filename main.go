@@ -96,10 +96,16 @@ func main() {
 				win.OnClose(func(e *mygo.CloseEvent) {
 					// beta.14 reports quit-driven closes directly, so a normal
 					// close hides to the tray while an app quit can proceed.
-					if !e.Quitting {
-						e.PreventDefault()
-						win.Hide()
+					if e.Quitting {
+						return
 					}
+					e.PreventDefault()
+					if app.InstallerRunning() {
+						logf.Info("installer detected; quitting instead of hiding to tray")
+						mygo.App.Quit()
+						return
+					}
+					win.Hide()
 				})
 			}
 			win.Restore()
