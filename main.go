@@ -111,6 +111,8 @@ func main() {
 						return
 					}
 					e.PreventDefault()
+					// The first MYGO_APP_CHECK run never sends WM_CLOSE, so a
+					// close with a helper present is the confirmed second run.
 					if installer != "" {
 						quitForInstaller(installer)
 						return
@@ -143,9 +145,9 @@ func main() {
 
 		// mygo's installer runs close-app.ps1 twice: first with MYGO_APP_CHECK=1
 		// to decide whether to ask the user, then after they confirm. Quitting
-		// during the first run would skip the confirmation dialog. Only quit
-		// when the helper appears again after the check, or when a long-lived
-		// helper shows the first check was missed.
+		// during the first run would skip the confirmation dialog; its duration
+		// depends on how long Get-CimInstance takes, so do not use a timeout to
+		// guess when it ended. Wait for the helper to disappear and reappear.
 		go func() {
 			ticker := time.NewTicker(150 * time.Millisecond)
 			defer ticker.Stop()
@@ -155,23 +157,18 @@ func main() {
 				checkDone
 			)
 			phase := waiting
-			var checkingAt time.Time
 			for range ticker.C {
 				installer := app.InstallerClosingProcess()
 				switch phase {
 				case waiting:
 					if installer != "" {
 						phase = checking
-						checkingAt = time.Now()
 						logf.Debug("installer check started", "installer_process", installer)
 					}
 				case checking:
 					if installer == "" {
 						phase = checkDone
 						logf.Debug("installer check finished; waiting for confirmation")
-					} else if time.Since(checkingAt) > 2*time.Second {
-						quitForInstaller(installer)
-						return
 					}
 				case checkDone:
 					if installer != "" {
