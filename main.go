@@ -83,6 +83,7 @@ func main() {
 		log.Fatalf("feedwatch: init app: %v", err)
 	}
 	a.SetLogManager(logger)
+	mygo.App.SetWindowStateStore(st)
 
 	mygo.App.WhenReady(func() {
 		// The icon font must be registered before any view renders glyphs.
