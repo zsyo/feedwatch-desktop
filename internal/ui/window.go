@@ -1139,6 +1139,7 @@ func NewMainWindow(ctrl Controller, cfg config.Config) *MainWindow {
 		Height:    640,
 		MinWidth:  720,
 		MinHeight: 500,
+		StateKey:  "main",
 		Vibrancy:  mygo.VibrancySidebar,
 		Content:   ui.View(newMainView(ctrl, cfg, nav)),
 	})
