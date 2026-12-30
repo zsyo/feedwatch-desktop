@@ -59,108 +59,6 @@ const (
 	pageSettings = "settings"
 )
 
-// Shared style bundles give the whole app a consistent, modern look. Palette
-// tokens make both themes work without per-widget branching.
-var (
-	pageStyle = s.Of(
-		s.Width(s.Fill), s.Height(s.Fill),
-		s.Background(s.Palette.Background),
-	)
-
-	contentStyle = s.Of(
-		s.Width(s.Fill), s.Grow(1),
-		s.Padding(24), s.Gap(20),
-	)
-
-	sidebarStyle = s.Of(
-		s.Width(56), s.NoShrink(true), s.Height(s.Fill),
-		s.Padding(8, 6), s.Gap(6), s.Align(s.Center),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-	)
-
-	navItemStyle = s.Of(
-		s.Width(40), s.Height(40), s.Radius(10),
-		s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-
-	cardStyle = s.Of(
-		s.Width(s.Fill),
-		s.Padding(20),
-		s.Gap(14),
-		s.Radius(14),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.05)}),
-	)
-
-	headlineStyle = s.Of(s.FontSize(24), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
-	subStyle      = s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
-	sectionStyle  = s.Of(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text))
-
-	badgeStyle = s.Of(
-		s.Padding(2, 8), s.Radius(999),
-		s.FontSize(11), s.FontWeight(s.Medium),
-		s.Background(s.Palette.Selection),
-		s.TextColor(s.Palette.Accent),
-	)
-
-	newBadgeStyle = s.Of(
-		s.Padding(2, 7), s.Radius(999),
-		s.FontSize(11), s.FontWeight(s.Semibold),
-		s.Background(s.Palette.Accent),
-		s.TextColor(s.Palette.Background),
-	)
-
-	errorBadgeStyle = s.Of(
-		s.Padding(2, 7), s.Radius(999),
-		s.FontSize(11), s.FontWeight(s.Semibold),
-		s.Background(s.LightDark(s.RGBA(220, 38, 38, 0.14), s.RGBA(239, 68, 68, 0.20))),
-		s.TextColor(s.Palette.Danger),
-	)
-
-	subsListStyle = s.Of(
-		s.Width(248), s.NoShrink(true), s.Height(s.Fill),
-		s.Padding(12), s.Gap(10),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-	)
-
-	repoItemStyle = s.Of(
-		s.Width(s.Fill), s.Padding(10), s.Gap(4), s.Radius(10),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-
-	iconBtnStyle = s.Of(
-		s.Width(28), s.Height(28), s.Radius(8),
-		s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-
-	releaseRowStyle = s.Of(
-		s.Width(s.Fill), s.Gap(12), s.Align(s.Center),
-		s.Padding(12, 14), s.Radius(10),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-
-	sortOptionStyle = s.Of(
-		s.Width(s.Fill), s.Padding(6, 8), s.Radius(6),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-
-	primaryBtn = s.Of(s.Radius(8))
-
-	settingsSelectStyle   = s.Of(s.Width(180))
-	settingsInputRowStyle = s.Of(s.Width(360), s.NoShrink(true), s.Gap(8), s.Align(s.Center))
-)
-
 var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
 
 // intervalName renders a stored duration as a Chinese label. Matching the
@@ -275,11 +173,16 @@ func logLevelName(v string) string {
 	}
 }
 
-// navItem is one clickable sidebar icon. The chosen item is highlighted via a
-// dynamic style that follows the page signal; hovering shows its label as a
-// tooltip to the right.
-func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
+// navItem is one clickable sidebar entry. The chosen item is highlighted with
+// a soft accent surface and accent foreground that follow the page signal.
+func navItem(page *ui.Signal[string], id string, icon func() *ui.SVG, label string) {
 	selected := func() bool { return page.Get() == id }
+	accent := func() s.Color {
+		if selected() {
+			return s.Palette.Accent
+		}
+		return s.Palette.TextMuted
+	}
 	ui.Row().Style(s.Of(
 		navItemStyle,
 		s.Dynamic(func() s.Attr {
@@ -288,32 +191,27 @@ func navItem(page *ui.Signal[string], id string, glyph rune, label string) {
 			}
 			return s.Background(s.Palette.Selection)
 		}),
-	)).Tooltip(label).
-		TooltipPlacement(ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 8}).
-		OnClick(func() { page.Set(id) }).Children(func() {
-		iconTextColor(glyph, 18, func() s.Color {
-			if selected() {
-				return s.Palette.Text
-			}
-			return s.Palette.TextMuted
-		})
+	)).OnClick(func() { page.Set(id) }).Children(func() {
+		ui.Icon(icon).Style(s.Size(18, 18), s.TextColor(accent))
+		ui.Text(label).Style(s.Of(
+			navLabelStyle,
+			s.Dynamic(func() s.Attr {
+				if !selected() {
+					return s.Attr{}
+				}
+				return s.TextColor(s.Palette.Accent)
+			}),
+		))
 	})
 }
 
-// contentThemes returns the light and dark window themes with the inactive
-// accent left unset: the accent keeps its color when the window loses focus,
-// so only the native title bar grays out, not the content. The inverse pair
-// is kept in-theme so toasts read as normal surface text.
-func contentThemes() (light, dark *ui.Theme) {
-	light = ui.LightTheme()
-	light.InactiveAccent = s.Color{}
-	light.Inverse = light.Surface
-	light.InverseText = light.Text
-	dark = ui.DarkTheme()
-	dark.InactiveAccent = s.Color{}
-	dark.Inverse = dark.Surface
-	dark.InverseText = dark.Text
-	return light, dark
+// sidebarQuickAction is a secondary sidebar action with the same geometry as
+// a navigation item, without a selected state.
+func sidebarQuickAction(icon func() *ui.SVG, label string, onClick func()) {
+	ui.Row().Style(navItemStyle).OnClick(onClick).Children(func() {
+		ui.Icon(icon).Style(s.Size(17, 17), s.TextColor(s.Palette.TextMuted))
+		ui.Text(label).Style(s.Of(navLabelStyle, s.TextColor(s.Palette.TextMuted)))
+	})
 }
 
 // mainNav forwards a feed selection request, possibly issued before the main
@@ -352,21 +250,39 @@ func (n *mainNav) bind(open func(string)) {
 // NewMainView builds the main window's view. The view runs once; signals keep
 // the pages reactive afterwards.
 func NewMainView(ctrl Controller, cfg config.Config) func() {
-	return newMainView(ctrl, cfg, nil)
+	return newMainView(ctrl, cfg, nil, nil)
 }
 
-func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
+func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Window) func() {
 	return func() {
 		ctx := ui.Current()
-		ctx.SetThemes(contentThemes())
+		ctx.SetThemes(appThemes())
 		ctx.SetTooltipStyle(s.Of(
 			s.Background(s.Palette.Surface),
 			s.TextColor(s.Palette.Text),
 			s.BorderWidth(1),
 			s.BorderColor(s.Palette.Border),
-			s.Radius(8),
+			s.Radius(10),
+			s.Shadow(s.BoxShadow{Y: 2, Blur: 8, Color: s.RGBA(0, 0, 0, 0.08)}),
 		))
+		vibrant := ctx.Vibrancy()
+		ctx.Root().Style(s.Dynamic(func() s.Attr {
+			if vibrant.Get() {
+				return s.Background(s.Transparent)
+			}
+			return s.Attr{}
+		}))
 		page := ui.NewSignal(pageSubs)
+		pageTitle := ui.NewMemo(func() string {
+			switch page.Get() {
+			case pageCatalog:
+				return "订阅中心"
+			case pageSettings:
+				return "设置中心"
+			default:
+				return "我的订阅"
+			}
+		})
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)
 		})
@@ -1043,27 +959,47 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav) func() {
 			})
 		}
 
-		ui.Row().Style(pageStyle).Children(func() {
-			// Sidebar: icon rail with hover tooltips.
-			ui.Column().Style(sidebarStyle).Children(func() {
-				ui.Row().Style(s.Of(s.Width(40), s.Height(40), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
-					iconText(iconGithub, 22, s.Palette.Accent)
-				})
-				navItem(page, pageSubs, iconCollection, "我的订阅")
-				navItem(page, pageCatalog, iconShop, "订阅中心")
-				ui.Box().Style(s.Grow(1))
-				navItem(page, pageSettings, iconGear, "设置中心")
-			})
-
-			// Content region
-			ui.Column().Style(s.Of(s.Grow(1), s.Height(s.Fill))).Children(func() {
-				ui.Show(func() bool { return page.Get() == pageSubs }, subsPage)
-				ui.Show(func() bool { return page.Get() == pageCatalog }, func() {
-					ui.ScrollView().Style(pageStyle).Children(func() {
-						catalogView(ctrl, repos, categories)
+		ui.Column().Style(rootStyle).Children(func() {
+			customTitleBar(win, pageTitle.Get)
+			ui.Row().Style(s.Of(s.Grow(1), s.Height(s.Fill))).Children(func() {
+				// Sidebar: brand, navigation and quick actions.
+				ui.Column().Style(sidebarStyle).Children(func() {
+					ui.Row().Style(sidebarBrandStyle).Children(func() {
+						ui.Row().Style(s.Of(
+							s.Width(34), s.Height(34), s.Radius(10), s.NoShrink(true),
+							s.Align(s.Center), s.Justify(s.Center),
+							s.Background(s.Palette.Selection),
+						)).Children(func() {
+							ui.Icon(svgBrand).Style(s.Size(20, 20), s.TextColor(s.Palette.Accent))
+						})
+						ui.Column().Style(s.Gap(1)).Children(func() {
+							ui.Text("FeedWatch").Style(s.Of(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
+							ui.Text("发布订阅追踪").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
+						})
 					})
+					ui.Text("导航").Style(navSectionStyle)
+					navItem(page, pageSubs, func() *ui.SVG { return svgSubs }, "我的订阅")
+					navItem(page, pageCatalog, func() *ui.SVG { return svgCatalog }, "订阅中心")
+					ui.Box().Style(s.Grow(1))
+					ui.Text("快捷操作").Style(navSectionStyle)
+					sidebarQuickAction(func() *ui.SVG { return svgRefresh }, "立即检查", func() {
+						ctrl.CheckNow()
+						ui.Current().Toast("已开始检查")
+					})
+					navItem(page, pageSettings, func() *ui.SVG { return svgSettings }, "设置中心")
 				})
-				ui.Show(func() bool { return page.Get() == pageSettings }, settingsPage)
+				ui.Row().Style(s.Of(s.Width(1), s.Height(s.Fill), s.Background(s.Palette.Border)))
+
+				// Content region
+				ui.Column().Style(s.Of(s.Grow(1), s.Height(s.Fill))).Children(func() {
+					ui.Show(func() bool { return page.Get() == pageSubs }, subsPage)
+					ui.Show(func() bool { return page.Get() == pageCatalog }, func() {
+						ui.ScrollView().Style(pageStyle).Children(func() {
+							catalogView(ctrl, repos, categories)
+						})
+					})
+					ui.Show(func() bool { return page.Get() == pageSettings }, settingsPage)
+				})
 			})
 		})
 
@@ -1133,15 +1069,21 @@ type MainWindow struct {
 // NewMainWindow creates the application's main window.
 func NewMainWindow(ctrl Controller, cfg config.Config) *MainWindow {
 	nav := &mainNav{}
-	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:     "FeedWatch",
-		Width:     920,
-		Height:    640,
-		MinWidth:  720,
-		MinHeight: 500,
-		StateKey:  "main",
-		Vibrancy:  mygo.VibrancySidebar,
-		Content:   ui.View(newMainView(ctrl, cfg, nav)),
+	// The view runs once NewWindow returns, so it can capture win for the
+	// custom title bar's window controls.
+	var win *mygo.Window
+	win = mygo.NewWindow(mygo.WindowOptions{
+		Title:              "FeedWatch",
+		Width:              1060,
+		Height:             700,
+		MinWidth:           820,
+		MinHeight:          560,
+		StateKey:           "main",
+		TitleBarStyle:      mygo.TitleBarHidden,
+		HideWindowButtons:  true,
+		AutoHideMenuBar:    true,
+		Vibrancy:           mygo.VibrancySidebar,
+		Content:            ui.View(newMainView(ctrl, cfg, nav, win)),
 	})
 	if err := win.SetIcon(assets.WindowIcon()); err != nil {
 		log.Println("window icon:", err)
