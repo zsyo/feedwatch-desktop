@@ -134,6 +134,44 @@ func compareTime(a, b time.Time) int {
 	}
 }
 
+const (
+	defaultSortField = "updated" // name | sub | updated
+	defaultSortDir   = "desc"    // asc | desc
+)
+
+// sortRepos orders subscriptions with the same rules as the subscription list.
+func sortRepos(list []config.RepoConfig, field, dir string, latest map[string]time.Time) []config.RepoConfig {
+	out := append([]config.RepoConfig(nil), list...)
+	asc := dir == "asc"
+	switch field {
+	case "name":
+		slices.SortStableFunc(out, func(a, b config.RepoConfig) int {
+			c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+			if asc {
+				return c
+			}
+			return -c
+		})
+	case "sub":
+		slices.SortStableFunc(out, func(a, b config.RepoConfig) int {
+			c := compareTime(a.UpdatedAt, b.UpdatedAt)
+			if asc {
+				return c
+			}
+			return -c
+		})
+	default: // updated
+		slices.SortStableFunc(out, func(a, b config.RepoConfig) int {
+			c := compareTime(latest[a.Name], latest[b.Name])
+			if asc {
+				return c
+			}
+			return -c
+		})
+	}
+	return out
+}
+
 // sortOption renders one clickable choice inside the sort popover.
 func sortOption(label string, selected func() bool, onClick func()) {
 	ui.Row().Style(s.Of(
@@ -298,9 +336,10 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)
 		})
+		initialList := sortRepos(cfg.Repos, defaultSortField, defaultSortDir, ctrl.LatestReleaseTimes())
 		initialSelected := ""
-		if len(cfg.Repos) > 0 {
-			initialSelected = cfg.Repos[0].Name
+		if len(initialList) > 0 {
+			initialSelected = initialList[0].Name
 		}
 		initialEnabled := false
 		for _, r := range cfg.Repos {
@@ -331,8 +370,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			return reflect.DeepEqual(a, b)
 		})
 		filter := ui.NewSignal("")
-		sortField := ui.NewSignal("updated") // name | sub | updated
-		sortDir := ui.NewSignal("desc")      // asc | desc
+		sortField := ui.NewSignal(defaultSortField)
+		sortDir := ui.NewSignal(defaultSortDir)
 		sortOpen := ui.NewSignal(false)
 		enabled := ui.NewSignal(initialEnabled)
 		openAtLogin := ui.NewSignal(ctrl.OpenAtLogin())
@@ -539,35 +578,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 						!strings.Contains(strings.ToLower(typeLabel(r.Type)), needle)
 				})
 			}
-			latest := latestTimes.Get()
-			asc := sortDir.Get() == "asc"
-			switch sortField.Get() {
-			case "name":
-				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
-					if asc {
-						return c
-					}
-					return -c
-				})
-			case "sub":
-				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					c := compareTime(a.UpdatedAt, b.UpdatedAt)
-					if asc {
-						return c
-					}
-					return -c
-				})
-			default: // updated
-				slices.SortStableFunc(list, func(a, b config.RepoConfig) int {
-					c := compareTime(latest[a.Name], latest[b.Name])
-					if asc {
-						return c
-					}
-					return -c
-				})
-			}
-			return list
+			return sortRepos(list, sortField.Get(), sortDir.Get(), latestTimes.Get())
 		}, func(a, b []config.RepoConfig) bool {
 			return reflect.DeepEqual(a, b)
 		})
