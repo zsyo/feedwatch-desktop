@@ -144,13 +144,18 @@ func catalogRow(
 			})
 		}
 
-		ui.Show(func() bool { return subscribed(p.URL) }, func() {
-			ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center), s.Padding(6, 10))).Children(func() {
-				ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
-				ui.Text("已订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
+		ui.Row().Style(s.Of(
+			s.Width(80), s.NoShrink(true),
+			s.Align(s.Center), s.Justify(s.End),
+		)).Children(func() {
+			ui.Show(func() bool { return subscribed(p.URL) }, func() {
+				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
+					ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
+					ui.Text("已订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
+				})
+			}, func() {
+				ui.PrimaryButton("订阅").Style(primaryBtn).OnClick(func() { subscribe(p) })
 			})
-		}, func() {
-			ui.PrimaryButton("订阅").Style(primaryBtn).OnClick(func() { subscribe(p) })
 		})
 	})
 }
