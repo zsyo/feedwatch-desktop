@@ -11,12 +11,20 @@ import (
 )
 
 // iconButton is a compact icon-only button with a hover tooltip.
-func iconButton(glyph rune, tip string, color s.Color, onClick func()) ui.Element {
+func iconButton(icon func() *ui.SVG, tip string, color s.Color, onClick func()) ui.Element {
 	return ui.Row().Style(iconBtnStyle).Tooltip(tip).
 		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
 		OnClick(onClick).Children(func() {
-		iconText(glyph, 15, color)
+		ui.Icon(icon).Style(s.Size(16, 16), s.TextColor(color))
 	})
+}
+
+// repoIcon chooses the line icon for a subscription's source type.
+func repoIcon(t string) func() *ui.SVG {
+	if t == "atom" {
+		return func() *ui.SVG { return svgRss }
+	}
+	return func() *ui.SVG { return svgGithub }
 }
 
 // repoListItem renders one subscription in the left list of the "my
@@ -29,50 +37,70 @@ func repoListItem(
 	unreadFeeds *ui.Signal[map[string]bool],
 	feedErrors *ui.Signal[map[string]domain.FeedError],
 ) {
-	ui.Column().Style(s.Of(
-		repoItemStyle,
+	chosen := func() bool { return selected.Get() == r.Name }
+	ui.Row().Style(s.Of(
+		repoItemStyle, s.Gap(10), s.Align(s.Center),
 		s.Dynamic(func() s.Attr {
-			if selected.Get() != r.Name {
+			if !chosen() {
 				return s.Attr{}
 			}
 			return s.Background(s.Palette.Selection)
 		}),
 	)).OnClick(func() { onSelect(r.Name) }).Children(func() {
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
-			ui.Text(r.Name).Style(s.Of(
-				s.FontSize(14), s.FontWeight(s.Semibold),
-				s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
-			))
-			ui.Show(func() bool { return unreadFeeds.Get()[r.Name] }, func() {
-				ui.Text("新").Style(newBadgeStyle)
+		ui.Row().Style(s.Of(
+			s.Width(32), s.Height(32), s.Radius(9), s.NoShrink(true),
+			s.Align(s.Center), s.Justify(s.Center),
+			s.Dynamic(func() s.Attr {
+				if chosen() {
+					return s.Background(s.Palette.Surface)
+				}
+				return s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.05)))
+			}),
+		)).Children(func() {
+			ui.Icon(repoIcon(r.Type)).Style(s.Size(16, 16), s.TextColor(func() s.Color {
+				if chosen() {
+					return s.Palette.Accent
+				}
+				return s.Palette.TextMuted
+			}))
+		})
+		ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
+				ui.Text(r.Name).Style(s.Of(
+					s.FontSize(13), s.FontWeight(s.Semibold),
+					s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
+				))
+				ui.Show(func() bool { return unreadFeeds.Get()[r.Name] }, func() {
+					ui.Text("新").Style(newBadgeStyle)
+				})
+				ui.Show(func() bool { return feedErrors.Get()[r.Name].Kind != "" }, func() {
+					errorBadge(feedErrors.Get()[r.Name])
+				})
 			})
-			ui.Show(func() bool { return feedErrors.Get()[r.Name].Kind != "" }, func() {
-				errorBadge(feedErrors.Get()[r.Name])
-			})
-			if !r.Enabled {
-				ui.Text("已停用").Style(s.Of(
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(5), s.Align(s.Center))).Children(func() {
+				ui.Text(typeLabel(r.Type)).Style(s.Of(
 					s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
 				))
-			}
-		})
-		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
-			ui.Text(typeLabel(r.Type)).Style(s.Of(
-				s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
-			))
-			ui.Box().Style(s.Grow(1))
-			ui.Text(func() string {
-				if err := feedErrors.Get()[r.Name]; err.Kind != "" {
-					if err.At.IsZero() {
-						return "检查失败"
+				if !r.Enabled {
+					ui.Text("· 已停用").Style(s.Of(
+						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
+					))
+				}
+				ui.Box().Style(s.Grow(1))
+				ui.Text(func() string {
+					if err := feedErrors.Get()[r.Name]; err.Kind != "" {
+						if err.At.IsZero() {
+							return "检查失败"
+						}
+						return "失败 " + err.At.Local().Format("01-02 15:04")
 					}
-					return "检查失败 " + err.At.Local().Format("01-02 15:04")
-				}
-				t := lastChecked.Get()[r.Name]
-				if t.IsZero() {
-					return "未检查"
-				}
-				return "最后检查 " + t.Local().Format("01-02 15:04")
-			}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)))
+					t := lastChecked.Get()[r.Name]
+					if t.IsZero() {
+						return "未检查"
+					}
+					return t.Local().Format("01-02 15:04")
+				}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)))
+			})
 		})
 	})
 }
@@ -87,12 +115,28 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 	if title == "" {
 		title = rel.ID
 	}
-	st := s.Of(releaseRowStyle, s.Cursor(s.CursorPointer))
-	row := ui.Row().Style(st).Tooltip("查看发版说明").
+	row := ui.Row().Style(s.Of(
+		releaseRowStyle, s.Cursor(s.CursorPointer),
+		s.Dynamic(func() s.Attr {
+			if !unread.Get() {
+				return s.Attr{}
+			}
+			return s.Background(s.LightDark(s.RGBA(120, 100, 218, 0.08), s.RGBA(176, 160, 239, 0.12)))
+		}),
+	)).Tooltip("查看发版说明").
 		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
 		Children(func() {
-			ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
-				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
+			ui.Row().Style(s.Of(
+				s.Width(3), s.Align(s.Stretch), s.Radius(2), s.NoShrink(true),
+				s.Dynamic(func() s.Attr {
+					if !unread.Get() {
+						return s.Background(s.Transparent)
+					}
+					return s.Background(s.Palette.Accent)
+				}),
+			))
+			ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
 					ui.Text(title).Style(s.Of(
 						s.FontSize(14), s.FontWeight(s.Semibold),
 						s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
@@ -102,11 +146,15 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 					})
 				})
 				if t := rel.EffectiveTime(); !t.IsZero() {
-					ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
-						s.FontSize(12), s.TextColor(s.Palette.TextMuted),
-					))
+					ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Children(func() {
+						ui.Icon(func() *ui.SVG { return svgClock }).Style(s.Size(13, 13), s.TextColor(s.Palette.TextMuted))
+						ui.Text(t.Local().Format("2006-01-02 15:04")).Style(s.Of(
+							s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+						))
+					})
 				}
 			})
+			ui.Icon(func() *ui.SVG { return svgExternal }).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
 		})
 	row.OnClick(func() {
 		if onRead != nil {
@@ -160,9 +208,10 @@ func errorBadge(err domain.FeedError) ui.Element {
 	if !err.At.IsZero() {
 		tip += " · 最近失败 " + err.At.Local().Format("01-02 15:04")
 	}
-	return ui.Row().Tooltip(tip).
+	return ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Tooltip(tip).
 		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
 		Children(func() {
+			ui.Box().Style(s.Of(s.Width(6), s.Height(6), s.Radius(999), s.Background(s.Palette.Danger)))
 			ui.Text(label).Style(errorBadgeStyle)
 		})
 }
@@ -179,7 +228,7 @@ func repoForm(
 	saveForm func(*ui.Context),
 ) {
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
-		iconText(iconRss, 17, s.Palette.Accent)
+		ui.Icon(func() *ui.SVG { return svgRss }).Style(s.Size(18, 18), s.TextColor(s.Palette.Accent))
 		ui.Text(func() string {
 			if formEdit.Get() == "" {
 				return "添加订阅"

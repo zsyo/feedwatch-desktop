@@ -667,10 +667,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 			ui.Row().Style(pageStyle).Children(func() {
 				// Left pane: subscription list.
 				ui.Column().Style(subsListStyle).Children(func() {
-					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(4))).Children(func() {
+					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6))).Children(func() {
 						ui.Text("我的订阅").Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
-						iconButton(iconPlus, "添加订阅", s.Palette.TextMuted, openNew)
-						iconButton(iconArrowClock, "立即检查", s.Palette.TextMuted, func() {
+						ui.Text(func() string { return fmt.Sprintf("%d", len(repos.Get())) }).Style(badgeStyle)
+						iconButton(func() *ui.SVG { return svgPlus }, "添加订阅", s.Palette.TextMuted, openNew)
+						iconButton(func() *ui.SVG { return svgRefresh }, "立即检查", s.Palette.TextMuted, func() {
 							ctrl.CheckNow()
 							ui.Current().Toast("已开始检查")
 						})
@@ -678,10 +679,14 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 					ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
 						ui.Text("还没有订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 					}, func() {
-						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center))).Children(func() {
-							iconText(iconSearch, 14, s.Palette.TextMuted)
+						ui.Row().Style(s.Of(
+							s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Padding(0, 8),
+							s.Radius(9),
+							s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
+						)).Children(func() {
+							ui.Icon(func() *ui.SVG { return svgSearch }).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
 							ui.TextInput(filter).Placeholder("筛选订阅...").Style(s.Grow(1))
-							sortBtn := iconButton(iconSort, "排序", s.Palette.TextMuted, func() {
+							sortBtn := iconButton(func() *ui.SVG { return svgSort }, "排序", s.Palette.TextMuted, func() {
 								sortOpen.Set(!sortOpen.Peek())
 							})
 							ui.Popover(sortBtn, sortOpen, func(panel ui.Element) {
@@ -718,10 +723,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 				// Right pane: releases of the selected subscription.
 				ui.Column().Style(s.Of(s.Grow(1), s.Height(s.Fill), s.Padding(24), s.Gap(14))).Children(func() {
 					ui.Show(func() bool { return selected.Get() == "" }, func() {
-						ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10))).Children(func() {
-							iconText(iconRss, 30, s.Palette.TextMuted)
-							ui.Text("还没有订阅").Style(s.Of(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
-							ui.Text("点击左上角 + 添加订阅，或到订阅中心一键订阅。").Style(subStyle)
+						ui.Column().Style(s.Of(cardStyle, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(12))).Children(func() {
+							ui.Row().Style(s.Of(
+								s.Width(56), s.Height(56), s.Radius(16), s.Align(s.Center), s.Justify(s.Center),
+								s.Background(s.Palette.Selection),
+							)).Children(func() {
+								ui.Icon(func() *ui.SVG { return svgRss }).Style(s.Size(26, 26), s.TextColor(s.Palette.Accent))
+							})
+							ui.Text("还没有订阅").Style(s.Of(s.FontSize(17), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
+							ui.Text("点击左侧「+」添加订阅，或到订阅中心一键订阅。").Style(subStyle)
 							ui.PrimaryButton("去订阅中心").Style(primaryBtn).OnClick(func() { page.Set(pageCatalog) })
 						})
 					}, func() {
@@ -735,14 +745,21 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 							return config.RepoConfig{}
 						}
 
-						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(12), s.Align(s.Center))).Children(func() {
+						ui.Row().Style(s.Of(cardStyle, s.Align(s.Center), s.Gap(14))).Children(func() {
+							ui.Row().Style(s.Of(
+								s.Width(42), s.Height(42), s.Radius(12), s.NoShrink(true),
+								s.Align(s.Center), s.Justify(s.Center),
+								s.Background(s.Palette.Selection),
+							)).Children(func() {
+								ui.Icon(repoIcon(currentRepo().Type)).Style(s.Size(20, 20), s.TextColor(s.Palette.Accent))
+							})
 							ui.Column().Style(s.Grow(1), s.Gap(4)).Children(func() {
 								ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
 									ui.Text(func() string { return currentRepo().Name }).Style(s.Of(
-										s.FontSize(22), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text),
-										s.NoWrap(true), s.FixedLineHeight(28),
+										s.FontSize(19), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text),
+										s.NoWrap(true), s.FixedLineHeight(26),
 									))
-									ui.Row().Style(s.Of(s.Height(28), s.Gap(6), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
+									ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
 										ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
 										ui.Show(func() bool { return feedErrors.Get()[selected.Get()].Kind != "" }, func() {
 											errorBadge(feedErrors.Get()[selected.Get()])
@@ -750,31 +767,34 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 									})
 								})
 								ui.Text(func() string { return currentRepo().URL }).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
-								ui.Text(func() string {
-									repo := currentRepo()
-									snap := snapshot.Get()
-									parts := make([]string, 0, 2)
-									if !repo.UpdatedAt.IsZero() {
-										parts = append(parts, "订阅时间: "+repo.UpdatedAt.Local().Format("2006-01-02 15:04"))
-									}
-									switch {
-									case snap.Error.Kind != "":
-										if snap.Error.At.IsZero() {
-											parts = append(parts, "最近检查失败")
-										} else {
-											parts = append(parts, "最近检查失败: "+snap.Error.At.Local().Format("2006-01-02 15:04"))
+								ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Children(func() {
+									ui.Icon(func() *ui.SVG { return svgClock }).Style(s.Size(12, 12), s.TextColor(s.Palette.TextMuted))
+									ui.Text(func() string {
+										repo := currentRepo()
+										snap := snapshot.Get()
+										parts := make([]string, 0, 2)
+										if !repo.UpdatedAt.IsZero() {
+											parts = append(parts, "订阅于 "+repo.UpdatedAt.Local().Format("2006-01-02"))
 										}
-									case snap.LastChecked.IsZero():
-										parts = append(parts, "尚未检查")
-									default:
-										checked := "最近检查: " + snap.LastChecked.Local().Format("2006-01-02 15:04")
-										if snap.LastVersion != "" {
-											checked += " · 最新版本: " + snap.LastVersion
+										switch {
+										case snap.Error.Kind != "":
+											if snap.Error.At.IsZero() {
+												parts = append(parts, "最近检查失败")
+											} else {
+												parts = append(parts, "最近检查失败 "+snap.Error.At.Local().Format("01-02 15:04"))
+											}
+										case snap.LastChecked.IsZero():
+											parts = append(parts, "尚未检查")
+										default:
+											checked := "最近检查 " + snap.LastChecked.Local().Format("01-02 15:04")
+											if snap.LastVersion != "" {
+												checked += " · " + snap.LastVersion
+											}
+											parts = append(parts, checked)
 										}
-										parts = append(parts, checked)
-									}
-									return strings.Join(parts, " · ")
-								}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+										return strings.Join(parts, " · ")
+									}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+								})
 							})
 							ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
 								ui.Switch(enabled, "").OnChange(func() {
@@ -783,10 +803,10 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 									}
 									refresh()
 								}).Label("启用或停用该订阅")
-								iconButton(iconPencil, "编辑订阅", s.Palette.TextMuted, func() {
+								iconButton(func() *ui.SVG { return svgEdit }, "编辑订阅", s.Palette.TextMuted, func() {
 									openEdit(currentRepo())
 								})
-								iconButton(iconTrash, "删除订阅", s.Palette.Danger, func() {
+								iconButton(func() *ui.SVG { return svgTrash }, "删除订阅", s.Palette.Danger, func() {
 									name := currentRepo().Name
 									if name == "" {
 										return
@@ -801,16 +821,21 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 							})
 						})
 
-						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(2, 2))).Children(func() {
 							ui.Text("发布数据").Style(sectionStyle)
-							ui.Text(func() string { return fmt.Sprintf("%d 条", len(snapshot.Get().Releases)) }).Style(subStyle)
+							ui.Text(func() string { return fmt.Sprintf("%d 条", len(snapshot.Get().Releases)) }).Style(badgeStyle)
 							ui.Box().Style(s.Grow(1))
 							ui.Button("全部标记已读").Style(primaryBtn).OnClick(markAllRead)
 						})
 
 						ui.Show(func() bool { return len(snapshot.Get().Releases) == 0 }, func() {
-							ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10))).Children(func() {
-								iconText(iconRss, 26, s.Palette.TextMuted)
+							ui.Column().Style(s.Of(cardStyle, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10))).Children(func() {
+								ui.Row().Style(s.Of(
+									s.Width(48), s.Height(48), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),
+									s.Background(s.Palette.Selection),
+								)).Children(func() {
+									ui.Icon(func() *ui.SVG { return svgBell }).Style(s.Size(22, 22), s.TextColor(s.Palette.Accent))
+								})
 								ui.Text("暂无发布数据").Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
 								ui.Text(func() string {
 									if snapshot.Get().LastChecked.IsZero() {
@@ -825,7 +850,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 							})
 						}, func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
-								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
+								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(0, 0, 8, 0))).Children(func() {
 									ui.For(func() []domain.Release { return snapshot.Get().Releases }, func(r domain.Release) string {
 										return r.Key()
 									}, func(r domain.Release) {
