@@ -9,7 +9,7 @@ import (
 // customTitleBar draws the window caption and its controls in the view so the
 // chrome matches the rest of the interface. The drag region stays separate
 // from the buttons so pressing a button never starts a window drag.
-func customTitleBar(win *mygo.Window, pageTitle func() string) {
+func customTitleBar(win *mygo.Window, pageTitle func() string, appIcon *ui.Bitmap) {
 	maximized := ui.NewSignal(win != nil && win.IsMaximized())
 	if win != nil {
 		offMax := win.OnMaximize(func() { maximized.Set(true) })
@@ -26,7 +26,7 @@ func customTitleBar(win *mygo.Window, pageTitle func() string) {
 				s.Grow(1), s.Height(s.Fill), s.Align(s.Center), s.Gap(9),
 				s.Padding(0, 0, 0, 16),
 			)).DragWindow().Children(func() {
-				ui.Icon(svgBrand).Style(s.Size(18, 18), s.TextColor(s.Palette.Accent))
+				ui.Image(appIcon).Style(s.Size(20, 20))
 				ui.Text("FeedWatch").Style(brandTitleStyle)
 				ui.Text("/").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted)))
 				ui.Text(pageTitle).Style(s.Of(s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted)))

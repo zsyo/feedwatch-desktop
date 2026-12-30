@@ -121,7 +121,7 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 			if !unread.Get() {
 				return s.Attr{}
 			}
-			return s.Background(s.LightDark(s.RGBA(120, 100, 218, 0.08), s.RGBA(176, 160, 239, 0.12)))
+			return s.Background(s.LightDark(s.RGBA(37, 99, 235, 0.06), s.RGBA(96, 165, 250, 0.10)))
 		}),
 	)).Tooltip("查看发版说明").
 		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).

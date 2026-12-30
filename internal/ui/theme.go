@@ -5,20 +5,34 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// appThemes returns the light and dark themes with a single violet accent,
-// matching the neutral surfaces and inset-card language of modern mygo apps.
-// InactiveAccent is cleared so the content keeps its color when the window
-// loses focus, and Inverse stays on a surface tone so toasts read normally.
+// appThemes returns the light and dark themes with a blue accent matching the
+// application icon. InactiveAccent is cleared so the content keeps its color
+// when the window loses focus, and Inverse stays on a surface tone so toasts
+// read normally.
 func appThemes() (light, dark *ui.Theme) {
-	light = ui.LightTheme().WithAccent(s.Hex("#7864da"))
-	light.AccentHover, light.AccentPressed = s.Hex("#8976e3"), s.Hex("#6551c6")
+	light = ui.LightTheme().WithAccent(s.Hex("#2563eb"))
+	light.AccentHover, light.AccentPressed = s.Hex("#3b82f6"), s.Hex("#1d4ed8")
+	light.Selection = s.RGBA(37, 99, 235, 0.12)
 	light.InactiveAccent = s.Color{}
 	light.Inverse, light.InverseText = light.Surface, light.Text
+	light.ScrollbarStyle = ui.ScrollbarStyle{
+		TrackWidth: 10, ThumbWidth: 5, Radius: 2.5,
+		Thumb:  s.RGBA(100, 116, 139, 0.28),
+		Hover:  s.RGBA(100, 116, 139, 0.52),
+		Active: s.RGBA(37, 99, 235, 0.65),
+	}
 
-	dark = ui.DarkTheme().WithAccent(s.Hex("#b0a0ef"))
-	dark.AccentHover, dark.AccentPressed = s.Hex("#8976e3"), s.Hex("#6551c6")
+	dark = ui.DarkTheme().WithAccent(s.Hex("#8ab6ff"))
+	dark.AccentHover, dark.AccentPressed = s.Hex("#a3c8ff"), s.Hex("#5c9aff")
+	dark.Selection = s.RGBA(96, 165, 250, 0.16)
 	dark.InactiveAccent = s.Color{}
 	dark.Inverse, dark.InverseText = dark.Surface, dark.Text
+	dark.ScrollbarStyle = ui.ScrollbarStyle{
+		TrackWidth: 10, ThumbWidth: 5, Radius: 2.5,
+		Thumb:  s.RGBA(148, 163, 184, 0.28),
+		Hover:  s.RGBA(148, 163, 184, 0.52),
+		Active: s.RGBA(96, 165, 250, 0.70),
+	}
 	return light, dark
 }
 

@@ -264,6 +264,10 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Window) func() {
 	return func() {
 		ctx := ui.Current()
+		appIcon, err := ui.DecodeBitmap(assets.WindowIcon())
+		if err != nil {
+			log.Println("app icon:", err)
+		}
 		ctx.SetThemes(appThemes())
 		ctx.SetTooltipStyle(s.Of(
 			s.Background(s.Palette.Surface),
@@ -717,8 +721,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 						ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
 							ui.Text("没有匹配的订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 						}, func() {
-							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
-								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).
+								ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
+								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Padding(0, 10, 0, 0))).Children(func() {
 									ui.For(visible, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
 										repoListItem(r, selected, selectRepo, lastChecked, unreadFeeds, feedErrors)
 									})
@@ -857,8 +862,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 								})
 							})
 						}, func() {
-							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).Children(func() {
-								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(0, 0, 8, 0))).Children(func() {
+							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).
+								ScrollbarInsets(s.Pad(6, 2, 6, 0)).Children(func() {
+								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(0, 12, 8, 0))).Children(func() {
 									ui.For(func() []domain.Release { return snapshot.Get().Releases }, func(r domain.Release) string {
 										return r.Key()
 									}, func(r domain.Release) {
@@ -873,7 +879,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 		}
 
 		settingsPage := func() {
-			ui.ScrollView().Style(pageStyle).Children(func() {
+			ui.ScrollView().Style(pageStyle).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
 				ui.Column().Style(contentStyle).Children(func() {
 					ui.Text("设置中心").Style(headlineStyle)
 					ui.Text("偏好设置与轮询参数").Style(subStyle)
@@ -993,18 +999,12 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 		}
 
 		ui.Column().Style(rootStyle).Children(func() {
-			customTitleBar(win, pageTitle.Get)
+			customTitleBar(win, pageTitle.Get, appIcon)
 			ui.Row().Style(s.Of(s.Grow(1), s.Height(s.Fill))).Children(func() {
 				// Sidebar: brand, navigation and quick actions.
 				ui.Column().Style(sidebarStyle).Children(func() {
 					ui.Row().Style(sidebarBrandStyle).Children(func() {
-						ui.Row().Style(s.Of(
-							s.Width(34), s.Height(34), s.Radius(10), s.NoShrink(true),
-							s.Align(s.Center), s.Justify(s.Center),
-							s.Background(s.Palette.Selection),
-						)).Children(func() {
-							ui.Icon(svgBrand).Style(s.Size(20, 20), s.TextColor(s.Palette.Accent))
-						})
+						ui.Image(appIcon).Style(s.Size(34, 34), s.NoShrink(true))
 						ui.Column().Style(s.Gap(1)).Children(func() {
 							ui.Text("FeedWatch").Style(s.Of(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
 							ui.Text("发布订阅追踪").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
@@ -1027,7 +1027,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 				ui.Column().Style(s.Of(s.Grow(1), s.Height(s.Fill))).Children(func() {
 					ui.Show(func() bool { return page.Get() == pageSubs }, subsPage)
 					ui.Show(func() bool { return page.Get() == pageCatalog }, func() {
-						ui.ScrollView().Style(pageStyle).Children(func() {
+						ui.ScrollView().Style(pageStyle).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
 							catalogView(ctrl, repos, categories)
 						})
 					})

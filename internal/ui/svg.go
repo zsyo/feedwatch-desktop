@@ -16,8 +16,7 @@ var (
 	svgWinRestore  = svg(`<rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 8V5.5A1.5 1.5 0 0 1 9.5 4h9A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16"/>`)
 	svgWinClose    = svg(`<path d="M6 6l12 12M18 6 6 18"/>`)
 
-	// Brand and navigation.
-	svgBrand    = svg(`<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 5a15 15 0 0 1 15 15"/><circle cx="5.5" cy="18.5" r="1.5" fill="currentColor" stroke="none"/>`)
+	// Navigation.
 	svgSubs     = svg(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 9v11"/>`)
 	svgCatalog  = svg(`<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>`)
 	svgSettings = svg(`<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>`)
