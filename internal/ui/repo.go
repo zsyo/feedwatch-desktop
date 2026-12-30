@@ -123,39 +123,37 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 			}
 			return s.Background(s.LightDark(s.RGBA(37, 99, 235, 0.06), s.RGBA(96, 165, 250, 0.10)))
 		}),
-	)).Tooltip("查看发版说明").
-		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
-		Children(func() {
-			ui.Row().Style(s.Of(
-				s.Width(3), s.Align(s.Stretch), s.Radius(2), s.NoShrink(true),
-				s.Dynamic(func() s.Attr {
-					if !unread.Get() {
-						return s.Background(s.Transparent)
-					}
-					return s.Background(s.Palette.Accent)
-				}),
-			))
-			ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
-				ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
-					ui.Text(title).Style(s.Of(
-						s.FontSize(14), s.FontWeight(s.Semibold),
-						s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
-					))
-					ui.Show(func() bool { return unread.Get() }, func() {
-						ui.Text("新").Style(newBadgeStyle)
-					})
-				})
-				if t := rel.EffectiveTime(); !t.IsZero() {
-					ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Children(func() {
-						ui.Icon(func() *ui.SVG { return svgClock }).Style(s.Size(13, 13), s.TextColor(s.Palette.TextMuted))
-						ui.Text(t.Local().Format("2006-01-02 15:04")).Style(s.Of(
-							s.FontSize(12), s.TextColor(s.Palette.TextMuted),
-						))
-					})
+	)).Children(func() {
+		ui.Row().Style(s.Of(
+			s.Width(3), s.Align(s.Stretch), s.Radius(2), s.NoShrink(true),
+			s.Dynamic(func() s.Attr {
+				if !unread.Get() {
+					return s.Background(s.Transparent)
 				}
+				return s.Background(s.Palette.Accent)
+			}),
+		))
+		ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
+			ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
+				ui.Text(title).Style(s.Of(
+					s.FontSize(14), s.FontWeight(s.Semibold),
+					s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
+				))
+				ui.Show(func() bool { return unread.Get() }, func() {
+					ui.Text("新").Style(newBadgeStyle)
+				})
 			})
-			ui.Icon(func() *ui.SVG { return svgExternal }).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
+			if t := rel.EffectiveTime(); !t.IsZero() {
+				ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Children(func() {
+					ui.Icon(func() *ui.SVG { return svgClock }).Style(s.Size(13, 13), s.TextColor(s.Palette.TextMuted))
+					ui.Text(t.Local().Format("2006-01-02 15:04")).Style(s.Of(
+						s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+					))
+				})
+			}
 		})
+		ui.Text("查看说明").Style(s.Of(badgeStyle, s.NoShrink(true)))
+	})
 	row.OnClick(func() {
 		if onRead != nil {
 			onRead(rel)
