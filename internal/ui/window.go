@@ -261,7 +261,7 @@ func NewMainView(ctrl Controller, cfg config.Config) func() {
 	return newMainView(ctrl, cfg, nil, nil)
 }
 
-func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Window) func() {
+func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *mygo.Window) func() {
 	return func() {
 		ctx := ui.Current()
 		appIcon, err := ui.DecodeBitmap(assets.WindowIcon())
@@ -1102,8 +1102,8 @@ type MainWindow struct {
 // NewMainWindow creates the application's main window.
 func NewMainWindow(ctrl Controller, cfg config.Config) *MainWindow {
 	nav := &mainNav{}
-	// The view runs once NewWindow returns, so it can capture win for the
-	// custom title bar's window controls.
+	// The view runs once NewWindow returns; pass a getter so the title bar
+	// controls reach the live window instead of the nil value captured here.
 	var win *mygo.Window
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Title:             "FeedWatch",
@@ -1116,7 +1116,7 @@ func NewMainWindow(ctrl Controller, cfg config.Config) *MainWindow {
 		HideWindowButtons: true,
 		AutoHideMenuBar:   true,
 		Vibrancy:          mygo.VibrancySidebar,
-		Content:           ui.View(newMainView(ctrl, cfg, nav, win)),
+		Content:           ui.View(newMainView(ctrl, cfg, nav, func() *mygo.Window { return win })),
 	})
 	if err := win.SetIcon(assets.WindowIcon()); err != nil {
 		log.Println("window icon:", err)

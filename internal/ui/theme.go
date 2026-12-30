@@ -44,12 +44,12 @@ var (
 	)
 
 	titleBarStyle = s.Of(
-		s.Width(s.Fill), s.Height(46), s.NoShrink(true), s.Align(s.Center),
+		s.Width(s.Fill), s.Height(36), s.NoShrink(true), s.Align(s.Center),
 		s.Background(s.LightDark(s.RGBA(246, 247, 249, 0.86), s.RGBA(28, 30, 35, 0.88))),
 	)
 
 	brandTitleStyle = s.Of(
-		s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
+		s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
 	)
 
 	dividerStyle = s.Of(
@@ -58,7 +58,7 @@ var (
 	)
 
 	winBtnStyle = s.Of(
-		s.Width(42), s.Height(34), s.Radius(8),
+		s.Width(38), s.Height(28), s.Radius(7),
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
