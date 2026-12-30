@@ -14,7 +14,6 @@ import (
 	"github.com/egoist/mygo"
 
 	"feedwatch/internal/app"
-	"feedwatch/internal/assets"
 	"feedwatch/internal/logging"
 	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
@@ -86,11 +85,6 @@ func main() {
 	mygo.App.SetWindowStateStore(st)
 
 	mygo.App.WhenReady(func() {
-		// The icon font must be registered before any view renders glyphs.
-		if err := assets.RegisterIconFont(); err != nil {
-			logf.Error("register icon font failed", "err", err)
-		}
-
 		var win *desktopui.MainWindow
 		var quitOnce sync.Once
 		quitForInstaller := func(installer string) {

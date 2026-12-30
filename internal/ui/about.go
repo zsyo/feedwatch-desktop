@@ -46,13 +46,13 @@ func updateStatusText(info domain.UpdateInfo) (string, string) {
 	}
 }
 
-func aboutAction(glyph rune, label string, onClick func()) ui.Element {
+func aboutAction(icon func() *ui.SVG, label string, onClick func()) ui.Element {
 	return ui.Row().Style(s.Of(
 		s.Gap(6), s.Align(s.Center), s.Padding(6, 10), s.Radius(8),
 		s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)).OnClick(onClick).Children(func() {
-		iconText(glyph, 14, s.Palette.TextMuted)
+		ui.Icon(icon).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
 		ui.Text(label).Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Text)))
 	})
 }
@@ -108,14 +108,14 @@ func aboutCard(
 		version = "dev"
 	}
 	return ui.Column().Style(cardStyle).Children(func() {
-		ui.Text("关于").Style(sectionStyle)
+		cardTitle(func() *ui.SVG { return svgInfo }, "关于")
 
 		settingRow("项目主页", "github.com/zsyo/feedwatch-desktop", func() {
 			ui.Row().Style(s.Of(s.Gap(4), s.Align(s.Center))).Children(func() {
-				aboutAction(iconGithub, "前往主页", func() {
+				aboutAction(func() *ui.SVG { return svgGithub }, "前往主页", func() {
 					ui.Current().OpenURL(projectHomepageURL)
 				})
-				aboutAction(iconExternal, "前往反馈", func() {
+				aboutAction(func() *ui.SVG { return svgExternal }, "前往反馈", func() {
 					ui.Current().OpenURL(projectFeedbackURL)
 				})
 			})

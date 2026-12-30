@@ -214,6 +214,14 @@ func sidebarQuickAction(icon func() *ui.SVG, label string, onClick func()) {
 	})
 }
 
+// cardTitle draws a section heading with a small accent icon inside a card.
+func cardTitle(icon func() *ui.SVG, label string) ui.Element {
+	return ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
+		ui.Icon(icon).Style(s.Size(16, 16), s.TextColor(s.Palette.Accent))
+		ui.Text(label).Style(sectionStyle)
+	})
+}
+
 // mainNav forwards a feed selection request, possibly issued before the main
 // view has mounted, to the mounted view.
 type mainNav struct {
@@ -871,7 +879,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 					ui.Text("偏好设置与轮询参数").Style(subStyle)
 
 					ui.Column().Style(cardStyle).Children(func() {
-						ui.Text("偏好设置").Style(sectionStyle)
+						cardTitle(func() *ui.SVG { return svgSettings }, "偏好设置")
 						settingRow("主题", "选择浅色、深色或跟随系统", func() {
 							ui.SelectNamed(theme, themeOptions, themeName).Style(settingsSelectStyle).Label("主题").OnChange(func() {
 								if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
@@ -901,7 +909,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						ui.Text("通知设置").Style(sectionStyle)
+						cardTitle(func() *ui.SVG { return svgBell }, "通知设置")
 						settingRow("通知展示时长", "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。", func() {
 							ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label("通知展示时长").OnChange(func() {
 								d, err := time.ParseDuration(notifyDuration.Get())
@@ -925,7 +933,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						ui.Text("日志").Style(sectionStyle)
+						cardTitle(func() *ui.SVG { return svgInfo }, "日志")
 						settingRow("启用文件日志", "记录运行状态与排查信息，写入程序目录下的 logs/latest.log。", func() {
 							ui.Switch(logEnabled, "").OnChange(func() {
 								if err := ctrl.SetLogEnabled(logEnabled.Get()); err != nil {
@@ -946,7 +954,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						ui.Text("网络代理").Style(sectionStyle)
+						cardTitle(func() *ui.SVG { return svgExternal }, "网络代理")
 						settingRow("代理地址", "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。", func() {
 							ui.Row().Style(settingsInputRowStyle).Children(func() {
 								input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080").OnSubmit(saveProxy)
@@ -963,7 +971,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						ui.Text("GitHub 全局配置").Style(sectionStyle)
+						cardTitle(func() *ui.SVG { return svgGithub }, "GitHub 全局配置")
 						settingRow("GitHub Token", "订阅未单独填写 Token 时使用此 Token 查询，用于提高 GitHub API 限额；单个订阅填写的 Token 优先。", func() {
 							ui.Row().Style(settingsInputRowStyle).Children(func() {
 								input := ui.TextInput(tokenDraft).Placeholder("ghp_...，留空则不使用认证").Password(true).OnSubmit(saveToken)
@@ -1030,13 +1038,13 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
-			panel.Style(s.Width(440))
+			panel.Style(s.Width(460), s.Radius(16))
 			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, formErr, saveForm)
 		})
 
 		// Release message dialog.
 		ui.DialogFor(viewing, func(rel *domain.Release, panel ui.Element) {
-			panel.Style(s.Width(540), s.Gap(12))
+			panel.Style(s.Width(560), s.Gap(14), s.Radius(16))
 			title := rel.Title
 			if title == "" {
 				title = rel.Version
@@ -1064,8 +1072,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win *mygo.Win
 			}
 			ui.ScrollView().Style(s.Of(
 				s.Width(s.Fill), s.MaxHeight(360),
-				s.Padding(12), s.Radius(10),
-				s.Background(s.Palette.Surface),
+				s.Padding(14, 16), s.Radius(12),
+				s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.025), s.RGBA(255, 255, 255, 0.035))),
 				s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill)).Children(func() {
@@ -1098,17 +1106,17 @@ func NewMainWindow(ctrl Controller, cfg config.Config) *MainWindow {
 	// custom title bar's window controls.
 	var win *mygo.Window
 	win = mygo.NewWindow(mygo.WindowOptions{
-		Title:              "FeedWatch",
-		Width:              1060,
-		Height:             700,
-		MinWidth:           820,
-		MinHeight:          560,
-		StateKey:           "main",
-		TitleBarStyle:      mygo.TitleBarHidden,
-		HideWindowButtons:  true,
-		AutoHideMenuBar:    true,
-		Vibrancy:           mygo.VibrancySidebar,
-		Content:            ui.View(newMainView(ctrl, cfg, nav, win)),
+		Title:             "FeedWatch",
+		Width:             1060,
+		Height:            700,
+		MinWidth:          820,
+		MinHeight:         560,
+		StateKey:          "main",
+		TitleBarStyle:     mygo.TitleBarHidden,
+		HideWindowButtons: true,
+		AutoHideMenuBar:   true,
+		Vibrancy:          mygo.VibrancySidebar,
+		Content:           ui.View(newMainView(ctrl, cfg, nav, win)),
 	})
 	if err := win.SetIcon(assets.WindowIcon()); err != nil {
 		log.Println("window icon:", err)

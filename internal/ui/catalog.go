@@ -51,14 +51,17 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 		ui.Current().Toast("已订阅 " + p.Name)
 	}
 
-	ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Padding(24), s.Gap(18))).Children(func() {
+	ui.Column().Style(contentStyle).Children(func() {
 		ui.Text("订阅中心").Style(headlineStyle)
 		ui.Text("从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。").Style(subStyle)
 
 		ui.Column().Style(s.Of(cardStyle, s.Padding(10, 14))).Children(func() {
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(12), s.Align(s.Center))).Children(func() {
-				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center), s.Grow(1))).Children(func() {
-					iconText(iconSearch, 15, s.Palette.TextMuted)
+				ui.Row().Style(s.Of(
+					s.Gap(6), s.Align(s.Center), s.Grow(1), s.Padding(0, 8), s.Radius(9),
+					s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
+				)).Children(func() {
+					ui.Icon(func() *ui.SVG { return svgSearch }).Style(s.Size(15, 15), s.TextColor(s.Palette.TextMuted))
 					ui.TextInput(keyword).Placeholder("搜索名称、简介或链接").Style(s.Grow(1))
 				})
 				ui.SelectNamed(category, append([]string{""}, names...), func(v string) string {
@@ -82,7 +85,7 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 			}, func() {}, func() {
 				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(12))).Children(func() {
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
-						iconText(iconCollection, 16, s.Palette.Accent)
+						ui.Icon(func() *ui.SVG { return svgCatalog }).Style(s.Size(16, 16), s.TextColor(s.Palette.Accent))
 						ui.Text(catName).Style(sectionStyle)
 					})
 					for _, p := range presets {
@@ -113,14 +116,17 @@ func catalogRow(
 	subscribe func(catalog.Preset),
 ) {
 	ui.Row().Style(s.Of(
-		s.Width(s.Fill), s.Align(s.Center), s.Gap(12), s.Padding(12, 14), s.Radius(12),
-		s.Background(s.Palette.Surface),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		releaseRowStyle, s.Align(s.Center), s.Gap(12),
 	)).Children(func() {
+		ui.Row().Style(s.Of(
+			s.Width(34), s.Height(34), s.Radius(10), s.NoShrink(true),
+			s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Selection),
+		)).Children(func() {
+			ui.Icon(func() *ui.SVG { return svgRss }).Style(s.Size(16, 16), s.TextColor(s.Palette.Accent))
+		})
 		ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
 			ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
-				iconText(iconRss, 14, s.Palette.Accent)
-				ui.Text(p.Name).Style(s.Of(s.FontWeight(s.Semibold), s.NoWrap(true)))
+				ui.Text(p.Name).Style(s.Of(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text), s.NoWrap(true)))
 			})
 			if p.Description != "" {
 				ui.Text(p.Description).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
@@ -129,21 +135,22 @@ func catalogRow(
 		})
 
 		if p.Homepage != "" {
-			ui.Box().Style(s.Of(s.Radius(8), s.Padding(6), s.Cursor(s.CursorPointer))).
-				Tooltip("打开项目主页").Children(func() {
-					iconText(iconExternal, 15, s.Palette.TextMuted)
+			ui.Row().Style(iconBtnStyle).Tooltip("打开项目主页").
+				TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
+				Children(func() {
+					ui.Icon(func() *ui.SVG { return svgExternal }).Style(s.Size(15, 15), s.TextColor(s.Palette.TextMuted))
 				}).OnClick(func() {
-					ui.Current().OpenURL(p.Homepage)
-				})
+				ui.Current().OpenURL(p.Homepage)
+			})
 		}
 
 		ui.Show(func() bool { return subscribed(p.URL) }, func() {
 			ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center), s.Padding(6, 10))).Children(func() {
-				iconText(iconCheckCircle, 15, s.Palette.Success)
+				ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
 				ui.Text("已订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
 			})
 		}, func() {
-			ui.PrimaryButton("订阅").Style(s.Radius(8)).OnClick(func() { subscribe(p) })
+			ui.PrimaryButton("订阅").Style(primaryBtn).OnClick(func() { subscribe(p) })
 		})
 	})
 }
