@@ -37,6 +37,10 @@ type Controller interface {
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
 	SetNotifySoundEnabled(bool) error
+	SetNotifyMode(string) error
+	SetNotifyFullscreenMode(string) error
+	SetNotifyProcessMode(string) error
+	SetNotifyProcesses([]string) error
 	SetLogEnabled(bool) error
 	SetLogLevel(string) error
 	SetProxy(string) error
@@ -92,6 +96,57 @@ func intervalName(v string) string {
 }
 
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
+
+var (
+	notifyModeOptions        = []string{config.NotifyModeNormal, config.NotifyModeSound, config.NotifyModeSilent}
+	notifyRestrictionOptions = []string{config.NotifyModeOff, config.NotifyModeSound, config.NotifyModeSilent}
+	repoNotifyModeOptions    = []string{"", config.NotifyModeNormal, config.NotifyModeSound, config.NotifyModeSilent}
+)
+
+// notifyModeValue returns the stored global mode, defaulting to normal.
+func notifyModeValue(raw string) string {
+	if mode, err := config.NormalizeNotifyMode(raw); err == nil && mode != "" {
+		return mode
+	}
+	return config.NotifyModeNormal
+}
+
+// notifyRestrictionValue returns the stored rule mode, defaulting to off.
+func notifyRestrictionValue(raw string) string {
+	if mode, err := config.NormalizeNotifyMode(raw); err == nil && mode != "" {
+		return mode
+	}
+	return config.NotifyModeOff
+}
+
+func notifyModeName(v string) string {
+	switch v {
+	case config.NotifyModeSound:
+		return "仅声音（不弹卡片）"
+	case config.NotifyModeSilent:
+		return "静音（暂停通知）"
+	default:
+		return "卡片 + 声音"
+	}
+}
+
+func notifyRestrictionName(v string) string {
+	switch v {
+	case config.NotifyModeSound:
+		return "仅声音（不弹卡片）"
+	case config.NotifyModeSilent:
+		return "静音（暂停通知）"
+	default:
+		return "不调整"
+	}
+}
+
+func repoNotifyModeName(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return "跟随全局"
+	}
+	return notifyModeName(v)
+}
 
 // notifyDurationName renders a stored duration as a Chinese label. Matching
 // the parsed value handles normalized forms such as "5s0ms".
@@ -384,6 +439,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
 		notifySoundEnabled := ui.NewSignal(cfg.Notify.SoundEnabled)
+		notifyMode := ui.NewSignal(notifyModeValue(cfg.Notify.Mode))
+		notifyFullscreenMode := ui.NewSignal(notifyRestrictionValue(cfg.Notify.FullscreenMode))
+		notifyProcessMode := ui.NewSignal(notifyRestrictionValue(cfg.Notify.ProcessMode))
+		notifyProcessesDraft := ui.NewSignal(strings.Join(cfg.Notify.Processes, "\n"))
+		notifyProcessesSaved := ui.NewSignal(strings.Join(cfg.Notify.Processes, "\n"))
 		logEnabled := ui.NewSignal(cfg.Log.Enabled)
 		logLevel := ui.NewSignal(cfg.Log.Level)
 		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
@@ -405,6 +465,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		fExclude := ui.NewSignal("")
 		fVersionPattern := ui.NewSignal("")
 		fTestTitle := ui.NewSignal("")
+		fNotifyMode := ui.NewSignal("")
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
@@ -662,6 +723,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fExclude.Set("")
 			fVersionPattern.Set("")
 			fTestTitle.Set("")
+			fNotifyMode.Set("")
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
@@ -679,6 +741,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fExclude.Set(strings.Join(r.Filter.Exclude, "\n"))
 			fVersionPattern.Set(r.Filter.VersionPattern)
 			fTestTitle.Set("")
+			fNotifyMode.Set(strings.TrimSpace(r.NotifyMode))
 			formOpen.Set(true)
 		}
 		saveForm := func(c *ui.Context) {
@@ -687,10 +750,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				return
 			}
 			r := config.RepoConfig{
-				Name:    strings.TrimSpace(fName.Get()),
-				Type:    fType.Get(),
-				URL:     strings.TrimSpace(fURL.Get()),
-				Enabled: true,
+				Name:       strings.TrimSpace(fName.Get()),
+				Type:       fType.Get(),
+				URL:        strings.TrimSpace(fURL.Get()),
+				Enabled:    true,
+				NotifyMode: strings.TrimSpace(fNotifyMode.Get()),
 			}
 			oldName := formEdit.Get()
 			var old config.RepoConfig
@@ -1010,6 +1074,18 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			})
 		}
 
+		saveNotifyProcesses := func() {
+			list := parseRuleLines(notifyProcessesDraft.Get())
+			if err := ctrl.SetNotifyProcesses(list); err != nil {
+				ui.Current().Toast("通知进程列表保存失败: " + err.Error())
+				return
+			}
+			joined := strings.Join(list, "\n")
+			notifyProcessesDraft.Set(joined)
+			notifyProcessesSaved.Set(joined)
+			ui.Current().Toast("已保存通知进程列表")
+		}
+
 		settingsPage := func() {
 			ui.ScrollView().Style(pageStyle).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
 				ui.Column().Style(contentStyle).Children(func() {
@@ -1048,6 +1124,13 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 
 					ui.Column().Style(cardStyle).Children(func() {
 						cardTitle(func() *ui.SVG { return svgBell }, "通知设置")
+						settingRow("通知方式", "仅声音时不弹卡片、只播放提示音；静音时暂停通知，仍会正常轮询并记录未读。", func() {
+							ui.SelectNamed(notifyMode, notifyModeOptions, notifyModeName).Style(settingsSelectStyle).Label("通知方式").OnChange(func() {
+								if err := ctrl.SetNotifyMode(notifyMode.Get()); err != nil {
+									ui.Current().Toast("通知方式设置失败: " + err.Error())
+								}
+							})
+						})
 						settingRow("通知展示时长", "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。", func() {
 							ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label("通知展示时长").OnChange(func() {
 								d, err := time.ParseDuration(notifyDuration.Get())
@@ -1067,6 +1150,43 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 									ui.Current().Toast("播放提示音设置失败: " + err.Error())
 								}
 							}).Label("播放提示音")
+						})
+					})
+
+					ui.Column().Style(cardStyle).Children(func() {
+						cardTitle(func() *ui.SVG { return svgBell }, "通知规则")
+						settingRow("全屏游戏时", "检测到全屏或无边框全屏窗口位于前台时，按此方式通知。", func() {
+							ui.SelectNamed(notifyFullscreenMode, notifyRestrictionOptions, notifyRestrictionName).Style(settingsSelectStyle).Label("全屏游戏时").OnChange(func() {
+								if err := ctrl.SetNotifyFullscreenMode(notifyFullscreenMode.Get()); err != nil {
+									ui.Current().Toast("全屏通知规则设置失败: " + err.Error())
+								}
+							})
+						})
+						settingRow("指定进程运行时", "进程列表中的任一程序正在运行时，按此方式通知。", func() {
+							ui.SelectNamed(notifyProcessMode, notifyRestrictionOptions, notifyRestrictionName).Style(settingsSelectStyle).Label("指定进程运行时").OnChange(func() {
+								if err := ctrl.SetNotifyProcessMode(notifyProcessMode.Get()); err != nil {
+									ui.Current().Toast("进程通知规则设置失败: " + err.Error())
+								}
+							})
+						})
+						ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+							ui.Text("进程列表").Style(s.Of(
+								s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
+							))
+							ui.Text("每行一个进程名（如 game.exe）或完整路径；不区分大小写，匹配任意一个正在运行的进程时生效。").Style(subStyle)
+							ui.TextArea(notifyProcessesDraft).
+								Placeholder("game.exe\nC:\\Program Files\\Game\\game.exe").
+								Lines(3, 6).Style(s.Width(s.Fill))
+							ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+								ui.Text(func() string {
+									count := len(parseRuleLines(notifyProcessesSaved.Get()))
+									if count == 0 {
+										return "当前状态：未配置进程"
+									}
+									return fmt.Sprintf("当前状态：%d 个进程", count)
+								}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1)))
+								ui.Button("保存进程列表").Style(primaryBtn).OnClick(saveNotifyProcesses)
+							})
 						})
 					})
 
@@ -1171,7 +1291,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(460), s.Radius(16))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, formErr, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, formErr, saveForm)
 		})
 
 		// Release message dialog.

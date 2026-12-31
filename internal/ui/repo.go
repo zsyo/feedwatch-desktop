@@ -275,7 +275,7 @@ func filterTestMessage(fType, title, include, exclude, versionPattern string) st
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
-	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle strSignal,
+	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode strSignal,
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
@@ -305,6 +305,9 @@ func repoForm(
 					}, func() {
 						ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
 					})
+				})
+				ui.Field("通知方式", func() {
+					ui.SelectNamed(fNotifyMode, repoNotifyModeOptions, repoNotifyModeName)
 				})
 				ui.Show(func() bool { return fType.Get() == "github" }, func() {
 					ui.Field("发布范围", func() {
