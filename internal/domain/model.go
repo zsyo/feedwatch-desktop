@@ -119,6 +119,34 @@ type FeedCandidate struct {
 	Title string
 }
 
+// FeedCheckStatus is the outcome of one feed within a check cycle.
+type FeedCheckStatus string
+
+const (
+	FeedCheckPending   FeedCheckStatus = "pending"
+	FeedCheckOK        FeedCheckStatus = "ok"
+	FeedCheckUnchanged FeedCheckStatus = "unchanged"
+	FeedCheckFailed    FeedCheckStatus = "failed"
+	FeedCheckSkipped   FeedCheckStatus = "skipped"
+)
+
+// FeedCheckResult is one feed's state or result within a check cycle.
+type FeedCheckResult struct {
+	Feed   string
+	Status FeedCheckStatus
+	Error  string
+}
+
+// CheckProgress summarizes the current or most recent check cycle.
+type CheckProgress struct {
+	Running    bool
+	StartedAt  time.Time
+	FinishedAt time.Time
+	Total      int
+	Done       int
+	Results    []FeedCheckResult
+}
+
 // SeenState is the whole persisted state, keyed by feed name.
 type SeenState struct {
 	SchemaVersion int                   `json:"schema_version"`

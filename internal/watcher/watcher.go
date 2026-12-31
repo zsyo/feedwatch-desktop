@@ -48,6 +48,15 @@ type Options struct {
 	// OnCycle, when set, runs after every RunOnce cycle finishes, whatever
 	// its outcome, so the app can refresh views that read stored state.
 	OnCycle func()
+	// OnCheckStart, when set, runs after a cycle acquires the cycle lock and
+	// before fetching, with the names of the feeds it checks.
+	OnCheckStart func(feeds []string)
+	// OnCheckFeed, when set, runs from a fetch worker after each feed's
+	// fetch finishes. It may be called concurrently.
+	OnCheckFeed func(feed string, status domain.FeedCheckStatus, errText string)
+	// OnCheckFinish, when set, runs after a cycle finishes, whatever its
+	// outcome. It runs only when OnCheckStart ran.
+	OnCheckFinish func()
 	// CycleLock, when set, is shared by every Watcher that must not poll at
 	// the same time. RunOnce skips a cycle when its trylock fails.
 	CycleLock *sync.Mutex
@@ -131,6 +140,16 @@ func (w *Watcher) runTasks(ctx context.Context, tasks []FeedTask) error {
 	if w.opt.OnCycle != nil {
 		defer w.opt.OnCycle()
 	}
+	if w.opt.OnCheckStart != nil {
+		names := make([]string, len(tasks))
+		for i, t := range tasks {
+			names[i] = t.Name
+		}
+		w.opt.OnCheckStart(names)
+		if w.opt.OnCheckFinish != nil {
+			defer w.opt.OnCheckFinish()
+		}
+	}
 	pollCtx, cancel := context.WithTimeout(ctx, w.opt.Timeout)
 	defer cancel()
 
@@ -195,7 +214,12 @@ func (w *Watcher) fetchAll(ctx context.Context, tasks []FeedTask, state domain.S
 	for range workers {
 		wg.Go(func() {
 			for i := range indices {
-				outs[i] = w.fetchOne(ctx, tasks[i], state)
+				o := w.fetchOne(ctx, tasks[i], state)
+				outs[i] = o
+				if w.opt.OnCheckFeed != nil {
+					status, errText := checkOutcome(o)
+					w.opt.OnCheckFeed(o.name, status, errText)
+				}
 			}
 		})
 	}
@@ -205,6 +229,23 @@ func (w *Watcher) fetchAll(ctx context.Context, tasks []FeedTask, state domain.S
 	close(indices)
 	wg.Wait()
 	return outs
+}
+
+// checkOutcome maps one fetch outcome to the check summary shown in the UI.
+func checkOutcome(o outcome) (domain.FeedCheckStatus, string) {
+	switch {
+	case o.unavailableCode != 0:
+		if o.err != nil {
+			return domain.FeedCheckSkipped, o.err.Error()
+		}
+		return domain.FeedCheckSkipped, ""
+	case o.err != nil:
+		return domain.FeedCheckFailed, o.err.Error()
+	case o.notModified:
+		return domain.FeedCheckUnchanged, ""
+	default:
+		return domain.FeedCheckOK, ""
+	}
 }
 
 func (w *Watcher) fetchOne(ctx context.Context, t FeedTask, state domain.SeenState) outcome {

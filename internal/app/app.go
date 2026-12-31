@@ -47,6 +47,9 @@ type App struct {
 	// overlapping triggers skip instead of sending duplicate notifications.
 	pollMu sync.Mutex
 
+	// check tracks the running or most recent check cycle for the UI.
+	check checkState
+
 	// Detection cache for the notification process and fullscreen rules.
 	notifyDetectMu       sync.Mutex
 	notifyDetectAt       time.Time
@@ -530,6 +533,9 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 		FetchSpacing:     cfg.Poll.RequestSpacing.D(),
 		HistoryLimit:     cfg.Poll.HistoryLimit,
 		OnCycle:          a.notifyUpdate,
+		OnCheckStart:     a.checkStart,
+		OnCheckFeed:      a.checkFeed,
+		OnCheckFinish:    a.checkFinish,
 		CycleLock:        &a.pollMu,
 	}, a.log), nil
 }

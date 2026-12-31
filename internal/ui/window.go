@@ -52,6 +52,7 @@ type Controller interface {
 	SetUpdateChannel(string) error
 	CheckUpdate(channel, currentVersion string, done func(domain.UpdateInfo, error))
 	CheckNow()
+	CheckProgress() domain.CheckProgress
 	FeedSnapshot(name string) domain.FeedSnapshot
 	MarkReleaseRead(feed, id string) error
 	UnmarkReleaseRead(feed, id string) error
@@ -546,6 +547,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		updateChannel := ui.NewSignal(updateChannelIndex(cfg.Update.Channel))
 		updateStatus := ui.NewSignal("")
 		updateURL := ui.NewSignal("")
+		checkProgress := ui.NewSignalFunc(domain.CheckProgress{}, func(a, b domain.CheckProgress) bool {
+			return reflect.DeepEqual(a, b)
+		})
+		checkResults := ui.NewMemoFunc(func() []domain.FeedCheckResult {
+			return checkProgress.Get().Results
+		}, func(a, b []domain.FeedCheckResult) bool {
+			return slices.Equal(a, b)
+		})
+		checkOpen := ui.NewSignal(false)
 
 		// Draft signals for the add/edit form live for the whole view.
 		viewing := ui.NewSignal[*domain.Release](nil)
@@ -827,6 +837,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			lastChecked.Set(ctrl.LastCheckedTimes())
 			unreadFeeds.Set(ctrl.UnreadFeeds())
 			feedErrors.Set(ctrl.FeedErrors())
+			checkProgress.Set(ctrl.CheckProgress())
 		}
 		selectRepo := func(name string) {
 			selected.Set(name)
@@ -1089,6 +1100,33 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 									})
 								})
 							}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 6})
+						})
+						ui.Show(func() bool { return !checkProgress.Get().StartedAt.IsZero() }, func() {
+							ui.Row().Style(s.Of(
+								s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Padding(4, 8), s.Radius(8),
+								s.Cursor(s.CursorPointer),
+								s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
+								s.Hover(s.Background(s.Palette.SurfaceHover)),
+							)).OnClick(func() { checkOpen.Set(true) }).Children(func() {
+								ui.Icon(func() *ui.SVG { return svgRefresh }).Style(s.Size(13, 13), s.TextColor(s.Palette.TextMuted))
+								ui.Text(func() string { return checkSummaryText(checkProgress.Get()) }).Style(s.Of(
+									s.FontSize(11), s.TextColor(func() s.Color {
+										p := checkProgress.Get()
+										if p.Running {
+											return s.Palette.Accent
+										}
+										for _, r := range p.Results {
+											if r.Status == domain.FeedCheckFailed {
+												return s.Palette.Danger
+											}
+										}
+										return s.Palette.TextMuted
+									}), s.Grow(1), s.SingleLine(true),
+								))
+								ui.Text("详情").Style(s.Of(
+									s.FontSize(11), s.TextColor(s.Palette.Accent), s.NoShrink(true),
+								))
+							})
 						})
 						ui.Show(func() bool { return len(groups.Get()) > 0 }, func() {
 							ui.SelectNamed(groupFilter, groupOptions, groupFilterName).Style(s.Width(s.Fill)).Label("分组筛选")
@@ -1653,6 +1691,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			panel.Style(s.Width(460), s.Radius(16))
 			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, fGroup, formErr, groups, discoverForm, saveForm)
 		})
+
+		checkProgressDialog(checkOpen, checkProgress, checkResults)
 
 		// Release message dialog.
 		ui.DialogFor(viewing, func(rel *domain.Release, panel ui.Element) {
