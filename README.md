@@ -108,10 +108,10 @@ git push origin v0.2.0
 
 1. 复制 `<exe目录>/locales/zh-Hans.json`（源语言）或 `<exe目录>/locales/en.json`（英文），以目标语言的 BCP 47 标签重命名，例如繁体中文 `zh-Hant.json`、日语 `ja.json`。文件名必须是合法的 BCP 47 标签（`zh-Hans`、`zh-CN` 这类写法；`zh_hans` 等非法文件名会被跳过）。
 2. 翻译文件中的值；带 `{name}` 占位符的条目保留占位符名称，`@` 开头的元数据可按需同步修改（`description`、`placeholders` 类型；`en.json` 不含元数据，缺失键会回退源语言）。
-3. 将文件放回 `<exe目录>/locales/`，在设置中心点击「重新扫描语言文件」，或重启应用。
+3. 将文件放回 `<exe目录>/locales/`，在设置中心展开「语言」下拉框即可重新扫描，或重启应用。
 4. 在该语言的选择项中选择新语言即可生效。
 
-说明：`zh-Hans.json` 与 `en.json` 是内置语言模板，外部同名文件不会覆盖内置文案；文件名非法、JSON 损坏或缺少键位的语言文件会被跳过并记录到日志（`external language file skipped`），不影响其他语言和界面正常显示；某些未被翻译的键会回退源语言（简体中文）。`go run` 等源码运行方式下，运行时语言文件写入临时可执行文件目录的 `locales/`，不会修改仓库中的 `resources/locales/`。
+说明：`zh-Hans.json` 与 `en.json` 是内置语言模板，外部同名文件不会覆盖内置文案；每次展开设置中心的语言下拉框都会重新扫描语言目录，扫描失败时会弹出提示；文件名非法、JSON 损坏或缺少键位的语言文件会被跳过并记录到日志（`external language file skipped`），不影响其他语言和界面正常显示；某些未被翻译的键会回退源语言（简体中文）。`go run` 等源码运行方式下，运行时语言文件写入临时可执行文件目录的 `locales/`，不会修改仓库中的 `resources/locales/`。
 
 ## 使用说明
 

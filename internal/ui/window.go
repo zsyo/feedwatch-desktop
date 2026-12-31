@@ -539,13 +539,19 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		enabled := ui.NewSignal(initialEnabled)
 		openAtLogin := ui.NewSignal(ctrl.OpenAtLogin())
 		theme := ui.NewSignal(string(cfg.Theme))
-		langList := ui.NewSignalFunc(mygo.App.Languages(), slices.Equal[[]string])
 		langChoice := ui.NewSignal(mygo.App.ChosenLocale())
-		langOptions := ui.NewMemoFunc(func() []string {
-			return append([]string{""}, langList.Get()...)
-		}, slices.Equal[[]string])
+		langOptions := func() []string {
+			langs, err := ctrl.ReloadLocales()
+			if err != nil {
+				msg := locales.SettingsLanguageReloadFailed(err.Error())
+				if ctx := ui.Current(); ctx != nil {
+					ctx.Post(func() { ctx.Toast(msg) })
+				}
+				return append([]string{""}, mygo.App.Languages()...)
+			}
+			return append([]string{""}, langs...)
+		}
 		mygo.App.OnLocaleChanged(func(string) {
-			langList.Set(mygo.App.Languages())
 			langChoice.Set(mygo.App.ChosenLocale())
 		})
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
@@ -1483,18 +1489,6 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								return locales.SettingsLanguageDir(dir)
 							}
 							return ""
-						})
-						settingRow(locales.SettingsLanguageFilesTitle(), locales.SettingsLanguageFilesSubtitle(), func() {
-							ui.Button(locales.SettingsLanguageReload()).Style(primaryBtn).OnClick(func() {
-								langs, err := ctrl.ReloadLocales()
-								if err != nil {
-									ui.Current().Toast(locales.SettingsLanguageReloadFailed(err.Error()))
-									return
-								}
-								langList.Set(langs)
-								langChoice.Set(mygo.App.ChosenLocale())
-								ui.Current().Toast(locales.SettingsLanguageReloaded(len(langs)))
-							})
 						})
 						settingRow(locales.SettingsIntervalTitle(), locales.SettingsIntervalSubtitle(), func() {
 							ui.SelectNamed(interval, intervalOptions, intervalName).Style(settingsSelectStyle).Label(locales.SettingsIntervalLabel()).OnChange(func() {

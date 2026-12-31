@@ -42,13 +42,9 @@
   "logLevelWarn": "警告",
   "logLevelError": "错误",
   "settingsLanguageTitle": "语言",
-  "settingsLanguageSubtitle": "界面显示语言，可跟随系统或选择已添加的语言",
+  "settingsLanguageSubtitle": "界面显示语言，可跟随系统或选择已添加的语言；展开下拉框时会重新扫描语言文件",
   "settingsLanguageSystem": "跟随系统",
   "settingsLanguageDir": "语言文件目录：{dir}",
-  "settingsLanguageFilesTitle": "语言文件",
-  "settingsLanguageFilesSubtitle": "复制 zh-Hans.json 并改名为语言代码（如 de.json 或 ja.json）后翻译，放入上方目录再重新扫描即可。",
-  "settingsLanguageReload": "重新扫描语言文件",
-  "settingsLanguageReloaded": "已加载 {count} 种可用语言",
   "settingsLanguageReloadFailed": "加载语言文件失败：{message}",
   "settingsSubhead": "偏好设置与轮询参数",
   "settingsCardGeneral": "偏好设置",
@@ -376,16 +372,8 @@
       }
     }
   },
-  "@settingsLanguageReloaded": {
-    "description": "重新扫描语言文件后的提示：当前可用的语言数量。",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "@settingsLanguageReloadFailed": {
-    "description": "重新扫描语言文件失败时的提示。",
+    "description": "展开语言下拉框扫描语言文件失败时的提示。",
     "placeholders": {
       "message": {
         "type": "String"
