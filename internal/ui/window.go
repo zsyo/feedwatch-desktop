@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -21,6 +22,7 @@ import (
 	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
+	"feedwatch/locales"
 )
 
 // Controller is the set of actions the main window needs from the app layer.
@@ -38,6 +40,8 @@ type Controller interface {
 	ExportBackup() ([]byte, error)
 	ImportBackup([]byte) error
 	DiscoverFeed(string) ([]domain.FeedCandidate, error)
+	ReloadLocales() ([]string, error)
+	LocalesDir() string
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
@@ -320,6 +324,19 @@ func groupFilterName(v string) string {
 	return v
 }
 
+// languageName renders a language choice: the empty value follows the
+// system, and any other value shows its autonym, or the tag itself when the
+// language has none.
+func languageName(v string) string {
+	if v == "" {
+		return locales.SettingsLanguageSystem()
+	}
+	if name := i18n.Autonym(v); name != "" {
+		return name
+	}
+	return v
+}
+
 func logLevelName(v string) string {
 	switch v {
 	case config.LogLevelDebug:
@@ -522,6 +539,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		enabled := ui.NewSignal(initialEnabled)
 		openAtLogin := ui.NewSignal(ctrl.OpenAtLogin())
 		theme := ui.NewSignal(string(cfg.Theme))
+		langList := ui.NewSignalFunc(mygo.App.Languages(), slices.Equal[[]string])
+		langChoice := ui.NewSignal(mygo.App.ChosenLocale())
+		langOptions := ui.NewMemoFunc(func() []string {
+			return append([]string{""}, langList.Get()...)
+		}, slices.Equal[[]string])
+		mygo.App.OnLocaleChanged(func(string) {
+			langList.Set(mygo.App.Languages())
+			langChoice.Set(mygo.App.ChosenLocale())
+		})
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
 		historyLimit := ui.NewSignal(strconv.Itoa(func() int {
 			if cfg.Poll.HistoryLimit > 0 {
@@ -1445,6 +1471,28 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
 									ui.Current().Toast("主题设置失败: " + err.Error())
 								}
+							})
+						})
+						settingRow(locales.SettingsLanguageTitle(), locales.SettingsLanguageSubtitle(), func() {
+							ui.SelectNamed(langChoice, langOptions, languageName).Style(settingsSelectStyle).Label(locales.SettingsLanguageTitle()).OnChange(func() {
+								mygo.App.SetLocale(langChoice.Get())
+							})
+						}, func() string {
+							if dir := ctrl.LocalesDir(); dir != "" {
+								return locales.SettingsLanguageDir(dir)
+							}
+							return ""
+						})
+						settingRow(locales.SettingsLanguageFilesTitle(), locales.SettingsLanguageFilesSubtitle(), func() {
+							ui.Button(locales.SettingsLanguageReload()).Style(primaryBtn).OnClick(func() {
+								langs, err := ctrl.ReloadLocales()
+								if err != nil {
+									ui.Current().Toast(locales.SettingsLanguageReloadFailed(err.Error()))
+									return
+								}
+								langList.Set(langs)
+								langChoice.Set(mygo.App.ChosenLocale())
+								ui.Current().Toast(locales.SettingsLanguageReloaded(len(langs)))
 							})
 						})
 						settingRow("检查间隔", "间隔越短越及时，但会增加对 GitHub 的请求量。", func() {

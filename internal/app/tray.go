@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"feedwatch/internal/assets"
+	"feedwatch/locales"
 )
 
 // trayDoubleClickInterval is the window in which two primary clicks count as
@@ -52,18 +53,20 @@ func SetupTray(log *slog.Logger, show, check func(), quit func()) *Tray {
 		log = slog.Default()
 	}
 
-	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "显示主窗口", Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
-		{Label: "立即检查更新", Click: func(*mygo.MenuItem, *mygo.Window) { check() }},
-		mygo.Separator(),
-		{Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { quit() }},
-	})
+	menu := func() *mygo.Menu {
+		return mygo.NewMenu([]*mygo.MenuItem{
+			{Label: locales.TrayShow(), Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
+			{Label: locales.TrayCheckNow(), Click: func(*mygo.MenuItem, *mygo.Window) { check() }},
+			mygo.Separator(),
+			{Label: locales.TrayQuit(), Click: func(*mygo.MenuItem, *mygo.Window) { quit() }},
+		})
+	}
 	tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:   "feedwatch",
 		Icon: assets.TrayIcon(),
 		// The icon is full color, not a monochrome template for macOS to tint.
 		IconIsTemplate: false,
-		ToolTip:        "FeedWatch - 监听 GitHub Releases",
+		ToolTip:        locales.TrayTooltip(),
 		// No menu here: a tray menu consumes the primary click on some
 		// platforms, which would hide double clicks from OnClick. The
 		// handlers below open the menu on single and right clicks.
@@ -82,10 +85,15 @@ func SetupTray(log *slog.Logger, show, check func(), quit func()) *Tray {
 	popMenu := func() {
 		// mygo's menubar-native example installs the menu only for the
 		// popup, so primary clicks keep reaching OnClick afterwards.
-		tray.SetMenu(menu)
+		// The menu is built on every popup so its labels follow the
+		// current language.
+		tray.SetMenu(menu())
 		tray.PopUpMenu()
 		tray.SetMenu(nil)
 	}
+	mygo.App.OnLocaleChanged(func(string) {
+		tray.SetToolTip(locales.TrayTooltip())
+	})
 	cancelSingleClick := func() {
 		if timer != nil {
 			timer.Stop()

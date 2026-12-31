@@ -34,3 +34,171 @@ type Messages struct{ locale string }
 // "zh-Hant", or of the catalog's language that suits it best, "" for the
 // source language.
 func In(locale string) Messages { return Messages{locale} }
+
+// SettingsLanguageTitle says "语言"
+// in the language the app shows.
+func SettingsLanguageTitle() string {
+	return Catalog.Say("settingsLanguageTitle", nil)
+}
+
+// SettingsLanguageTitle says "语言"
+// in the language of msgs.
+func (msgs Messages) SettingsLanguageTitle() string {
+	return Catalog.Format(msgs.locale, "settingsLanguageTitle", nil)
+}
+
+// SettingsLanguageSubtitle says "界面显示语言，可跟随系统或选择已添加的语言"
+// in the language the app shows.
+func SettingsLanguageSubtitle() string {
+	return Catalog.Say("settingsLanguageSubtitle", nil)
+}
+
+// SettingsLanguageSubtitle says "界面显示语言，可跟随系统或选择已添加的语言"
+// in the language of msgs.
+func (msgs Messages) SettingsLanguageSubtitle() string {
+	return Catalog.Format(msgs.locale, "settingsLanguageSubtitle", nil)
+}
+
+// SettingsLanguageSystem says "跟随系统"
+// in the language the app shows.
+func SettingsLanguageSystem() string {
+	return Catalog.Say("settingsLanguageSystem", nil)
+}
+
+// SettingsLanguageSystem says "跟随系统"
+// in the language of msgs.
+func (msgs Messages) SettingsLanguageSystem() string {
+	return Catalog.Format(msgs.locale, "settingsLanguageSystem", nil)
+}
+
+// SettingsLanguageDir says "语言文件目录：{dir}"
+// in the language the app shows.
+//
+// 设置页语言选择下方：外部语言文件所在的目录。
+func SettingsLanguageDir(dir string) string {
+	return Catalog.Say("settingsLanguageDir", map[string]any{"dir": dir})
+}
+
+// SettingsLanguageDir says "语言文件目录：{dir}"
+// in the language of msgs.
+//
+// 设置页语言选择下方：外部语言文件所在的目录。
+func (msgs Messages) SettingsLanguageDir(dir string) string {
+	return Catalog.Format(msgs.locale, "settingsLanguageDir", map[string]any{"dir": dir})
+}
+
+// SettingsLanguageFilesTitle says "语言文件"
+// in the language the app shows.
+func SettingsLanguageFilesTitle() string {
+	return Catalog.Say("settingsLanguageFilesTitle", nil)
+}
+
+// SettingsLanguageFilesTitle says "语言文件"
+// in the language of msgs.
+func (msgs Messages) SettingsLanguageFilesTitle() string {
+	return Catalog.Format(msgs.locale, "settingsLanguageFilesTitle", nil)
+}
+
+// SettingsLanguageFilesSubtitle says "复制 zh-Hans.json 并改名为语言代码（如 de.json 或 ja.json…"
+// in the language the app shows.
+func SettingsLanguageFilesSubtitle() string {
+	return Catalog.Say("settingsLanguageFilesSubtitle", nil)
+}
+
+// SettingsLanguageFilesSubtitle says "复制 zh-Hans.json 并改名为语言代码（如 de.json 或 ja.json…"
+// in the language of msgs.
+func (msgs Messages) SettingsLanguageFilesSubtitle() string {
+	return Catalog.Format(msgs.locale, "settingsLanguageFilesSubtitle", nil)
+}
+
+// SettingsLanguageReload says "重新扫描语言文件"
+// in the language the app shows.
+func SettingsLanguageReload() string {
+	return Catalog.Say("settingsLanguageReload", nil)
+}
+
+// SettingsLanguageReload says "重新扫描语言文件"
+// in the language of msgs.
+func (msgs Messages) SettingsLanguageReload() string {
+	return Catalog.Format(msgs.locale, "settingsLanguageReload", nil)
+}
+
+// SettingsLanguageReloaded says "已加载 {count} 种可用语言"
+// in the language the app shows.
+//
+// 重新扫描语言文件后的提示：当前可用的语言数量。
+func SettingsLanguageReloaded(count int) string {
+	return Catalog.Say("settingsLanguageReloaded", map[string]any{"count": count})
+}
+
+// SettingsLanguageReloaded says "已加载 {count} 种可用语言"
+// in the language of msgs.
+//
+// 重新扫描语言文件后的提示：当前可用的语言数量。
+func (msgs Messages) SettingsLanguageReloaded(count int) string {
+	return Catalog.Format(msgs.locale, "settingsLanguageReloaded", map[string]any{"count": count})
+}
+
+// SettingsLanguageReloadFailed says "加载语言文件失败：{message}"
+// in the language the app shows.
+//
+// 重新扫描语言文件失败时的提示。
+func SettingsLanguageReloadFailed(message string) string {
+	return Catalog.Say("settingsLanguageReloadFailed", map[string]any{"message": message})
+}
+
+// SettingsLanguageReloadFailed says "加载语言文件失败：{message}"
+// in the language of msgs.
+//
+// 重新扫描语言文件失败时的提示。
+func (msgs Messages) SettingsLanguageReloadFailed(message string) string {
+	return Catalog.Format(msgs.locale, "settingsLanguageReloadFailed", map[string]any{"message": message})
+}
+
+// TrayShow says "显示主窗口"
+// in the language the app shows.
+func TrayShow() string {
+	return Catalog.Say("trayShow", nil)
+}
+
+// TrayShow says "显示主窗口"
+// in the language of msgs.
+func (msgs Messages) TrayShow() string {
+	return Catalog.Format(msgs.locale, "trayShow", nil)
+}
+
+// TrayCheckNow says "立即检查更新"
+// in the language the app shows.
+func TrayCheckNow() string {
+	return Catalog.Say("trayCheckNow", nil)
+}
+
+// TrayCheckNow says "立即检查更新"
+// in the language of msgs.
+func (msgs Messages) TrayCheckNow() string {
+	return Catalog.Format(msgs.locale, "trayCheckNow", nil)
+}
+
+// TrayQuit says "退出"
+// in the language the app shows.
+func TrayQuit() string {
+	return Catalog.Say("trayQuit", nil)
+}
+
+// TrayQuit says "退出"
+// in the language of msgs.
+func (msgs Messages) TrayQuit() string {
+	return Catalog.Format(msgs.locale, "trayQuit", nil)
+}
+
+// TrayTooltip says "FeedWatch - 监听 GitHub Releases"
+// in the language the app shows.
+func TrayTooltip() string {
+	return Catalog.Say("trayTooltip", nil)
+}
+
+// TrayTooltip says "FeedWatch - 监听 GitHub Releases"
+// in the language of msgs.
+func (msgs Messages) TrayTooltip() string {
+	return Catalog.Format(msgs.locale, "trayTooltip", nil)
+}
