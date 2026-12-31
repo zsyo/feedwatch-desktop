@@ -398,6 +398,10 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		fURL := ui.NewSignal("")
 		fToken := ui.NewSignal("")
 		fScope := ui.NewSignal(config.ReleaseScopeStable)
+		fInclude := ui.NewSignal("")
+		fExclude := ui.NewSignal("")
+		fVersionPattern := ui.NewSignal("")
+		fTestTitle := ui.NewSignal("")
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
@@ -414,6 +418,16 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					return "请输入 owner/repo"
 				}
 				return "请输入 releases.atom 地址"
+			}
+			if fType.Get() == "github" {
+				filterCfg := config.FilterConfig{
+					Include:        parseRuleLines(fInclude.Get()),
+					Exclude:        parseRuleLines(fExclude.Get()),
+					VersionPattern: strings.TrimSpace(fVersionPattern.Get()),
+				}
+				if err := filterCfg.Validate(); err != nil {
+					return "过滤规则无效：" + err.Error()
+				}
 			}
 			return ""
 		})
@@ -590,6 +604,10 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fURL.Set("")
 			fToken.Set("")
 			fScope.Set(config.ReleaseScopeStable)
+			fInclude.Set("")
+			fExclude.Set("")
+			fVersionPattern.Set("")
+			fTestTitle.Set("")
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
@@ -603,6 +621,10 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			} else {
 				fScope.Set(r.EffectiveReleaseScope())
 			}
+			fInclude.Set(strings.Join(r.Filter.Include, "\n"))
+			fExclude.Set(strings.Join(r.Filter.Exclude, "\n"))
+			fVersionPattern.Set(r.Filter.VersionPattern)
+			fTestTitle.Set("")
 			formOpen.Set(true)
 		}
 		saveForm := func(c *ui.Context) {
@@ -616,26 +638,37 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				URL:     strings.TrimSpace(fURL.Get()),
 				Enabled: true,
 			}
+			oldName := formEdit.Get()
+			var old config.RepoConfig
+			if oldName != "" {
+				for _, existing := range ctrl.Repos() {
+					if existing.Name == oldName {
+						old = existing
+						break
+					}
+				}
+			}
 			if r.Type == "github" {
 				r.ReleaseScope = fScope.Get()
 				// Release scope already decides which stable/prerelease
 				// releases are fetched, so title-based stable-only filtering
 				// is not applied on top of it.
 				r.Token = strings.TrimSpace(fToken.Get())
-				r.Filter = config.FilterConfig{StableOnly: false}
+				// Keep fields the form does not expose, then overlay the
+				// edited rules.
+				r.Filter = old.Filter
+				r.Filter.StableOnly = false
+				r.Filter.Include = parseRuleLines(fInclude.Get())
+				r.Filter.Exclude = parseRuleLines(fExclude.Get())
+				r.Filter.VersionPattern = strings.TrimSpace(fVersionPattern.Get())
 			} else {
 				r.ReleaseScope = config.ReleaseScopeAll
 				r.Filter = config.FilterConfig{}
 			}
 			// Editing an existing repo preserves its enabled flag; renaming
 			// updates that same entry instead of adding another subscription.
-			oldName := formEdit.Get()
 			if oldName != "" {
-				for _, old := range ctrl.Repos() {
-					if old.Name == oldName {
-						r.Enabled = old.Enabled
-					}
-				}
+				r.Enabled = old.Enabled
 				if err := ctrl.UpdateRepo(oldName, r); err != nil {
 					c.Toast("保存失败: " + err.Error())
 					return
@@ -1050,7 +1083,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(460), s.Radius(16))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, formErr, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, formErr, saveForm)
 		})
 
 		// Release message dialog.

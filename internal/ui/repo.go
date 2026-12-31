@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -8,6 +9,7 @@ import (
 
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
+	"feedwatch/internal/filter"
 )
 
 // iconButton is a compact icon-only button with a hover tooltip.
@@ -217,11 +219,55 @@ func errorBadge(err domain.FeedError) ui.Element {
 // Signal aliases keep the form helper signatures readable.
 type strSignal = *ui.Signal[string]
 
+// parseRuleLines splits a textarea into trimmed, non-empty rule patterns.
+func parseRuleLines(raw string) []string {
+	var out []string
+	for line := range strings.SplitSeq(raw, "\n") {
+		if p := strings.TrimSpace(line); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// filterTestMessage runs the form's current filter rules against a sample
+// release title and returns a human-readable result.
+func filterTestMessage(fType, title, include, exclude, versionPattern string) string {
+	if fType != "github" {
+		return ""
+	}
+	sample := strings.TrimSpace(title)
+	if sample == "" {
+		return "输入发布标题后可测试当前规则。"
+	}
+	rules := filter.Rules{
+		TrustSourceStability: true,
+		Include:              parseRuleLines(include),
+		Exclude:              parseRuleLines(exclude),
+		VersionPattern:       strings.TrimSpace(versionPattern),
+	}
+	res, err := filter.Test(rules, sample)
+	if err != nil {
+		return "正则无效：" + err.Error()
+	}
+	version := res.Version
+	if version == "" {
+		version = "未解析"
+	}
+	if !res.Kept {
+		return "忽略：" + res.Reason + "（版本 " + version + "）"
+	}
+	if !res.VersionMatched {
+		return "保留：版本 " + version + "（版本正则未命中，使用回退解析）"
+	}
+	return "保留：版本 " + version
+}
+
 // repoForm renders the add/edit subscription form, shown inside a dialog.
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
-	fName, fType, fURL, fToken, fScope strSignal,
+	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle strSignal,
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
@@ -235,37 +281,64 @@ func repoForm(
 		}).Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
 	})
 
-	ui.Form(func() {
-		ui.Field("名称", func() {
-			ui.TextInput(fName).Placeholder("例如 golang/go")
-		})
-		ui.Field("类型", func() {
-			ui.Select(fType, []string{"github", "atom"})
-		})
-		ui.Field("地址", func() {
-			ui.Show(func() bool { return fType.Get() == "github" }, func() {
-				ui.TextInput(fURL).Placeholder("owner/repo")
-			}, func() {
-				ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
-			})
-		})
-		ui.Show(func() bool { return fType.Get() == "github" }, func() {
-			ui.Field("发布范围", func() {
-				ui.SelectNamed(fScope, []string{
-					config.ReleaseScopeStable,
-					config.ReleaseScopePrerelease,
-					config.ReleaseScopeAll,
-				}, scopeName)
-			})
-			ui.Field("Token", func() {
-				ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
-			})
-		})
-		ui.Show(func() bool { return fType.Get() == "atom" }, func() {
-			ui.Field("发布条目", func() {
-				ui.Text("Atom 订阅固定获取全部条目，不区分正式版和预发布。").Style(s.Of(
-					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
-				))
+	ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(360))).
+		ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 10, 0, 0)).Children(func() {
+			ui.Form(func() {
+				ui.Field("名称", func() {
+					ui.TextInput(fName).Placeholder("例如 golang/go")
+				})
+				ui.Field("类型", func() {
+					ui.Select(fType, []string{"github", "atom"})
+				})
+				ui.Field("地址", func() {
+					ui.Show(func() bool { return fType.Get() == "github" }, func() {
+						ui.TextInput(fURL).Placeholder("owner/repo")
+					}, func() {
+						ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
+					})
+				})
+				ui.Show(func() bool { return fType.Get() == "github" }, func() {
+					ui.Field("发布范围", func() {
+						ui.SelectNamed(fScope, []string{
+							config.ReleaseScopeStable,
+							config.ReleaseScopePrerelease,
+							config.ReleaseScopeAll,
+						}, scopeName)
+					})
+					ui.Field("Token", func() {
+						ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
+					})
+					ui.Field("版本正则", func() {
+						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+							ui.TextInput(fVersionPattern).Placeholder(`(\d+\.\d+\.\d+(?:\.\d+)?)`)
+							ui.Text("用于从标题提取版本号；留空使用默认规则。使用 Go 正则（RE2），不支持环视与反向引用。").Style(s.Of(
+								s.FontSize(11), s.TextColor(s.Palette.TextMuted),
+							))
+						})
+					})
+					ui.Field("包含正则", func() {
+						ui.TextArea(fInclude).Placeholder("每行一条正则；留空表示不限制").Lines(2, 4).Style(s.Width(s.Fill))
+					})
+					ui.Field("排除正则", func() {
+						ui.TextArea(fExclude).Placeholder("每行一条正则；标题命中任意一条则忽略").Lines(2, 4).Style(s.Width(s.Fill))
+					})
+					ui.Field("规则测试", func() {
+						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+							ui.TextInput(fTestTitle).Placeholder("输入一个发布标题测试规则")
+							ui.Text(func() string {
+								return filterTestMessage(fType.Get(), fTestTitle.Get(), fInclude.Get(), fExclude.Get(), fVersionPattern.Get())
+							}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+						})
+					})
+				})
+				ui.Show(func() bool { return fType.Get() == "atom" }, func() {
+					ui.Field("发布条目", func() {
+						ui.Text("Atom 订阅固定获取全部条目，不区分正式版和预发布。").Style(s.Of(
+							s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+						))
+					})
+				})
 			})
 		})
 	})

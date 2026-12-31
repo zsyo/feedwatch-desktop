@@ -662,6 +662,9 @@ func (a *App) UpsertRepo(r config.RepoConfig) error {
 	}
 	a.mu.Unlock()
 
+	if err := next.Validate(); err != nil {
+		return err
+	}
 	if found && feedNeedsRefresh(old, r) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		err := a.st.InvalidateFeed(ctx, r.Name)

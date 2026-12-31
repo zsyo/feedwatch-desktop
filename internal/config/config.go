@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -52,6 +53,27 @@ type FilterConfig struct {
 	Include        []string `json:"include,omitempty"`
 	Exclude        []string `json:"exclude,omitempty"`
 	VersionPattern string   `json:"version_pattern,omitempty"`
+}
+
+// Validate checks that every custom pattern compiles under Go's regexp
+// dialect (RE2). An empty version pattern selects the built-in default.
+func (f FilterConfig) Validate() error {
+	for _, p := range f.Include {
+		if _, err := regexp.Compile(p); err != nil {
+			return fmt.Errorf("config: invalid include pattern %q: %w", p, err)
+		}
+	}
+	for _, p := range f.Exclude {
+		if _, err := regexp.Compile(p); err != nil {
+			return fmt.Errorf("config: invalid exclude pattern %q: %w", p, err)
+		}
+	}
+	if strings.TrimSpace(f.VersionPattern) != "" {
+		if _, err := regexp.Compile(f.VersionPattern); err != nil {
+			return fmt.Errorf("config: invalid version pattern %q: %w", f.VersionPattern, err)
+		}
+	}
+	return nil
 }
 
 // Release scope values shared by GitHub and Atom subscriptions.
@@ -343,6 +365,9 @@ func (c Config) Validate() error {
 			return fmt.Errorf("config: repos[%d] (%s): url is required", i, name)
 		}
 		if _, err := NormalizeReleaseScope(r.ReleaseScope); err != nil {
+			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
+		}
+		if err := r.Filter.Validate(); err != nil {
 			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
 		}
 	}

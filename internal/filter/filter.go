@@ -225,22 +225,59 @@ func stableVersion(title string, m []int) bool {
 }
 
 func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
+	out, kept, _, _ := f.keep(r)
+	return out, kept
+}
+
+// TestResult explains how one release title is treated by a rule set.
+type TestResult struct {
+	Kept bool
+	// Reason is empty when Kept is true; otherwise it names the rule that
+	// dropped the title.
+	Reason         string
+	Version        string
+	CoreVersion    string
+	Stable         bool
+	VersionMatched bool
+}
+
+// Test runs the rule set against one release title and reports the parsed
+// version and why the title would be kept or dropped.
+func Test(r Rules, title string) (TestResult, error) {
+	filtered, err := New(r)
+	if err != nil {
+		return TestResult{}, err
+	}
+	f := filtered.(*compiled)
+	rel, kept, reason, matched := f.keep(domain.Release{Title: title})
+	return TestResult{
+		Kept:           kept,
+		Reason:         reason,
+		Version:        rel.Version,
+		CoreVersion:    rel.CoreVersion,
+		Stable:         looksStable(strings.TrimSpace(title)),
+		VersionMatched: matched,
+	}, nil
+}
+
+func (f *compiled) keep(r domain.Release) (domain.Release, bool, string, bool) {
 	title := strings.TrimSpace(r.Title)
 	if title == "" {
-		return r, false
+		return r, false, "标题为空", false
 	}
 	if !f.trustSourceStability {
 		r.IsStable = looksStable(title)
 	}
 
 	matches := f.versionRe.FindAllStringSubmatchIndex(title, -1)
-	if f.stableOnly && len(matches) == 0 {
-		return r, false
+	versionMatched := len(matches) > 0
+	if f.stableOnly && !versionMatched {
+		return r, false, "版本正则未匹配", false
 	}
-	if len(matches) > 0 {
+	if versionMatched {
 		m := matches[len(matches)-1]
 		if f.stableOnly && !stableVersion(title, m) {
-			return r, false
+			return r, false, "版本看起来是预发布版", true
 		}
 		if len(m) >= 4 {
 			r.CoreVersion = title[m[2]:m[3]]
@@ -259,22 +296,22 @@ func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
 	}
 	if f.prereleaseOnly {
 		if r.IsStable {
-			return r, false
+			return r, false, "不是预发布版本", versionMatched
 		}
 		if !f.trustSourceStability && !looksPrerelease(title) {
-			return r, false
+			return r, false, "不是预发布版本", versionMatched
 		}
 	}
 
 	metaTitle := withoutMentions(title)
 	for _, re := range f.defaultExclude {
 		if re.MatchString(metaTitle) {
-			return r, false
+			return r, false, "匹配默认预发布排除规则 " + re.String(), versionMatched
 		}
 	}
 	for _, re := range f.exclude {
 		if re.MatchString(title) {
-			return r, false
+			return r, false, "匹配排除正则 " + re.String(), versionMatched
 		}
 	}
 	if len(f.include) > 0 {
@@ -286,10 +323,10 @@ func (f *compiled) Keep(r domain.Release) (domain.Release, bool) {
 			}
 		}
 		if !matched {
-			return r, false
+			return r, false, "未匹配任何包含正则", versionMatched
 		}
 	}
-	return r, true
+	return r, true, "", versionMatched
 }
 
 func (f *compiled) Apply(rs []domain.Release) []domain.Release {
