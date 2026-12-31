@@ -130,6 +130,11 @@ func main() {
 			return a.Config().Notify.Duration.D()
 		})
 		bubbles.SetLogger(logf)
+		bubbles.SetRead(func(feed, url string) {
+			if err := a.MarkNotificationRead(feed, url); err != nil {
+				logf.Error("mark notification release read failed", "feed", feed, "url", url, "err", err)
+			}
+		})
 		a.SetShow(bubbles.Show)
 
 		tray := app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })

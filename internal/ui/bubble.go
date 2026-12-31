@@ -234,6 +234,7 @@ type BubbleManager struct {
 	mu       sync.Mutex
 	windows  []*bubbleWindow
 	onOpen   func(feed string)
+	onRead   func(feed, url string)
 	duration func() time.Duration
 	log      *slog.Logger
 }
@@ -252,6 +253,21 @@ func (b *BubbleManager) SetLogger(log *slog.Logger) {
 	b.mu.Lock()
 	b.log = log
 	b.mu.Unlock()
+}
+
+// SetRead installs a callback called when a card's open action opens a
+// release page, so the app can mark that release as read.
+func (b *BubbleManager) SetRead(onRead func(feed, url string)) {
+	b.mu.Lock()
+	b.onRead = onRead
+	b.mu.Unlock()
+}
+
+func (b *BubbleManager) readCallback() func(feed, url string) {
+	b.mu.Lock()
+	onRead := b.onRead
+	b.mu.Unlock()
+	return onRead
 }
 
 func (b *BubbleManager) logger() *slog.Logger {
@@ -392,9 +408,13 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 			b.onOpen(feed)
 		}
 	}
-	openURL := func(url string) {
-		if url != "" {
-			ui.Current().OpenURL(url)
+	openURL := func(feed, url string) {
+		if url == "" {
+			return
+		}
+		ui.Current().OpenURL(url)
+		if onRead := b.readCallback(); onRead != nil {
+			onRead(feed, url)
 		}
 	}
 
@@ -523,7 +543,7 @@ func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onOpe
 // bubbleViewActions carries the deck's view, open, close, removal and hover hooks.
 type bubbleViewActions struct {
 	onView     func(feed string)
-	onOpenURL  func(url string)
+	onOpenURL  func(feed, url string)
 	onRemove   func(remaining int, expanded bool)
 	onHover    func(bool)
 	expandDown bool
@@ -545,8 +565,8 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			if c.url == "" || actions.onOpenURL == nil {
 				return nil
 			}
-			url := c.url
-			return func() { actions.onOpenURL(url) }
+			feed, url := c.feed, c.url
+			return func() { actions.onOpenURL(feed, url) }
 		}
 
 		removeCard := func(feed string, openMain bool) {

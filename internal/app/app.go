@@ -310,6 +310,33 @@ func (a *App) UnmarkReleaseRead(feed, id string) error {
 	return nil
 }
 
+// MarkNotificationRead marks the release opened from a notification card as
+// read. The URL identifies the opened release inside the feed's stored
+// releases, matching the card's behavior of opening the newest release when
+// several versions arrive together.
+func (a *App) MarkNotificationRead(feed, url string) error {
+	feed = strings.TrimSpace(feed)
+	url = strings.TrimSpace(url)
+	if feed == "" || url == "" {
+		return nil
+	}
+	key := ""
+	for _, r := range a.FeedSnapshot(feed).Releases {
+		if r.URL != "" && strings.EqualFold(r.URL, url) {
+			key = r.Key()
+			break
+		}
+	}
+	if key == "" {
+		key = url
+	}
+	if err := a.MarkReleaseRead(feed, key); err != nil {
+		return err
+	}
+	a.notifyUpdate()
+	return nil
+}
+
 // MarkAllReleasesRead implements ui.Controller. It records every release
 // currently displayed for the feed as read.
 func (a *App) MarkAllReleasesRead(feed string) error {
