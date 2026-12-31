@@ -106,6 +106,9 @@ type RepoConfig struct {
 	Token        string       `json:"token,omitempty"`
 	ReleaseScope string       `json:"release_scope,omitempty"`
 	Filter       FilterConfig `json:"filter"`
+	// NotifyMode overrides Notify.Mode for this subscription. Empty follows
+	// the global setting; normal, sound or silent override it.
+	NotifyMode string `json:"notify_mode,omitempty"`
 	// UpdatedAt is when the subscription was last added or edited.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
 }
@@ -144,12 +147,47 @@ type HTTPConfig struct {
 	Proxy string `json:"proxy,omitempty"`
 }
 
+// Notification delivery modes shared by the global setting, the fullscreen
+// and process rules, and per-subscription overrides. "off" disables a rule.
+const (
+	NotifyModeNormal = "normal"
+	NotifyModeSound  = "sound"
+	NotifyModeSilent = "silent"
+	NotifyModeOff    = "off"
+)
+
+// NormalizeNotifyMode validates and normalises a notification delivery mode.
+// An empty value and "off" both return "" so callers treat them as disabled.
+func NormalizeNotifyMode(raw string) (string, error) {
+	mode := strings.ToLower(strings.TrimSpace(raw))
+	switch mode {
+	case "", NotifyModeOff:
+		return "", nil
+	case NotifyModeNormal, NotifyModeSound, NotifyModeSilent:
+		return mode, nil
+	default:
+		return "", fmt.Errorf("config: notify mode must be normal, sound, silent or off, got %q", raw)
+	}
+}
+
 // NotifyConfig controls the on-screen notification bubbles.
 type NotifyConfig struct {
 	// Duration is how long a bubble stays visible without hover.
 	Duration Duration `json:"duration"`
 	// SoundEnabled plays a short cue when new releases are announced.
 	SoundEnabled bool `json:"sound_enabled"`
+	// Mode is the default delivery mode: normal (card and sound), sound
+	// (sound only, no card) or silent (paused). Empty means normal.
+	Mode string `json:"mode,omitempty"`
+	// FullscreenMode replaces the delivery mode while a fullscreen or
+	// borderless fullscreen window is in the foreground. Empty or "off"
+	// disables the rule.
+	FullscreenMode string `json:"fullscreen_mode,omitempty"`
+	// ProcessMode replaces the delivery mode while any process in Processes
+	// is running. Empty or "off" disables the rule.
+	ProcessMode string `json:"process_mode,omitempty"`
+	// Processes lists process names or full paths watched by ProcessMode.
+	Processes []string `json:"processes,omitempty"`
 }
 
 // Log level values persisted in the configuration.
@@ -337,6 +375,15 @@ func (c Config) Validate() error {
 	if c.Notify.Duration.D() <= 0 {
 		return errors.New("config: notify.duration must be positive")
 	}
+	if _, err := NormalizeNotifyMode(c.Notify.Mode); err != nil {
+		return fmt.Errorf("config: notify.mode: %w", err)
+	}
+	if _, err := NormalizeNotifyMode(c.Notify.FullscreenMode); err != nil {
+		return fmt.Errorf("config: notify.fullscreen_mode: %w", err)
+	}
+	if _, err := NormalizeNotifyMode(c.Notify.ProcessMode); err != nil {
+		return fmt.Errorf("config: notify.process_mode: %w", err)
+	}
 	if _, err := NormalizeLogLevel(c.Log.Level); err != nil {
 		return err
 	}
@@ -369,6 +416,9 @@ func (c Config) Validate() error {
 		}
 		if err := r.Filter.Validate(); err != nil {
 			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
+		}
+		if _, err := NormalizeNotifyMode(r.NotifyMode); err != nil {
+			return fmt.Errorf("config: repos[%d] (%s): notify_mode: %w", i, name, err)
 		}
 	}
 	return nil

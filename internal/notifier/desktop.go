@@ -29,6 +29,21 @@ type ShowFunc func(Message)
 // so this package stays free of mygo audio.
 type PlayFunc func()
 
+// DeliveryMode customizes how a notification is presented.
+type DeliveryMode string
+
+const (
+	// DeliveryNormal shows the card and plays the sound.
+	DeliveryNormal DeliveryMode = "normal"
+	// DeliverySoundOnly plays the sound without showing a card.
+	DeliverySoundOnly DeliveryMode = "sound"
+	// DeliverySilent suppresses both the card and the sound.
+	DeliverySilent DeliveryMode = "silent"
+)
+
+// ModeFunc reports the delivery mode for the items of one feed.
+type ModeFunc func(feed string) DeliveryMode
+
 // Desktop implements notifier.Notifier by forwarding rendered messages to a
 // ShowFunc. The first poll's baseline is intentionally silent: the watcher
 // still commits its state, but no bubble is shown, so starting the app never
@@ -36,6 +51,7 @@ type PlayFunc func()
 type Desktop struct {
 	show ShowFunc
 	play PlayFunc
+	mode ModeFunc
 	log  *slog.Logger
 
 	mu           sync.Mutex
@@ -60,6 +76,14 @@ func (d *Desktop) SetPlay(play PlayFunc) {
 	d.mu.Unlock()
 }
 
+// SetMode installs the delivery mode lookup. A nil lookup delivers every
+// notification normally.
+func (d *Desktop) SetMode(mode ModeFunc) {
+	d.mu.Lock()
+	d.mode = mode
+	d.mu.Unlock()
+}
+
 func (d *Desktop) Type() string { return "desktop" }
 
 // Send implements the Notifier interface.
@@ -75,10 +99,38 @@ func (d *Desktop) Send(ctx context.Context, n domain.Notification) error {
 	if len(n.Items) == 0 {
 		return nil
 	}
-	if d.show == nil {
+
+	d.mu.Lock()
+	mode := d.mode
+	d.mu.Unlock()
+
+	shown := n.Items
+	soundOnly := false
+	if mode != nil {
+		shown = make([]domain.ReleaseItem, 0, len(n.Items))
+		for _, it := range n.Items {
+			switch mode(it.Feed) {
+			case DeliverySilent:
+				continue
+			case DeliverySoundOnly:
+				soundOnly = true
+			default:
+				shown = append(shown, it)
+			}
+		}
+	}
+	if len(shown) == 0 && !soundOnly {
+		d.log.Info("notification suppressed by delivery mode", "items", len(n.Items))
 		return nil
 	}
-	d.show(Render(n))
+	if d.show == nil && !soundOnly {
+		return nil
+	}
+	if len(shown) > 0 && d.show != nil {
+		filtered := n
+		filtered.Items = shown
+		d.show(Render(filtered))
+	}
 	// Digest mode sends one batch per round. The timestamp guard also keeps
 	// per-feed fan-out to one sound when several batches share a round.
 	d.playOnce(n.GeneratedAt)

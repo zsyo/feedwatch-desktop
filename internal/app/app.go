@@ -46,6 +46,12 @@ type App struct {
 	// pollMu is shared by the periodic watcher and every CheckNow watcher so
 	// overlapping triggers skip instead of sending duplicate notifications.
 	pollMu sync.Mutex
+
+	// Detection cache for the notification process and fullscreen rules.
+	notifyDetectMu       sync.Mutex
+	notifyDetectAt       time.Time
+	notifyProcessRunning bool
+	notifyFullscreen     bool
 }
 
 // New builds an App. show is the bubble callback supplied by the UI layer.
@@ -481,6 +487,7 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 	tasks := a.buildTasks(cfg)
 	n := notifier.NewDesktop(a.show, a.log)
 	n.SetPlay(a.playNotifySound)
+	n.SetMode(a.notifyModeForFeed)
 	return watcher.New(tasks, a.st, n, watcher.Options{
 		Interval:         cfg.Poll.Interval.D(),
 		Timeout:          2 * time.Minute,
