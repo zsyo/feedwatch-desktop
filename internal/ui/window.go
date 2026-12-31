@@ -312,6 +312,13 @@ func themeName(v string) string {
 	}
 }
 
+func groupFilterName(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return "全部分组"
+	}
+	return v
+}
+
 func logLevelName(v string) string {
 	switch v {
 	case config.LogLevelDebug:
@@ -484,6 +491,28 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			return reflect.DeepEqual(a, b)
 		})
 		filter := ui.NewSignal("")
+		groupFilter := ui.NewSignal("")
+		groups := ui.NewMemoFunc(func() []string {
+			seen := map[string]bool{}
+			var out []string
+			for _, r := range repos.Get() {
+				g := strings.TrimSpace(r.Group)
+				if g == "" || seen[g] {
+					continue
+				}
+				seen[g] = true
+				out = append(out, g)
+			}
+			slices.Sort(out)
+			return out
+		}, slices.Equal[[]string])
+		groupOptions := ui.NewMemoFunc(func() []string {
+			opts := append([]string{""}, groups.Get()...)
+			if g := strings.TrimSpace(groupFilter.Get()); g != "" && !slices.Contains(groups.Get(), g) {
+				opts = append(opts, g)
+			}
+			return opts
+		}, slices.Equal[[]string])
 		releaseQuery := ui.NewSignal("")
 		onlyUnread := ui.NewSignal(false)
 		sortField := ui.NewSignal(defaultSortField)
@@ -533,6 +562,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		fTestTitle := ui.NewSignal("")
 		fNotifyMode := ui.NewSignal("")
 		fInterval := ui.NewSignal("")
+		fGroup := ui.NewSignal("")
 		discoverNote := ui.NewSignal("")
 		discoverResults := ui.NewSignalFunc([]domain.FeedCandidate(nil), slices.Equal[[]domain.FeedCandidate])
 		discoverBusy := ui.NewSignal(false)
@@ -559,6 +589,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				if d, err := time.ParseDuration(raw); err != nil || d <= 0 {
 					return "检查间隔无效"
 				}
+			}
+			if len([]rune(strings.TrimSpace(fGroup.Get()))) > config.MaxGroupLength {
+				return fmt.Sprintf("分组名称不能超过 %d 个字符", config.MaxGroupLength)
 			}
 			if fType.Get() == "github" {
 				filterCfg := config.FilterConfig{
@@ -829,8 +862,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		visible := ui.NewMemoFunc(func() []config.RepoConfig {
 			list := append([]config.RepoConfig(nil), repos.Get()...)
 			needle := strings.ToLower(strings.TrimSpace(filter.Get()))
-			if needle != "" {
+			group := strings.TrimSpace(groupFilter.Get())
+			if needle != "" || group != "" {
 				list = slices.DeleteFunc(list, func(r config.RepoConfig) bool {
+					if group != "" && strings.TrimSpace(r.Group) != group {
+						return true
+					}
+					if needle == "" {
+						return false
+					}
 					return !strings.Contains(strings.ToLower(r.Name), needle) &&
 						!strings.Contains(strings.ToLower(r.URL), needle) &&
 						!strings.Contains(strings.ToLower(typeLabel(r.Type)), needle)
@@ -880,6 +920,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fTestTitle.Set("")
 			fNotifyMode.Set("")
 			fInterval.Set("")
+			fGroup.Set("")
 			resetDiscover()
 			formOpen.Set(true)
 		}
@@ -900,6 +941,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fTestTitle.Set("")
 			fNotifyMode.Set(strings.TrimSpace(r.NotifyMode))
 			fInterval.Set(intervalOptionValue(r.Interval.D()))
+			fGroup.Set(strings.TrimSpace(r.Group))
 			resetDiscover()
 			formOpen.Set(true)
 		}
@@ -914,6 +956,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				URL:        strings.TrimSpace(fURL.Get()),
 				Enabled:    true,
 				NotifyMode: strings.TrimSpace(fNotifyMode.Get()),
+				Group:      strings.TrimSpace(fGroup.Get()),
 			}
 			if raw := strings.TrimSpace(fInterval.Get()); raw != "" {
 				d, err := time.ParseDuration(raw)
@@ -1047,6 +1090,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								})
 							}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 6})
 						})
+						ui.Show(func() bool { return len(groups.Get()) > 0 }, func() {
+							ui.SelectNamed(groupFilter, groupOptions, groupFilterName).Style(s.Width(s.Fill)).Label("分组筛选")
+						})
 						ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
 							ui.Text("没有匹配的订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 						}, func() {
@@ -1105,6 +1151,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 										ui.Text(func() string { return typeLabel(currentRepo().Type) }).Style(badgeStyle)
 										ui.Show(func() bool { return feedErrors.Get()[selected.Get()].Kind != "" }, func() {
 											errorBadge(feedErrors.Get()[selected.Get()])
+										})
+										ui.Show(func() bool { return currentRepo().Group != "" }, func() {
+											ui.Text(func() string { return currentRepo().Group }).Style(badgeStyle)
 										})
 									})
 								})
@@ -1602,7 +1651,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(460), s.Radius(16))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, formErr, discoverForm, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, fGroup, formErr, groups, discoverForm, saveForm)
 		})
 
 		// Release message dialog.

@@ -83,6 +83,11 @@ func repoListItem(
 				ui.Text(typeLabel(r.Type)).Style(s.Of(
 					s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
 				))
+				if g := strings.TrimSpace(r.Group); g != "" {
+					ui.Text("· " + truncateProcessLabel(g, 10)).Style(s.Of(
+						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
+					)).Tooltip(g)
+				}
 				if !r.Enabled {
 					ui.Text("· 已停用").Style(s.Of(
 						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
@@ -323,8 +328,9 @@ func candidateLabel(c domain.FeedCandidate) string {
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
-	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval strSignal,
+	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, fGroup strSignal,
 	formErr *ui.Memo[string],
+	groups *ui.Memo[[]string],
 	discover discoverFormState,
 	saveForm func(*ui.Context),
 ) {
@@ -384,6 +390,24 @@ func repoForm(
 				})
 				ui.Field("检查间隔", func() {
 					ui.SelectNamed(fInterval, repoIntervalOptions, repoIntervalName)
+				})
+				ui.Field("分组", func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+						ui.TextInput(fGroup).Placeholder("例如 开发工具；留空表示未分组")
+						ui.Show(func() bool { return len(groups.Get()) > 0 }, func() {
+							ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true))).Children(func() {
+								ui.For(groups, func(g string) string { return g }, func(g string) {
+									ui.Button(g).Style(primaryBtn).OnClick(func() {
+										if strings.TrimSpace(fGroup.Get()) == g {
+											fGroup.Set("")
+											return
+										}
+										fGroup.Set(g)
+									})
+								})
+							})
+						})
+					})
 				})
 				ui.Show(func() bool { return fType.Get() == "github" }, func() {
 					ui.Field("发布范围", func() {

@@ -113,9 +113,15 @@ type RepoConfig struct {
 	// subscription. Empty follows the global setting; normal, sound or silent
 	// override it.
 	NotifyMode string `json:"notify_mode,omitempty"`
+	// Group is an optional user-defined group name used to filter the
+	// subscription list. Empty means ungrouped.
+	Group string `json:"group,omitempty"`
 	// UpdatedAt is when the subscription was last added or edited.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
 }
+
+// MaxGroupLength limits the subscription group name length.
+const MaxGroupLength = 40
 
 // EffectiveReleaseScope returns the release scope for the subscription.
 // GitHub subscriptions default to stable; Atom subscriptions without an
@@ -457,6 +463,9 @@ func (c Config) Validate() error {
 		}
 		if _, err := NormalizeNotifyMode(r.NotifyMode); err != nil {
 			return fmt.Errorf("config: repos[%d] (%s): notify_mode: %w", i, name, err)
+		}
+		if len([]rune(strings.TrimSpace(r.Group))) > MaxGroupLength {
+			return fmt.Errorf("config: repos[%d] (%s): group must be at most %d characters", i, name, MaxGroupLength)
 		}
 	}
 	return nil
