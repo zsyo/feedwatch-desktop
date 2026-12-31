@@ -19,6 +19,8 @@ const (
 	bubbleWidth       = 360
 	bubbleMargin      = 16
 	bubbleGap         = 12
+	scrollbarReserve  = 12
+	cardWidth         = bubbleWidth - scrollbarReserve
 	cardHeight        = 100
 	cardGap           = 8
 	deckPeek          = 6
@@ -456,10 +458,6 @@ var (
 		s.Radius(14), s.Padding(12, 16), s.Gap(4),
 		s.Background(s.Palette.Surface),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Shadow(
-			s.BoxShadow{Y: 2, Blur: 8, Color: s.RGBA(0, 0, 0, 0.12)},
-			s.BoxShadow{Y: 12, Blur: 30, Color: s.RGBA(0, 0, 0, 0.10)},
-		),
 	)
 	deckFlowCard = s.Of(deckCard, s.Width(s.Fill), s.Height(cardHeight), s.Cursor(s.CursorPointer))
 	deckBackCard = s.Of(
@@ -556,7 +554,7 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			peek := min(len(list)-1, deckMaxPeek)
 			collapsedHeight := collapsedDeckHeight(len(list))
 			ui.Column().Style(s.Of(
-				s.Width(s.Fill), s.Height(collapsedHeight), s.Position(s.Relative),
+				s.Width(cardWidth), s.Height(collapsedHeight), s.Position(s.Relative),
 			)).Children(func() {
 				for i := peek; i >= 1; i-- {
 					top := (peek - i) * deckPeek
@@ -592,8 +590,7 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(expandedHeight))).
 				ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
 				ui.Column().Style(s.Of(
-					s.Width(s.Fill), s.Gap(cardGap), s.Reverse(!actions.expandDown),
-					s.Padding(0, 12, 0, 0),
+					s.Width(cardWidth), s.Gap(cardGap), s.Reverse(!actions.expandDown),
 				)).Children(func() {
 					ui.For(remaining, func(c sourceCard) string { return c.feed }, func(c sourceCard) {
 						card := c
