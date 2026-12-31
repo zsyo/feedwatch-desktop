@@ -504,7 +504,13 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 			a.log.Error("build filter", "feed", r.Name, "url", r.URL, "err", err)
 			continue
 		}
-		tasks = append(tasks, watcher.FeedTask{Name: r.Name, URL: r.URL, Source: src, Filter: f})
+		tasks = append(tasks, watcher.FeedTask{
+			Name:     r.Name,
+			URL:      r.URL,
+			Source:   src,
+			Filter:   f,
+			Interval: r.Interval.D(),
+		})
 	}
 	return tasks
 }

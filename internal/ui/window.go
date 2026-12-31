@@ -66,6 +66,20 @@ const (
 
 var intervalOptions = []string{"5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
 
+// intervalOptionValue maps a stored duration back to its select option value,
+// returning "" when the subscription follows the global interval.
+func intervalOptionValue(d time.Duration) string {
+	if d <= 0 {
+		return ""
+	}
+	for _, opt := range intervalOptions {
+		if parsed, err := time.ParseDuration(opt); err == nil && parsed == d {
+			return opt
+		}
+	}
+	return d.String()
+}
+
 // intervalName renders a stored duration as a Chinese label. Matching the
 // parsed value handles both "5m" and its reload form "5m0s".
 func intervalName(v string) string {
@@ -501,6 +515,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		fVersionPattern := ui.NewSignal("")
 		fTestTitle := ui.NewSignal("")
 		fNotifyMode := ui.NewSignal("")
+		fInterval := ui.NewSignal("")
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
@@ -517,6 +532,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					return "请输入 owner/repo"
 				}
 				return "请输入 releases.atom 地址"
+			}
+			if raw := strings.TrimSpace(fInterval.Get()); raw != "" {
+				if d, err := time.ParseDuration(raw); err != nil || d <= 0 {
+					return "检查间隔无效"
+				}
 			}
 			if fType.Get() == "github" {
 				filterCfg := config.FilterConfig{
@@ -759,6 +779,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fVersionPattern.Set("")
 			fTestTitle.Set("")
 			fNotifyMode.Set("")
+			fInterval.Set("")
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
@@ -777,6 +798,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fVersionPattern.Set(r.Filter.VersionPattern)
 			fTestTitle.Set("")
 			fNotifyMode.Set(strings.TrimSpace(r.NotifyMode))
+			fInterval.Set(intervalOptionValue(r.Interval.D()))
 			formOpen.Set(true)
 		}
 		saveForm := func(c *ui.Context) {
@@ -790,6 +812,14 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				URL:        strings.TrimSpace(fURL.Get()),
 				Enabled:    true,
 				NotifyMode: strings.TrimSpace(fNotifyMode.Get()),
+			}
+			if raw := strings.TrimSpace(fInterval.Get()); raw != "" {
+				d, err := time.ParseDuration(raw)
+				if err != nil || d <= 0 {
+					c.Toast("检查间隔无效")
+					return
+				}
+				r.Interval = config.Duration(d)
 			}
 			oldName := formEdit.Get()
 			var old config.RepoConfig
@@ -1457,7 +1487,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(460), s.Radius(16))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, formErr, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, formErr, saveForm)
 		})
 
 		// Release message dialog.

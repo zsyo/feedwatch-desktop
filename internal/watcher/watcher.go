@@ -27,6 +27,9 @@ type FeedTask struct {
 	URL    string // configured feed address, logged with every poll event
 	Source source.Source
 	Filter filter.Filter // nil means "no filtering" (useful for tests / custom sources)
+	// Interval overrides Options.Interval for this feed. Zero follows the
+	// global interval.
+	Interval time.Duration
 }
 
 type Options struct {
@@ -101,9 +104,17 @@ type outcome struct {
 	errorKind       string // visible error badge kind (redirect, etc.)
 }
 
-// RunOnce executes exactly one poll cycle. It is the entry point for -once and
-// for the tests that assert the first-run / restart / retry semantics.
+// RunOnce executes exactly one poll cycle covering every task. It is the entry
+// point for -once and for the tests that assert the first-run / restart /
+// retry semantics.
 func (w *Watcher) RunOnce(ctx context.Context) error {
+	return w.runTasks(ctx, w.tasks)
+}
+
+// runTasks executes one poll cycle for the given tasks. The rest of the
+// watcher state stays untouched, so per-task scheduling can refresh only the
+// feeds whose own interval elapsed.
+func (w *Watcher) runTasks(ctx context.Context, tasks []FeedTask) error {
 	if w.opt.CycleLock != nil {
 		if !w.opt.CycleLock.TryLock() {
 			w.log.Info("poll cycle skipped: another check is already running")
@@ -155,7 +166,7 @@ func (w *Watcher) RunOnce(ctx context.Context) error {
 	if w.prefetch != nil {
 		pollCtx = w.prefetch(pollCtx)
 	}
-	outs := w.fetchAll(pollCtx, state)
+	outs := w.fetchAll(pollCtx, tasks, state)
 	if firstRun {
 		return w.baseline(pollCtx, &state, outs, now)
 	}
@@ -167,22 +178,22 @@ func (w *Watcher) RunOnce(ctx context.Context) error {
 // which worker finishes first. A cancelled/timed-out context makes the
 // remaining Acquire calls fail fast; those feeds are simply skipped (and stay
 // uncommitted) until the next cycle.
-func (w *Watcher) fetchAll(ctx context.Context, state domain.SeenState) []outcome {
-	outs := make([]outcome, len(w.tasks))
-	if len(w.tasks) == 0 {
+func (w *Watcher) fetchAll(ctx context.Context, tasks []FeedTask, state domain.SeenState) []outcome {
+	outs := make([]outcome, len(tasks))
+	if len(tasks) == 0 {
 		return outs
 	}
 	indices := make(chan int)
-	workers := min(w.fetchGate.Concurrency(), len(w.tasks))
+	workers := min(w.fetchGate.Concurrency(), len(tasks))
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
 			for i := range indices {
-				outs[i] = w.fetchOne(ctx, i, state)
+				outs[i] = w.fetchOne(ctx, tasks[i], state)
 			}
 		})
 	}
-	for i := range w.tasks {
+	for i := range tasks {
 		indices <- i
 	}
 	close(indices)
@@ -190,8 +201,7 @@ func (w *Watcher) fetchAll(ctx context.Context, state domain.SeenState) []outcom
 	return outs
 }
 
-func (w *Watcher) fetchOne(ctx context.Context, i int, state domain.SeenState) outcome {
-	t := w.tasks[i]
+func (w *Watcher) fetchOne(ctx context.Context, t FeedTask, state domain.SeenState) outcome {
 	fs := state.Feeds[t.Name]
 	// Feeds that previously returned a permanent error are skipped without
 	// acquiring a rate-limit slot or making an HTTP request. Editing the
@@ -649,26 +659,79 @@ func toItem(feed string, r domain.Release, isNew bool) domain.ReleaseItem {
 	}
 }
 
-// Run executes a cycle immediately (when configured), then on every tick.
-// RunOnce is called inline so cycles never overlap; ctx cancellation propagates
-// into the in-flight HTTP requests.
+// Run executes a cycle immediately (when configured), then runs each feed on
+// its own interval: feeds with a per-task Interval are polled that often while
+// the rest follow Options.Interval. cycles never overlap; ctx cancellation
+// propagates into the in-flight HTTP requests.
 func (w *Watcher) Run(ctx context.Context) error {
 	if w.opt.RunOnStart {
-		if err := w.RunOnce(ctx); err != nil {
+		if err := w.runTasks(ctx, w.tasks); err != nil {
 			w.log.Error("initial poll failed", "err", err)
 		}
 	}
-	ticker := time.NewTicker(w.opt.Interval)
-	defer ticker.Stop()
+	now := w.now()
+	next := make([]time.Time, len(w.tasks))
+	for i, t := range w.tasks {
+		next[i] = now.Add(w.taskInterval(t))
+	}
+	// The first scheduled cycle covers every task so a deferred first run
+	// establishes the baseline for all feeds at once.
+	firstCycle := !w.opt.RunOnStart
 	for {
+		timer := time.NewTimer(nextWake(w.now(), next))
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			w.log.Info("shutting down")
 			return nil
-		case <-ticker.C:
-			if err := w.RunOnce(ctx); err != nil {
+		case <-timer.C:
+			now := w.now()
+			var due []FeedTask
+			if firstCycle {
+				firstCycle = false
+				due = append(due, w.tasks...)
+				for i := range next {
+					next[i] = now.Add(w.taskInterval(w.tasks[i]))
+				}
+			} else {
+				for i, t := range w.tasks {
+					if !next[i].After(now) {
+						due = append(due, t)
+						next[i] = now.Add(w.taskInterval(t))
+					}
+				}
+			}
+			if len(due) == 0 {
+				continue
+			}
+			if err := w.runTasks(ctx, due); err != nil {
 				w.log.Error("poll failed", "err", err)
 			}
 		}
 	}
+}
+
+// taskInterval returns the effective polling interval of one task.
+func (w *Watcher) taskInterval(t FeedTask) time.Duration {
+	if t.Interval > 0 {
+		return t.Interval
+	}
+	return w.opt.Interval
+}
+
+// nextWake returns how long to wait until the earliest scheduled task is due.
+func nextWake(now time.Time, next []time.Time) time.Duration {
+	if len(next) == 0 {
+		return time.Hour
+	}
+	wait := next[0].Sub(now)
+	for _, t := range next[1:] {
+		if d := t.Sub(now); d < wait {
+			wait = d
+		}
+	}
+	if wait <= 0 {
+		return time.Millisecond
+	}
+	return wait
 }

@@ -106,6 +106,9 @@ type RepoConfig struct {
 	Token        string       `json:"token,omitempty"`
 	ReleaseScope string       `json:"release_scope,omitempty"`
 	Filter       FilterConfig `json:"filter"`
+	// Interval overrides Poll.Interval for this subscription. Zero follows
+	// the global interval.
+	Interval Duration `json:"interval,omitempty"`
 	// NotifyMode overrides the global notification switches for this
 	// subscription. Empty follows the global setting; normal, sound or silent
 	// override it.
@@ -428,6 +431,9 @@ func (c Config) Validate() error {
 		}
 		if _, err := NormalizeReleaseScope(r.ReleaseScope); err != nil {
 			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
+		}
+		if r.Interval.D() < 0 {
+			return fmt.Errorf("config: repos[%d] (%s): interval must not be negative", i, name)
 		}
 		if err := r.Filter.Validate(); err != nil {
 			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)

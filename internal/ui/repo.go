@@ -88,6 +88,11 @@ func repoListItem(
 						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
 					))
 				}
+				if d := r.Interval.D(); d > 0 {
+					ui.Text("· " + intervalName(d.String())).Style(s.Of(
+						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
+					))
+				}
 				ui.Box().Style(s.Grow(1))
 				ui.Text(func() string {
 					if err := feedErrors.Get()[r.Name]; err.Kind != "" {
@@ -271,11 +276,20 @@ func filterTestMessage(fType, title, include, exclude, versionPattern string) st
 	return "保留：版本 " + version
 }
 
+var repoIntervalOptions = []string{"", "5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
+
+func repoIntervalName(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return "跟随全局"
+	}
+	return intervalName(v)
+}
+
 // repoForm renders the add/edit subscription form, shown inside a dialog.
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
-	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode strSignal,
+	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval strSignal,
 	formErr *ui.Memo[string],
 	saveForm func(*ui.Context),
 ) {
@@ -308,6 +322,9 @@ func repoForm(
 				})
 				ui.Field("通知方式", func() {
 					ui.SelectNamed(fNotifyMode, repoNotifyModeOptions, repoNotifyModeName)
+				})
+				ui.Field("检查间隔", func() {
+					ui.SelectNamed(fInterval, repoIntervalOptions, repoIntervalName)
 				})
 				ui.Show(func() bool { return fType.Get() == "github" }, func() {
 					ui.Field("发布范围", func() {
