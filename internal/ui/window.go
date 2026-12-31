@@ -974,7 +974,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 						cardTitle(func() *ui.SVG { return svgExternal }, "网络代理")
 						settingRow("代理地址", "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。", func() {
 							ui.Row().Style(settingsInputRowStyle).Children(func() {
-								input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080").OnSubmit(saveProxy)
+								input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890").OnSubmit(saveProxy)
 								input.Label("代理地址")
 								input.Style(s.Grow(1))
 								ui.Button("保存").Style(primaryBtn).OnClick(saveProxy)
