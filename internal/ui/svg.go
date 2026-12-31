@@ -34,6 +34,5 @@ var (
 	svgExternal = svg(`<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>`)
 	svgCheck    = svg(`<path d="m5 13 4 4L19 7"/>`)
 	svgInfo     = svg(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>`)
-	svgFilter   = svg(`<path d="M4 6h16M7 12h10M10 18h4"/>`)
 	svgClock    = svg(`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>`)
 )

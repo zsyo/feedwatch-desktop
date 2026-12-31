@@ -32,8 +32,8 @@ const (
 type monitorInfo struct {
 	cbSize uint32
 	rect   windows.Rect
-	work   windows.Rect
-	flags  uint32
+	_      windows.Rect // rcWork, required for the Win32 MONITORINFO layout
+	_      uint32       // dwFlags, required for the Win32 MONITORINFO layout
 }
 
 // notifyProcessRunning reports whether any configured process name or full
