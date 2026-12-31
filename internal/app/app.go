@@ -528,6 +528,7 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 		NotifyMode:       "digest",
 		FetchConcurrency: cfg.Poll.Concurrency,
 		FetchSpacing:     cfg.Poll.RequestSpacing.D(),
+		HistoryLimit:     cfg.Poll.HistoryLimit,
 		OnCycle:          a.notifyUpdate,
 		CycleLock:        &a.pollMu,
 	}, a.log), nil
@@ -986,6 +987,27 @@ func (a *App) SetInterval(d time.Duration) error {
 	next := a.cfg
 	next.Poll.Interval = config.Duration(d)
 	a.mu.Unlock()
+
+	if err := a.st.SaveConfig(next); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.cfg = next
+	a.mu.Unlock()
+	a.restartWatcher()
+	return nil
+}
+
+// SetPollHistoryLimit implements ui.Controller. The new limit applies from the
+// next poll cycle, which keeps fewer or more releases per feed for browsing.
+func (a *App) SetPollHistoryLimit(limit int) error {
+	a.mu.Lock()
+	next := a.cfg
+	next.Poll.HistoryLimit = limit
+	a.mu.Unlock()
+	if err := next.Validate(); err != nil {
+		return err
+	}
 
 	if err := a.st.SaveConfig(next); err != nil {
 		return err

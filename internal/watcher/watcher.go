@@ -42,6 +42,9 @@ type Options struct {
 	// START of each request, which caps the aggregate rate against one host.
 	FetchConcurrency int
 	FetchSpacing     time.Duration
+	// HistoryLimit caps how many releases are kept per feed for the UI.
+	// Zero uses the default.
+	HistoryLimit int
 	// OnCycle, when set, runs after every RunOnce cycle finishes, whatever
 	// its outcome, so the app can refresh views that read stored state.
 	OnCycle func()
@@ -82,6 +85,9 @@ func New(tasks []FeedTask, st store.StateStore, n notifier.Notifier, opt Options
 	}
 	if opt.FetchConcurrency < 1 {
 		opt.FetchConcurrency = 1
+	}
+	if opt.HistoryLimit <= 0 {
+		opt.HistoryLimit = defaultHistoryLimit
 	}
 	if log == nil {
 		log = slog.Default()
@@ -476,15 +482,16 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 				fs.LastVersion = latest.Title
 			}
 		}
-		fs.Releases = compactReleases(o.name, o.stable)
+		fs.Releases = compactReleases(o.name, o.stable, w.opt.HistoryLimit)
 		w.log.Info("release cache updated", "feed", o.name, "url", o.url,
 			"releases", len(fs.Releases), "last_version", fs.LastVersion)
 	}
 	state.UpdatedAt = now
 }
 
-// maxStoredReleases caps how many releases are kept per feed for the UI.
-const maxStoredReleases = 50
+// defaultHistoryLimit caps how many releases are kept per feed for the UI
+// when Options.HistoryLimit is not set.
+const defaultHistoryLimit = 100
 
 // needsMessageRefresh reports whether a feed's cached releases predate the
 // full Message field and need a fresh fetch to fill it.
@@ -531,12 +538,15 @@ func droppedTitles(all, kept []domain.Release, limit int) []string {
 }
 
 // compactReleases returns the newest releases in a lightweight form: no
-// HTML body, newest first, capped at maxStoredReleases.
-func compactReleases(feed string, releases []domain.Release) []domain.Release {
+// HTML body, newest first, capped at limit.
+func compactReleases(feed string, releases []domain.Release, limit int) []domain.Release {
 	if len(releases) == 0 {
 		return nil
 	}
-	out := make([]domain.Release, 0, min(len(releases), maxStoredReleases))
+	if limit <= 0 {
+		limit = defaultHistoryLimit
+	}
+	out := make([]domain.Release, 0, min(len(releases), limit))
 	for _, r := range releases {
 		r.Feed = feed
 		r.ContentHTML = ""
@@ -545,8 +555,8 @@ func compactReleases(feed string, releases []domain.Release) []domain.Release {
 	slices.SortStableFunc(out, func(a, b domain.Release) int {
 		return cmp.Compare(b.EffectiveTime().UnixNano(), a.EffectiveTime().UnixNano())
 	})
-	if len(out) > maxStoredReleases {
-		out = out[:maxStoredReleases]
+	if len(out) > limit {
+		out = out[:limit]
 	}
 	return out
 }

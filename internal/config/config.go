@@ -131,12 +131,22 @@ func (r RepoConfig) EffectiveReleaseScope() string {
 	return ReleaseScopeAll
 }
 
+// Poll limits for the stored release history.
+const (
+	MinHistoryLimit     = 10
+	MaxHistoryLimit     = 1000
+	DefaultHistoryLimit = 100
+)
+
 // PollConfig controls the polling loop.
 type PollConfig struct {
 	Interval       Duration `json:"interval"`
 	RunOnStart     bool     `json:"run_on_start"`
 	Concurrency    int      `json:"concurrency"`
 	RequestSpacing Duration `json:"request_spacing"`
+	// HistoryLimit caps how many releases are kept per feed for browsing and
+	// search. Zero uses the default.
+	HistoryLimit int `json:"history_limit,omitempty"`
 }
 
 // HTTPConfig holds network defaults shared by all sources.
@@ -271,6 +281,7 @@ func Default() Config {
 			RunOnStart:     true,
 			Concurrency:    4,
 			RequestSpacing: Duration(100 * time.Millisecond),
+			HistoryLimit:   DefaultHistoryLimit,
 		},
 		HTTP: HTTPConfig{
 			Timeout:        Duration(15 * time.Second),
@@ -312,6 +323,9 @@ func ApplyDefaults(c *Config) {
 	}
 	if c.Poll.RequestSpacing.D() < 0 {
 		c.Poll.RequestSpacing = d.Poll.RequestSpacing
+	}
+	if c.Poll.HistoryLimit <= 0 {
+		c.Poll.HistoryLimit = d.Poll.HistoryLimit
 	}
 	if c.HTTP.Timeout.D() <= 0 {
 		c.HTTP.Timeout = d.HTTP.Timeout
@@ -389,6 +403,9 @@ func (c Config) Validate() error {
 	}
 	if c.Poll.Concurrency < 1 {
 		return errors.New("config: poll.concurrency must be at least 1")
+	}
+	if c.Poll.HistoryLimit != 0 && (c.Poll.HistoryLimit < MinHistoryLimit || c.Poll.HistoryLimit > MaxHistoryLimit) {
+		return fmt.Errorf("config: poll.history_limit must be between %d and %d", MinHistoryLimit, MaxHistoryLimit)
 	}
 	if c.Notify.Duration.D() <= 0 {
 		return errors.New("config: notify.duration must be positive")

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,7 @@ type Controller interface {
 	SetOpenAtLogin(open bool) error
 	SetTheme(config.Theme) error
 	SetInterval(time.Duration) error
+	SetPollHistoryLimit(int) error
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
@@ -149,6 +151,12 @@ func truncateProcessLabel(label string, maxRunes int) string {
 		return label
 	}
 	return "…" + string(runes[len(runes)-maxRunes+1:])
+}
+
+var historyLimitOptions = []string{"50", "100", "200", "500"}
+
+func historyLimitName(v string) string {
+	return v + " 条"
 }
 
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
@@ -482,6 +490,12 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		openAtLogin := ui.NewSignal(ctrl.OpenAtLogin())
 		theme := ui.NewSignal(string(cfg.Theme))
 		interval := ui.NewSignal(cfg.Poll.Interval.String())
+		historyLimit := ui.NewSignal(strconv.Itoa(func() int {
+			if cfg.Poll.HistoryLimit > 0 {
+				return cfg.Poll.HistoryLimit
+			}
+			return config.DefaultHistoryLimit
+		}()))
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
@@ -1266,6 +1280,17 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								}
 								if err := ctrl.SetInterval(d); err != nil {
 									ui.Current().Toast("轮询间隔设置失败: " + err.Error())
+								}
+							})
+						})
+						settingRow("发布历史保留数量", "每个订阅最多保留的发布条数，数量越大越能搜索到更早的版本；GitHub 订阅最多获取约 100 条。", func() {
+							ui.SelectNamed(historyLimit, historyLimitOptions, historyLimitName).Style(settingsSelectStyle).Label("发布历史保留数量").OnChange(func() {
+								n, err := strconv.Atoi(historyLimit.Get())
+								if err != nil {
+									return
+								}
+								if err := ctrl.SetPollHistoryLimit(n); err != nil {
+									ui.Current().Toast("发布历史保留数量设置失败: " + err.Error())
 								}
 							})
 						})
