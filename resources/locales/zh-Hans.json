@@ -27,6 +27,8 @@
   "notifyModeSoundOnly": "仅声音（不弹卡片）",
   "notifyModeSilent": "静音（暂停通知）",
   "notifyModeCardSound": "卡片 + 声音",
+  "notifyChannelBubble": "自绘气泡",
+  "notifyChannelNative": "系统原生通知",
   "notifyRestrictionOff": "不调整",
   "notifyModeGlobal": "跟随全局",
   "notifyDuration3s": "3秒",
@@ -65,16 +67,20 @@
   "settingsAutoStartLabel": "开机自启",
   "settingsAutoStartFailed": "开机自启设置失败: {message}",
   "settingsCardNotify": "通知设置",
-  "settingsNotifyCardTitle": "卡片通知",
-  "settingsNotifyCardSubtitle": "检测到新发布时弹出通知卡片；与播放提示音都关闭时相当于暂停通知，仍会正常轮询并记录未读。",
-  "settingsNotifyCardLabel": "卡片通知",
-  "settingsNotifyCardFailed": "卡片通知设置失败: {message}",
+  "settingsNotifyChannelTitle": "通知方式",
+  "settingsNotifyChannelSubtitle": "选择应用内自绘通知牌堆，或使用系统通知中心（支持通知留档并跟随勿扰模式）。",
+  "settingsNotifyChannelLabel": "通知方式",
+  "settingsNotifyChannelFailed": "通知方式设置失败: {message}",
+  "settingsNotifyCardTitle": "显示通知",
+  "settingsNotifyCardSubtitle": "检测到新发布时显示通知；与播放提示音都关闭时相当于暂停通知，仍会正常轮询并记录未读。",
+  "settingsNotifyCardLabel": "显示通知",
+  "settingsNotifyCardFailed": "显示通知设置失败: {message}",
   "settingsNotifyDurationTitle": "通知展示时长",
   "settingsNotifyDurationSubtitle": "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。",
   "settingsNotifyDurationLabel": "通知展示时长",
   "settingsNotifyDurationFailed": "通知展示时长设置失败: {message}",
   "settingsNotifySoundTitle": "播放提示音",
-  "settingsNotifySoundSubtitle": "检测到新发布时播放提示音；与卡片通知都关闭时相当于暂停通知。",
+  "settingsNotifySoundSubtitle": "检测到新发布时播放提示音；与显示通知都关闭时相当于暂停通知。",
   "settingsNotifySoundLabel": "播放提示音",
   "settingsNotifySoundFailed": "播放提示音设置失败: {message}",
   "settingsCardRules": "通知规则",
@@ -331,6 +337,7 @@
   "configErrFilterVersion": "版本正则 {pattern} 无效: {message}",
   "configErrReleaseScope": "release_scope 必须是 stable、prerelease 或 all，收到 {value}",
   "configErrNotifyMode": "通知方式必须是 normal、sound、silent 或 off，收到 {value}",
+  "configErrNotifyChannel": "notify.channel 必须是 bubble 或 native，收到 {value}",
   "configErrLogLevel": "log.level 必须是 debug、info、warn 或 error，收到 {value}",
   "configErrUpdateChannel": "update.channel 必须是 stable 或 prerelease，收到 {value}",
   "configErrProxyInvalid": "无效的代理地址 {value}: {message}",
@@ -402,6 +409,13 @@
     }
   },
   "@settingsAutoStartFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsNotifyChannelFailed": {
     "placeholders": {
       "message": {
         "type": "String"
@@ -936,6 +950,13 @@
     }
   },
   "@configErrNotifyMode": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrNotifyChannel": {
     "placeholders": {
       "value": {
         "type": "String"

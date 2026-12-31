@@ -37,6 +37,7 @@ type App struct {
 	st             *storage.Store
 	cfg            config.Config
 	show           notifier.ShowFunc
+	nativeShow     notifier.ShowFunc
 	notifySound    *sound.Notification
 	onUpdate       func()
 	onUnreadChange func()
@@ -124,6 +125,25 @@ func (a *App) SetShow(show notifier.ShowFunc) {
 	a.mu.Lock()
 	a.show = show
 	a.mu.Unlock()
+}
+
+// SetNativeShow installs the system notification presentation callback. It
+// must be called before Start so the watcher's notifier picks it up.
+func (a *App) SetNativeShow(show notifier.ShowFunc) {
+	a.mu.Lock()
+	a.nativeShow = show
+	a.mu.Unlock()
+}
+
+// notificationShow returns the callback the watcher's notifier presents with,
+// or nil when neither presentation channel is installed.
+func (a *App) notificationShow() notifier.ShowFunc {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.show == nil && a.nativeShow == nil {
+		return nil
+	}
+	return a.dispatchNotify
 }
 
 // SetLogManager installs the file log manager so settings changes can
@@ -526,7 +546,7 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 // newWatcher assembles a watcher for a config snapshot.
 func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 	tasks := a.buildTasks(cfg)
-	n := notifier.NewDesktop(a.show, a.log)
+	n := notifier.NewDesktop(a.notificationShow(), a.log)
 	n.SetPlay(a.playNotifySound)
 	n.SetMode(a.notifyModeForFeed)
 	return watcher.New(tasks, a.st, n, watcher.Options{

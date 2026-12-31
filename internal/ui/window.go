@@ -44,6 +44,7 @@ type Controller interface {
 	LocalesDir() string
 	GitHubToken() string
 	SetGitHubToken(string) error
+	SetNotifyChannel(string) error
 	SetNotifyDuration(time.Duration) error
 	SetNotifyCardEnabled(bool) error
 	SetNotifySoundEnabled(bool) error
@@ -172,7 +173,26 @@ var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
 var (
 	notifyRestrictionOptions = []string{config.NotifyModeOff, config.NotifyModeSound, config.NotifyModeSilent}
 	repoNotifyModeOptions    = []string{"", config.NotifyModeNormal, config.NotifyModeSound, config.NotifyModeSilent}
+	notifyChannelOptions     = []string{config.NotifyChannelBubble, config.NotifyChannelNative}
 )
+
+// notifyChannelValue returns the stored notification channel, defaulting to
+// the self-drawn bubble deck.
+func notifyChannelValue(raw string) string {
+	if channel, err := config.NormalizeNotifyChannel(raw); err == nil {
+		return channel
+	}
+	return config.NotifyChannelBubble
+}
+
+func notifyChannelName(v string) string {
+	switch v {
+	case config.NotifyChannelNative:
+		return locales.NotifyChannelNative()
+	default:
+		return locales.NotifyChannelBubble()
+	}
+}
 
 // notifyRestrictionValue returns the stored rule mode, defaulting to off.
 func notifyRestrictionValue(raw string) string {
@@ -563,6 +583,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		}()))
 		tokenDraft := ui.NewSignal(ctrl.GitHubToken())
 		savedToken := ui.NewSignal(ctrl.GitHubToken())
+		notifyChannel := ui.NewSignal(notifyChannelValue(cfg.Notify.Channel))
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
 		notifyCardEnabled := ui.NewSignal(cfg.Notify.CardEnabled)
 		notifySoundEnabled := ui.NewSignal(cfg.Notify.SoundEnabled)
@@ -1524,6 +1545,13 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 
 					ui.Column().Style(cardStyle).Children(func() {
 						cardTitle(func() *ui.SVG { return svgBell }, locales.SettingsCardNotify())
+						settingRow(locales.SettingsNotifyChannelTitle(), locales.SettingsNotifyChannelSubtitle(), func() {
+							ui.SelectNamed(notifyChannel, notifyChannelOptions, notifyChannelName).Style(settingsSelectStyle).Label(locales.SettingsNotifyChannelLabel()).OnChange(func() {
+								if err := ctrl.SetNotifyChannel(notifyChannel.Get()); err != nil {
+									ui.Current().Toast(locales.SettingsNotifyChannelFailed(err.Error()))
+								}
+							})
+						})
 						settingRow(locales.SettingsNotifyCardTitle(), locales.SettingsNotifyCardSubtitle(), func() {
 							ui.Switch(notifyCardEnabled, "").OnChange(func() {
 								enabled := notifyCardEnabled.Get()
@@ -1533,15 +1561,17 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								}
 							}).Label(locales.SettingsNotifyCardLabel())
 						})
-						settingRow(locales.SettingsNotifyDurationTitle(), locales.SettingsNotifyDurationSubtitle(), func() {
-							ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label(locales.SettingsNotifyDurationLabel()).OnChange(func() {
-								d, err := time.ParseDuration(notifyDuration.Get())
-								if err != nil {
-									return
-								}
-								if err := ctrl.SetNotifyDuration(d); err != nil {
-									ui.Current().Toast(locales.SettingsNotifyDurationFailed(err.Error()))
-								}
+						ui.Show(func() bool { return notifyChannel.Get() != config.NotifyChannelNative }, func() {
+							settingRow(locales.SettingsNotifyDurationTitle(), locales.SettingsNotifyDurationSubtitle(), func() {
+								ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label(locales.SettingsNotifyDurationLabel()).OnChange(func() {
+									d, err := time.ParseDuration(notifyDuration.Get())
+									if err != nil {
+										return
+									}
+									if err := ctrl.SetNotifyDuration(d); err != nil {
+										ui.Current().Toast(locales.SettingsNotifyDurationFailed(err.Error()))
+									}
+								})
 							})
 						})
 						settingRow(locales.SettingsNotifySoundTitle(), locales.SettingsNotifySoundSubtitle(), func() {

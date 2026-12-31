@@ -334,6 +334,30 @@ func (msgs Messages) NotifyModeCardSound() string {
 	return Catalog.Format(msgs.locale, "notifyModeCardSound", nil)
 }
 
+// NotifyChannelBubble says "自绘气泡"
+// in the language the app shows.
+func NotifyChannelBubble() string {
+	return Catalog.Say("notifyChannelBubble", nil)
+}
+
+// NotifyChannelBubble says "自绘气泡"
+// in the language of msgs.
+func (msgs Messages) NotifyChannelBubble() string {
+	return Catalog.Format(msgs.locale, "notifyChannelBubble", nil)
+}
+
+// NotifyChannelNative says "系统原生通知"
+// in the language the app shows.
+func NotifyChannelNative() string {
+	return Catalog.Say("notifyChannelNative", nil)
+}
+
+// NotifyChannelNative says "系统原生通知"
+// in the language of msgs.
+func (msgs Messages) NotifyChannelNative() string {
+	return Catalog.Format(msgs.locale, "notifyChannelNative", nil)
+}
+
 // NotifyRestrictionOff says "不调整"
 // in the language the app shows.
 func NotifyRestrictionOff() string {
@@ -798,13 +822,61 @@ func (msgs Messages) SettingsCardNotify() string {
 	return Catalog.Format(msgs.locale, "settingsCardNotify", nil)
 }
 
-// SettingsNotifyCardTitle says "卡片通知"
+// SettingsNotifyChannelTitle says "通知方式"
+// in the language the app shows.
+func SettingsNotifyChannelTitle() string {
+	return Catalog.Say("settingsNotifyChannelTitle", nil)
+}
+
+// SettingsNotifyChannelTitle says "通知方式"
+// in the language of msgs.
+func (msgs Messages) SettingsNotifyChannelTitle() string {
+	return Catalog.Format(msgs.locale, "settingsNotifyChannelTitle", nil)
+}
+
+// SettingsNotifyChannelSubtitle says "选择应用内自绘通知牌堆，或使用系统通知中心（支持通知留档并跟随勿扰模式）。"
+// in the language the app shows.
+func SettingsNotifyChannelSubtitle() string {
+	return Catalog.Say("settingsNotifyChannelSubtitle", nil)
+}
+
+// SettingsNotifyChannelSubtitle says "选择应用内自绘通知牌堆，或使用系统通知中心（支持通知留档并跟随勿扰模式）。"
+// in the language of msgs.
+func (msgs Messages) SettingsNotifyChannelSubtitle() string {
+	return Catalog.Format(msgs.locale, "settingsNotifyChannelSubtitle", nil)
+}
+
+// SettingsNotifyChannelLabel says "通知方式"
+// in the language the app shows.
+func SettingsNotifyChannelLabel() string {
+	return Catalog.Say("settingsNotifyChannelLabel", nil)
+}
+
+// SettingsNotifyChannelLabel says "通知方式"
+// in the language of msgs.
+func (msgs Messages) SettingsNotifyChannelLabel() string {
+	return Catalog.Format(msgs.locale, "settingsNotifyChannelLabel", nil)
+}
+
+// SettingsNotifyChannelFailed says "通知方式设置失败: {message}"
+// in the language the app shows.
+func SettingsNotifyChannelFailed(message string) string {
+	return Catalog.Say("settingsNotifyChannelFailed", map[string]any{"message": message})
+}
+
+// SettingsNotifyChannelFailed says "通知方式设置失败: {message}"
+// in the language of msgs.
+func (msgs Messages) SettingsNotifyChannelFailed(message string) string {
+	return Catalog.Format(msgs.locale, "settingsNotifyChannelFailed", map[string]any{"message": message})
+}
+
+// SettingsNotifyCardTitle says "显示通知"
 // in the language the app shows.
 func SettingsNotifyCardTitle() string {
 	return Catalog.Say("settingsNotifyCardTitle", nil)
 }
 
-// SettingsNotifyCardTitle says "卡片通知"
+// SettingsNotifyCardTitle says "显示通知"
 // in the language of msgs.
 func (msgs Messages) SettingsNotifyCardTitle() string {
 	return Catalog.Format(msgs.locale, "settingsNotifyCardTitle", nil)
@@ -822,25 +894,25 @@ func (msgs Messages) SettingsNotifyCardSubtitle() string {
 	return Catalog.Format(msgs.locale, "settingsNotifyCardSubtitle", nil)
 }
 
-// SettingsNotifyCardLabel says "卡片通知"
+// SettingsNotifyCardLabel says "显示通知"
 // in the language the app shows.
 func SettingsNotifyCardLabel() string {
 	return Catalog.Say("settingsNotifyCardLabel", nil)
 }
 
-// SettingsNotifyCardLabel says "卡片通知"
+// SettingsNotifyCardLabel says "显示通知"
 // in the language of msgs.
 func (msgs Messages) SettingsNotifyCardLabel() string {
 	return Catalog.Format(msgs.locale, "settingsNotifyCardLabel", nil)
 }
 
-// SettingsNotifyCardFailed says "卡片通知设置失败: {message}"
+// SettingsNotifyCardFailed says "显示通知设置失败: {message}"
 // in the language the app shows.
 func SettingsNotifyCardFailed(message string) string {
 	return Catalog.Say("settingsNotifyCardFailed", map[string]any{"message": message})
 }
 
-// SettingsNotifyCardFailed says "卡片通知设置失败: {message}"
+// SettingsNotifyCardFailed says "显示通知设置失败: {message}"
 // in the language of msgs.
 func (msgs Messages) SettingsNotifyCardFailed(message string) string {
 	return Catalog.Format(msgs.locale, "settingsNotifyCardFailed", map[string]any{"message": message})
@@ -906,13 +978,13 @@ func (msgs Messages) SettingsNotifySoundTitle() string {
 	return Catalog.Format(msgs.locale, "settingsNotifySoundTitle", nil)
 }
 
-// SettingsNotifySoundSubtitle says "检测到新发布时播放提示音；与卡片通知都关闭时相当于暂停通知。"
+// SettingsNotifySoundSubtitle says "检测到新发布时播放提示音；与显示通知都关闭时相当于暂停通知。"
 // in the language the app shows.
 func SettingsNotifySoundSubtitle() string {
 	return Catalog.Say("settingsNotifySoundSubtitle", nil)
 }
 
-// SettingsNotifySoundSubtitle says "检测到新发布时播放提示音；与卡片通知都关闭时相当于暂停通知。"
+// SettingsNotifySoundSubtitle says "检测到新发布时播放提示音；与显示通知都关闭时相当于暂停通知。"
 // in the language of msgs.
 func (msgs Messages) SettingsNotifySoundSubtitle() string {
 	return Catalog.Format(msgs.locale, "settingsNotifySoundSubtitle", nil)
@@ -3988,6 +4060,18 @@ func ConfigErrNotifyMode(value string) string {
 // in the language of msgs.
 func (msgs Messages) ConfigErrNotifyMode(value string) string {
 	return Catalog.Format(msgs.locale, "configErrNotifyMode", map[string]any{"value": value})
+}
+
+// ConfigErrNotifyChannel says "notify.channel 必须是 bubble 或 native，收到 {value}"
+// in the language the app shows.
+func ConfigErrNotifyChannel(value string) string {
+	return Catalog.Say("configErrNotifyChannel", map[string]any{"value": value})
+}
+
+// ConfigErrNotifyChannel says "notify.channel 必须是 bubble 或 native，收到 {value}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrNotifyChannel(value string) string {
+	return Catalog.Format(msgs.locale, "configErrNotifyChannel", map[string]any{"value": value})
 }
 
 // ConfigErrLogLevel says "log.level 必须是 debug、info、warn 或 error，收到 {value}"

@@ -124,6 +124,35 @@ func (a *App) saveNotify(update func(*config.NotifyConfig)) error {
 	return nil
 }
 
+// dispatchNotify presents a rendered notification through the channel chosen
+// in the live config. Switching channels takes effect on the next batch.
+func (a *App) dispatchNotify(msg notifier.Message) {
+	a.mu.RLock()
+	channel := a.cfg.Notify.Channel
+	show := a.show
+	nativeShow := a.nativeShow
+	a.mu.RUnlock()
+	if channel == config.NotifyChannelNative {
+		if nativeShow != nil {
+			nativeShow(msg)
+		}
+		return
+	}
+	if show != nil {
+		show(msg)
+	}
+}
+
+// SetNotifyChannel implements ui.Controller. The channel is read on every
+// notification, so switching takes effect without restarting the watcher.
+func (a *App) SetNotifyChannel(raw string) error {
+	channel, err := config.NormalizeNotifyChannel(raw)
+	if err != nil {
+		return err
+	}
+	return a.saveNotify(func(n *config.NotifyConfig) { n.Channel = channel })
+}
+
 // SetNotifyCardEnabled implements ui.Controller. Turning off both the card
 // and the sound pauses notifications.
 func (a *App) SetNotifyCardEnabled(enabled bool) error {

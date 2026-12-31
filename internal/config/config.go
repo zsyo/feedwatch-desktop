@@ -192,10 +192,38 @@ func NormalizeNotifyMode(raw string) (string, error) {
 	}
 }
 
+// Notification channels select how new releases are presented.
+const (
+	// NotifyChannelBubble draws the app's own on-screen bubble deck.
+	NotifyChannelBubble = "bubble"
+	// NotifyChannelNative posts notifications through the system's
+	// notification center.
+	NotifyChannelNative = "native"
+)
+
+// NormalizeNotifyChannel validates and normalises a notification channel.
+// The empty value returns NotifyChannelBubble.
+func NormalizeNotifyChannel(raw string) (string, error) {
+	channel := strings.ToLower(strings.TrimSpace(raw))
+	switch channel {
+	case "", NotifyChannelBubble:
+		return NotifyChannelBubble, nil
+	case NotifyChannelNative:
+		return NotifyChannelNative, nil
+	default:
+		return "", errors.New(locales.ConfigErrNotifyChannel(raw))
+	}
+}
+
 // NotifyConfig controls the on-screen notification bubbles.
 type NotifyConfig struct {
 	// Duration is how long a bubble stays visible without hover.
 	Duration Duration `json:"duration"`
+	// Channel selects the notification presentation: NotifyChannelBubble
+	// draws the app's own bubble deck, NotifyChannelNative uses the system
+	// notification center. Empty is migrated to NotifyChannelBubble by
+	// ApplyDefaults.
+	Channel string `json:"channel,omitempty"`
 	// CardEnabled shows a notification card when new releases are found.
 	// Turning off both CardEnabled and SoundEnabled pauses notifications.
 	CardEnabled bool `json:"card_enabled"`
@@ -300,6 +328,7 @@ func Default() Config {
 		},
 		Notify: NotifyConfig{
 			Duration:     Duration(5 * time.Second),
+			Channel:      NotifyChannelBubble,
 			CardEnabled:  true,
 			SoundEnabled: true,
 		},
@@ -349,6 +378,9 @@ func ApplyDefaults(c *Config) {
 	}
 	if c.Notify.Duration.D() <= 0 {
 		c.Notify.Duration = d.Notify.Duration
+	}
+	if strings.TrimSpace(c.Notify.Channel) == "" {
+		c.Notify.Channel = d.Notify.Channel
 	}
 	if mode, err := NormalizeNotifyMode(c.Notify.Mode); err == nil && mode != "" {
 		switch mode {
@@ -417,6 +449,9 @@ func (c Config) Validate() error {
 	}
 	if c.Notify.Duration.D() <= 0 {
 		return errors.New(locales.ConfigErrNotifyDuration())
+	}
+	if _, err := NormalizeNotifyChannel(c.Notify.Channel); err != nil {
+		return err
 	}
 	if _, err := NormalizeNotifyMode(c.Notify.Mode); err != nil {
 		return errors.New(locales.ConfigErrNotifyModeField(err.Error()))

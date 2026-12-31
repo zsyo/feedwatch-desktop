@@ -155,7 +155,10 @@ func main() {
 				logf.Error("mark notification release read failed", "feed", feed, "url", url, "err", err)
 			}
 		})
+		native := desktopui.NewNativeNotifier(openFeed)
+		native.SetLogger(logf)
 		a.SetShow(bubbles.Show)
+		a.SetNativeShow(native.Show)
 
 		tray := app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })
 		if tray != nil {
