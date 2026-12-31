@@ -9,7 +9,7 @@ import (
 
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 // AppVersion is the fallback version shown in Settings > About when the app

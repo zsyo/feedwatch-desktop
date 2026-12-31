@@ -6,7 +6,8 @@
 # Go build cache / test binaries
 *.test
 
-# Local runtime state and crash logs, both under the app directory
+# Local runtime state, language files and crash logs, under the app directory
 /data/
 /logs/
+/locales/
 /build/

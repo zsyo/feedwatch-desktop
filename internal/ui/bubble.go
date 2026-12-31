@@ -12,7 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/notifier"
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 const (

@@ -28,7 +28,7 @@ import (
 	"feedwatch/internal/storage"
 	"feedwatch/internal/store"
 	"feedwatch/internal/watcher"
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 // App owns the running watcher and the application configuration.

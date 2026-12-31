@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 
 	"feedwatch/internal/domain"
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 type Rules struct {

@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"feedwatch/internal/localepack"
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 // SetLocalePack installs the external language pack used by ReloadLocales.

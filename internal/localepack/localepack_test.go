@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"feedwatch/internal/localepack"
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 func write(t *testing.T, dir, name, content string) {
@@ -134,7 +134,7 @@ func TestReloadRemovesLanguageWhenFileBecomesInvalid(t *testing.T) {
 }
 
 func TestEnsureTemplate(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "data", "locales")
+	dir := filepath.Join(t.TempDir(), "locales")
 	tmpl := t.TempDir()
 	write(t, tmpl, "zh-Hans.json", `{"mygo.appName":"模板"}`)
 

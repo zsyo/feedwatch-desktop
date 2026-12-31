@@ -18,7 +18,7 @@ import (
 	"feedwatch/internal/logging"
 	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
-	_ "feedwatch/resources/data/locales"
+	_ "feedwatch/resources/locales"
 )
 
 // showWindow is installed in WhenReady and shows the main window from
@@ -89,16 +89,16 @@ func main() {
 	mygo.App.SetWindowStateStore(st)
 
 	mygo.App.WhenReady(func() {
-		// External language files live beside the database in data/locales,
+		// External language files live beside the executable in locales,
 		// never in the source tree. Under go run the executable directory is
 		// a temporary build directory, so its files do not pollute the
 		// repository.
-		pack := localepack.New(filepath.Join(exeDir, "data", "locales"))
+		pack := localepack.New(filepath.Join(exeDir, "locales"))
 		a.SetLocalePack(pack)
 		resDir, err := mygo.App.Path(mygo.PathResources)
 		if err != nil {
 			logf.Error("locate resources directory failed", "err", err)
-		} else if err := pack.EnsureTemplate(filepath.Join(resDir, "data", "locales")); err != nil {
+		} else if err := pack.EnsureTemplate(filepath.Join(resDir, "locales")); err != nil {
 			logf.Error("prepare language template failed", "err", err)
 		}
 		if _, err := a.ReloadLocales(); err != nil {

@@ -5,7 +5,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 // customTitleBar draws the window caption and its controls in the view so the

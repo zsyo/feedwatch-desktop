@@ -15,7 +15,7 @@ FeedWatch Desktop 是一个使用 Go 与 [mygo](https://github.com/egoist/mygo) 
 - 全局 GitHub Token：可在设置中心配置，作为未单独填写 Token 的订阅的兜底；单个订阅可单独填写 Token 覆盖全局值。
 - 代理支持：可在设置中心配置 `http://` 或 `socks5h://` 代理（同时兼容 `https://`、`socks5://`）。
 - 主题：浅色、深色、跟随系统，默认浅色。
-- 多语言：简体中文为内置源语言，可在设置中心切换语言；复制 `<exe目录>/data/locales/zh-Hans.json` 翻译成其他语种放入同目录即可使用。
+- 多语言：简体中文为内置源语言，可在设置中心切换语言；复制 `<exe目录>/locales/zh-Hans.json` 翻译成其他语种放入同目录即可使用。
 - 托盘保活：关闭主窗口后隐藏到系统托盘，双击图标可显示主窗口，菜单中也支持显示窗口、立即检查或退出。
 - 关于与更新：展示项目主页与反馈入口，支持选择正式版/预览版更新渠道并从 GitHub Releases 检查更新。
 
@@ -84,7 +84,7 @@ git push origin v0.2.0
 - 运行日志：`<exe目录>/logs/latest.log`
 - 崩溃日志：`<exe目录>/logs/crash.log`
 - 界面语言选择：`<exe目录>/data/locale`
-- 外部语言文件：`<exe目录>/data/locales/<BCP 47>.json`
+- 外部语言文件：`<exe目录>/locales/<BCP 47>.json`
 
 运行日志采用 JSON Lines，每条记录一行，包含 `time`、`level`、`msg` 及结构化字段，便于脚本或日志系统解析；默认启用，等级为 `info`。每次启动和每天零点会把当前 `latest.log` 重命名为 `2006-01-02_15-04-05.log` 归档并新建 `latest.log`；超过 7 天的归档自动清理，`crash.log` 不受清理影响。可在「设置中心 - 日志」关闭日志或调整为 `debug` / `info` / `warn` / `error`。
 
@@ -104,14 +104,14 @@ git push origin v0.2.0
 
 内置语言为简体中文（源语言）。界面语言可在「设置中心 - 偏好设置 - 语言」选择「跟随系统」或任一可用语言；所选语言保存在 `<exe目录>/data/locale`，缺失或失效时回退简体中文。日志（`logs/` 下的 JSON Lines）不翻译。
 
-新增语种只需在 `<exe目录>/data/locales/` 中放置语言文件：
+新增语种只需在 `<exe目录>/locales/` 中放置语言文件：
 
-1. 复制 `<exe目录>/data/locales/zh-Hans.json`，以目标语言的 BCP 47 标签重命名，例如英文 `en.json`、繁体中文 `zh-Hant.json`。文件名必须是合法的 BCP 47 标签（`zh-Hans`、`zh-CN` 这类写法；`zh_hans` 等非法文件名会被跳过）。
+1. 复制 `<exe目录>/locales/zh-Hans.json`，以目标语言的 BCP 47 标签重命名，例如英文 `en.json`、繁体中文 `zh-Hant.json`。文件名必须是合法的 BCP 47 标签（`zh-Hans`、`zh-CN` 这类写法；`zh_hans` 等非法文件名会被跳过）。
 2. 翻译文件中的值；带 `{name}` 占位符的条目保留占位符名称，`@` 开头的元数据可按需同步修改（`description`、`placeholders` 类型）。
-3. 将文件放回 `<exe目录>/data/locales/`，在设置中心点击「重新扫描语言文件」，或重启应用。
+3. 将文件放回 `<exe目录>/locales/`，在设置中心点击「重新扫描语言文件」，或重启应用。
 4. 在该语言的选择项中选择新语言即可生效。
 
-说明：`zh-Hans.json` 是内置源语言模板，外部同名文件不会覆盖内置文案；文件名非法、JSON 损坏或缺少键位的语言文件会被跳过并记录到日志（`external language file skipped`），不影响其他语言和界面正常显示；某些未被翻译的键会回退源语言（简体中文）。`go run` 等源码运行方式下，运行时语言文件写入临时可执行文件目录的 `data/locales/`，不会修改仓库中的 `resources/data/locales/`。
+说明：`zh-Hans.json` 是内置源语言模板，外部同名文件不会覆盖内置文案；文件名非法、JSON 损坏或缺少键位的语言文件会被跳过并记录到日志（`external language file skipped`），不影响其他语言和界面正常显示；某些未被翻译的键会回退源语言（简体中文）。`go run` 等源码运行方式下，运行时语言文件写入临时可执行文件目录的 `locales/`，不会修改仓库中的 `resources/locales/`。
 
 ## 使用说明
 
@@ -143,7 +143,7 @@ go test ./...
 - `internal/filter`：版本提取与稳定版过滤
 - `internal/notifier`：通知消息渲染与桌面通道
 - `internal/localepack`：外部语言文件扫描、回退与模板复制
-- `resources/`：随打包复制到产物的资源（应用图标 `icon.png`）；`resources/data/locales/` 存放唯一的内置语言源文件 `zh-Hans.json`（安装器与主程序共用）与 `mygo generate` 生成的访问函数 `catalog_gen.go`（打包时由 mygo 忽略 Go 源文件），打包后的语言文件直接位于产物 `data/locales/`。修改文案后执行 `mygo generate` 即可，无需维护另一份模板副本。
+- `resources/`：随打包复制到产物的资源（应用图标 `icon.png`）；`resources/locales/` 存放唯一的内置语言源文件 `zh-Hans.json`（安装器与主程序共用）与 `mygo generate` 生成的访问函数 `catalog_gen.go`（打包时由 mygo 忽略 Go 源文件），打包后的语言文件直接位于产物 `locales/`。修改文案后执行 `mygo generate` 即可，无需维护另一份模板副本。
 - `spec/`：功能规格文档
 
 ## 许可证

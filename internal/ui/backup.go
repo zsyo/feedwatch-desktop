@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"feedwatch/resources/data/locales"
+	"feedwatch/resources/locales"
 )
 
 func backupFileFilters() []mygo.FileFilter {
