@@ -285,12 +285,47 @@ func repoIntervalName(v string) string {
 	return intervalName(v)
 }
 
+// discoverFormState groups the feed discovery signals and actions used by the
+// address field of the subscription form.
+type discoverFormState struct {
+	note     *ui.Signal[string]
+	results  *ui.Signal[[]domain.FeedCandidate]
+	onRun    func()
+	onAuto   func()
+	onChange func()
+	onPick   func(domain.FeedCandidate)
+}
+
+// candidateName suggests a subscription name for a discovered feed.
+func candidateName(c domain.FeedCandidate) string {
+	if c.Type == "github" {
+		return c.URL
+	}
+	if title := strings.TrimSpace(c.Title); title != "" {
+		return title
+	}
+	return c.URL
+}
+
+// candidateLabel renders one discovered feed as a button label.
+func candidateLabel(c domain.FeedCandidate) string {
+	label := c.URL
+	if title := strings.TrimSpace(c.Title); title != "" {
+		label = title + " · " + c.URL
+	}
+	if runes := []rune(label); len(runes) > 56 {
+		label = string(runes[:55]) + "…"
+	}
+	return label
+}
+
 // repoForm renders the add/edit subscription form, shown inside a dialog.
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
 	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval strSignal,
 	formErr *ui.Memo[string],
+	discover discoverFormState,
 	saveForm func(*ui.Context),
 ) {
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
@@ -311,13 +346,37 @@ func repoForm(
 					ui.TextInput(fName).Placeholder("例如 golang/go")
 				})
 				ui.Field("类型", func() {
-					ui.Select(fType, []string{"github", "atom"})
+					ui.Select(fType, []string{"github", "atom"}).OnChange(discover.onChange)
 				})
 				ui.Field("地址", func() {
-					ui.Show(func() bool { return fType.Get() == "github" }, func() {
-						ui.TextInput(fURL).Placeholder("owner/repo")
-					}, func() {
-						ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom")
+					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+						ui.Show(func() bool { return fType.Get() == "github" }, func() {
+							ui.TextInput(fURL).Placeholder("owner/repo 或 https://github.com/owner/repo").
+								OnFocusLeave(discover.onAuto).
+								OnChange(discover.onChange)
+						}, func() {
+							ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom 或站点地址").
+								OnFocusLeave(discover.onAuto).
+								OnChange(discover.onChange)
+						})
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+							ui.Button("自动发现").Style(primaryBtn).OnClick(discover.onRun)
+							ui.Text(func() string { return discover.note.Get() }).Style(s.Of(
+								s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1),
+							))
+						})
+						ui.Show(func() bool { return len(discover.results.Get()) > 0 }, func() {
+							ui.Row().Style(s.Of(
+								s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true),
+							)).Children(func() {
+								ui.For(discover.results,
+									func(c domain.FeedCandidate) string { return c.Type + "|" + c.URL },
+									func(c domain.FeedCandidate) {
+										ui.Button(candidateLabel(c)).Style(primaryBtn).
+											OnClick(func() { discover.onPick(c) })
+									})
+							})
+						})
 					})
 				})
 				ui.Field("通知方式", func() {

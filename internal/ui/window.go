@@ -37,6 +37,7 @@ type Controller interface {
 	SetPollHistoryLimit(int) error
 	ExportBackup() ([]byte, error)
 	ImportBackup([]byte) error
+	DiscoverFeed(string) ([]domain.FeedCandidate, error)
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
@@ -532,6 +533,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		fTestTitle := ui.NewSignal("")
 		fNotifyMode := ui.NewSignal("")
 		fInterval := ui.NewSignal("")
+		discoverNote := ui.NewSignal("")
+		discoverResults := ui.NewSignalFunc([]domain.FeedCandidate(nil), slices.Equal[[]domain.FeedCandidate])
+		discoverBusy := ui.NewSignal(false)
+		discoverLast := ""
+		discoverSeq := 0
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
@@ -566,6 +572,84 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			}
 			return ""
 		})
+
+		resetDiscover := func() {
+			discoverSeq++
+			discoverLast = ""
+			discoverBusy.Set(false)
+			discoverNote.Set("")
+			discoverResults.Set(nil)
+		}
+		applyCandidate := func(c domain.FeedCandidate) {
+			fType.Set(c.Type)
+			fURL.Set(c.URL)
+			if strings.TrimSpace(fName.Get()) == "" {
+				fName.Set(candidateName(c))
+			}
+			discoverResults.Set(nil)
+			discoverNote.Set("已填入：" + c.URL)
+		}
+		runDiscover := func(force bool) {
+			raw := strings.TrimSpace(fURL.Get())
+			if raw == "" {
+				return
+			}
+			if discoverBusy.Get() && raw == discoverLast {
+				return
+			}
+			if raw == discoverLast && !force {
+				return
+			}
+			discoverSeq++
+			seq := discoverSeq
+			discoverLast = raw
+			discoverBusy.Set(true)
+			discoverNote.Set("正在探测订阅地址...")
+			discoverResults.Set(nil)
+			go func() {
+				candidates, err := ctrl.DiscoverFeed(raw)
+				ctx.Post(func() {
+					if seq != discoverSeq {
+						return
+					}
+					discoverBusy.Set(false)
+					if err != nil {
+						discoverNote.Set("探测失败：" + err.Error())
+						return
+					}
+					switch len(candidates) {
+					case 0:
+						discoverNote.Set("未发现可用订阅地址，请手动填写")
+					case 1:
+						applyCandidate(candidates[0])
+					default:
+						discoverResults.Set(candidates)
+						discoverNote.Set(fmt.Sprintf("发现 %d 个订阅地址，请选择：", len(candidates)))
+					}
+				})
+			}()
+		}
+		discoverForm := discoverFormState{
+			note:    discoverNote,
+			results: discoverResults,
+			onRun:   func() { runDiscover(true) },
+			onAuto: func() {
+				raw := strings.TrimSpace(fURL.Get())
+				if raw == "" || raw == discoverLast {
+					return
+				}
+				runDiscover(false)
+			},
+			onChange: func() {
+				// Editing the address invalidates the previous result.
+				discoverSeq++
+				discoverLast = ""
+				discoverBusy.Set(false)
+				discoverNote.Set("")
+				discoverResults.Set(nil)
+			},
+			onPick: applyCandidate,
+		}
 
 		syncEnabled := func() {
 			name := selected.Get()
@@ -796,6 +880,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fTestTitle.Set("")
 			fNotifyMode.Set("")
 			fInterval.Set("")
+			resetDiscover()
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
@@ -815,6 +900,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			fTestTitle.Set("")
 			fNotifyMode.Set(strings.TrimSpace(r.NotifyMode))
 			fInterval.Set(intervalOptionValue(r.Interval.D()))
+			resetDiscover()
 			formOpen.Set(true)
 		}
 		saveForm := func(c *ui.Context) {
@@ -1516,7 +1602,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(460), s.Radius(16))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, formErr, saveForm)
+			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, formErr, discoverForm, saveForm)
 		})
 
 		// Release message dialog.

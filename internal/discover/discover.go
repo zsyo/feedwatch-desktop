@@ -1,0 +1,343 @@
+// Package discover finds subscription feed addresses from a pasted URL. It
+// recognises GitHub repositories, direct Atom/RSS feeds, HTML pages that
+// advertise feeds through <link rel="alternate">, and common feed paths.
+package discover
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+
+	"feedwatch/internal/domain"
+)
+
+const maxProbeBody = 2 << 20 // 2 MiB guard against an abnormal response
+
+// Discover returns subscription candidates for raw input. It falls back to
+// probing common feed paths when an HTML page has no feed links. It returns
+// no candidates and a nil error when nothing could be found.
+func Discover(ctx context.Context, client *http.Client, userAgent, raw string) ([]domain.FeedCandidate, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, errors.New("discover: url is required")
+	}
+	if client == nil {
+		client = &http.Client{}
+	}
+	if c, ok := githubCandidate(raw); ok {
+		return []domain.FeedCandidate{c}, nil
+	}
+	base, err := parseInput(raw)
+	if err != nil {
+		return nil, err
+	}
+	body, header, finalURL, err := fetch(ctx, client, userAgent, base.String())
+	if err != nil {
+		return nil, err
+	}
+	baseURL, err := url.Parse(finalURL)
+	if err != nil {
+		baseURL = base
+	}
+	if looksLikeFeed(header.Get("Content-Type"), body) {
+		return []domain.FeedCandidate{{
+			Type:  "atom",
+			URL:   finalURL,
+			Title: feedTitle(body),
+		}}, nil
+	}
+	if candidates := htmlFeedLinks(baseURL, body); len(candidates) > 0 {
+		return candidates, nil
+	}
+	return probeCommonPaths(ctx, client, userAgent, baseURL)
+}
+
+var (
+	ownerRe = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$`)
+	repoRe  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+)
+
+func validOwner(s string) bool {
+	return len(s) <= 39 && ownerRe.MatchString(s)
+}
+
+func validRepo(s string) bool {
+	if s == "" || s == "." || s == ".." {
+		return false
+	}
+	return repoRe.MatchString(s)
+}
+
+// githubCandidate resolves a GitHub repository input without a network
+// request: owner/repo, github.com/owner/repo, or a repository page URL. A
+// GitHub feed URL such as releases.atom is returned as an Atom candidate.
+func githubCandidate(raw string) (domain.FeedCandidate, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return domain.FeedCandidate{}, false
+	}
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimRight(s, "/")
+
+	lower := strings.ToLower(s)
+	const hostPrefix = "github.com/"
+	var rest string
+	switch {
+	case strings.HasPrefix(lower, "https://"+hostPrefix):
+		rest = s[len("https://")+len(hostPrefix):]
+	case strings.HasPrefix(lower, "http://"+hostPrefix):
+		rest = s[len("http://")+len(hostPrefix):]
+	case strings.HasPrefix(lower, hostPrefix):
+		rest = s[len(hostPrefix):]
+	default:
+		if strings.Contains(s, "://") {
+			return domain.FeedCandidate{}, false
+		}
+		segs := strings.Split(s, "/")
+		if len(segs) != 2 {
+			return domain.FeedCandidate{}, false
+		}
+		owner, repo := segs[0], strings.TrimSuffix(segs[1], ".git")
+		if !validOwner(owner) || !validRepo(repo) {
+			return domain.FeedCandidate{}, false
+		}
+		return domain.FeedCandidate{Type: "github", URL: owner + "/" + repo}, true
+	}
+
+	segs := strings.Split(rest, "/")
+	if len(segs) < 2 {
+		return domain.FeedCandidate{}, false
+	}
+	owner, repo := segs[0], strings.TrimSuffix(segs[1], ".git")
+	if !validOwner(owner) || !validRepo(repo) {
+		return domain.FeedCandidate{}, false
+	}
+	if len(segs) >= 3 {
+		switch strings.ToLower(segs[2]) {
+		case "releases.atom", "tags.atom", "commits.atom":
+			return domain.FeedCandidate{
+				Type: "atom",
+				URL:  "https://github.com/" + owner + "/" + repo + "/" + segs[2],
+			}, true
+		}
+	}
+	return domain.FeedCandidate{Type: "github", URL: owner + "/" + repo}, true
+}
+
+func parseInput(raw string) (*url.URL, error) {
+	s := strings.TrimSpace(raw)
+	if !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("discover: invalid url %q", raw)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+	default:
+		return nil, fmt.Errorf("discover: unsupported url scheme %q", u.Scheme)
+	}
+	return u, nil
+}
+
+func fetch(ctx context.Context, client *http.Client, userAgent, rawURL string) ([]byte, http.Header, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("discover: build request: %w", err)
+	}
+	if ua := strings.TrimSpace(userAgent); ua != "" {
+		req.Header.Set("User-Agent", ua)
+	}
+	req.Header.Set("Accept", "application/atom+xml, application/rss+xml, application/xml;q=0.9, text/html;q=0.8, */*;q=0.5")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("discover: GET %s: %w", rawURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, nil, "", fmt.Errorf("discover: GET %s: HTTP %d", rawURL, resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxProbeBody+1))
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("discover: read %s: %w", rawURL, err)
+	}
+	if len(body) > maxProbeBody {
+		body = body[:maxProbeBody]
+	}
+	finalURL := rawURL
+	if resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL.String()
+	}
+	return body, resp.Header, finalURL, nil
+}
+
+func looksLikeFeed(contentType string, body []byte) bool {
+	ct := strings.ToLower(contentType)
+	if i := strings.Index(ct, ";"); i >= 0 {
+		ct = strings.TrimSpace(ct[:i])
+	}
+	switch ct {
+	case "application/atom+xml", "application/rss+xml", "application/x-atom+xml",
+		"text/atom+xml", "text/rss+xml":
+		return true
+	}
+	head := strings.TrimPrefix(string(body), "\ufeff")
+	if len(head) > 1024 {
+		head = head[:1024]
+	}
+	head = strings.ToLower(strings.TrimSpace(head))
+	for strings.HasPrefix(head, "<?") {
+		end := strings.Index(head, "?>")
+		if end < 0 {
+			break
+		}
+		head = strings.TrimSpace(head[end+2:])
+	}
+	if strings.HasPrefix(head, "<!doctype html") || strings.HasPrefix(head, "<html") {
+		return false
+	}
+	return strings.HasPrefix(head, "<feed") || strings.HasPrefix(head, "<rss") || strings.HasPrefix(head, "<rdf")
+}
+
+var (
+	linkTagRe = regexp.MustCompile(`(?is)<link\b[^>]*>`)
+	attrRe    = regexp.MustCompile(`(?i)([a-z_:][-a-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+))`)
+	titleRe   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+)
+
+// isFeedType reports whether a <link> type attribute names a feed format.
+func isFeedType(typ string) bool {
+	typ = strings.ToLower(strings.TrimSpace(typ))
+	if i := strings.Index(typ, ";"); i >= 0 {
+		typ = strings.TrimSpace(typ[:i])
+	}
+	switch typ {
+	case "application/atom+xml", "application/rss+xml", "application/x-atom+xml",
+		"application/xml", "text/xml", "text/atom+xml", "text/rss+xml":
+		return true
+	}
+	return false
+}
+
+// parseAttrs decodes the attributes of one HTML tag. Attribute names are
+// lowercased; quoted and unquoted values are accepted.
+func parseAttrs(tag string) map[string]string {
+	out := map[string]string{}
+	for _, m := range attrRe.FindAllStringSubmatch(tag, -1) {
+		key := strings.ToLower(m[1])
+		val := m[2]
+		if val == "" {
+			val = m[3]
+		}
+		if val == "" {
+			val = m[4]
+		}
+		out[key] = val
+	}
+	return out
+}
+
+func htmlFeedLinks(base *url.URL, body []byte) []domain.FeedCandidate {
+	seen := map[string]bool{}
+	var out []domain.FeedCandidate
+	for _, tag := range linkTagRe.FindAllString(string(body), -1) {
+		attrs := parseAttrs(tag)
+		alternate := slices.Contains(strings.Fields(strings.ToLower(attrs["rel"])), "alternate")
+		if !alternate || !isFeedType(attrs["type"]) {
+			continue
+		}
+		href := strings.TrimSpace(attrs["href"])
+		if href == "" {
+			continue
+		}
+		ref, err := url.Parse(href)
+		if err != nil {
+			continue
+		}
+		abs := base.ResolveReference(ref).String()
+		if seen[abs] {
+			continue
+		}
+		seen[abs] = true
+		out = append(out, domain.FeedCandidate{
+			Type:  "atom",
+			URL:   abs,
+			Title: strings.TrimSpace(html.UnescapeString(attrs["title"])),
+		})
+		if len(out) >= 8 {
+			break
+		}
+	}
+	return out
+}
+
+var commonFeedPaths = []string{"feed", "feed.xml", "index.xml", "atom.xml", "rss.xml"}
+
+// probeCommonPaths tries well-known feed locations next to the page path and
+// at the site root. Individual probe failures are ignored so a missing path
+// does not interrupt the search.
+func probeCommonPaths(ctx context.Context, client *http.Client, userAgent string, base *url.URL) ([]domain.FeedCandidate, error) {
+	dir := *base
+	dir.RawQuery = ""
+	dir.Fragment = ""
+	if !strings.HasSuffix(dir.Path, "/") {
+		dir.Path += "/"
+	}
+	roots := []*url.URL{&dir}
+	if dir.Path != "/" {
+		root := *base
+		root.Path = "/"
+		root.RawQuery = ""
+		root.Fragment = ""
+		roots = append(roots, &root)
+	}
+	for _, root := range roots {
+		for _, name := range commonFeedPaths {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			probe := *root
+			probe.Path += name
+			body, header, finalURL, err := fetch(ctx, client, userAgent, probe.String())
+			if err != nil {
+				continue
+			}
+			if !looksLikeFeed(header.Get("Content-Type"), body) {
+				continue
+			}
+			return []domain.FeedCandidate{{
+				Type:  "atom",
+				URL:   finalURL,
+				Title: feedTitle(body),
+			}}, nil
+		}
+	}
+	return nil, nil
+}
+
+func feedTitle(body []byte) string {
+	m := titleRe.FindSubmatch(body)
+	if len(m) < 2 {
+		return ""
+	}
+	raw := strings.TrimSpace(string(m[1]))
+	raw = strings.TrimPrefix(raw, "<![CDATA[")
+	raw = strings.TrimSpace(raw)
+	raw = strings.TrimSuffix(raw, "]]>")
+	raw = html.UnescapeString(raw)
+	raw = strings.Join(strings.Fields(raw), " ")
+	if runes := []rune(raw); len(runes) > 80 {
+		raw = string(runes[:79]) + "…"
+	}
+	return raw
+}

@@ -112,6 +112,13 @@ type FeedSnapshot struct {
 	Error       FeedError
 }
 
+// FeedCandidate is one subscription address found by feed discovery.
+type FeedCandidate struct {
+	Type  string // "github" or "atom"
+	URL   string // owner/repo for GitHub, feed URL for Atom
+	Title string
+}
+
 // SeenState is the whole persisted state, keyed by feed name.
 type SeenState struct {
 	SchemaVersion int                   `json:"schema_version"`
