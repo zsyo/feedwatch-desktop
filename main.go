@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"feedwatch/internal/app"
+	"feedwatch/internal/localepack"
 	"feedwatch/internal/logging"
 	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
@@ -51,6 +52,9 @@ func main() {
 		log.Fatalf("feedwatch: create logs dir: %v", err)
 	}
 	mygo.App.SetPath(mygo.PathLogs, logsDir)
+	// Keep mygo-managed per-user files, such as the chosen language, under
+	// the installation directory as well.
+	mygo.App.SetPath(mygo.PathUserData, filepath.Join(exeDir, "data"))
 
 	st, err := storage.Open()
 	if err != nil {
@@ -85,6 +89,22 @@ func main() {
 	mygo.App.SetWindowStateStore(st)
 
 	mygo.App.WhenReady(func() {
+		// External language files live beside the database in data/locales,
+		// never in the source tree. Under go run the executable directory is
+		// a temporary build directory, so its files do not pollute the
+		// repository.
+		pack := localepack.New(filepath.Join(exeDir, "data", "locales"))
+		a.SetLocalePack(pack)
+		resDir, err := mygo.App.Path(mygo.PathResources)
+		if err != nil {
+			logf.Error("locate resources directory failed", "err", err)
+		} else if err := pack.EnsureTemplate(filepath.Join(resDir, "data", "locales")); err != nil {
+			logf.Error("prepare language template failed", "err", err)
+		}
+		if _, err := a.ReloadLocales(); err != nil {
+			logf.Error("load external language files failed", "err", err)
+		}
+
 		var win *desktopui.MainWindow
 		var quitOnce sync.Once
 		quitForInstaller := func(installer string) {

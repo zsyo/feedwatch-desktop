@@ -18,6 +18,7 @@ import (
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/filter"
+	"feedwatch/internal/localepack"
 	"feedwatch/internal/logging"
 	"feedwatch/internal/notifier"
 	"feedwatch/internal/sound"
@@ -49,6 +50,9 @@ type App struct {
 
 	// check tracks the running or most recent check cycle for the UI.
 	check checkState
+
+	// locales holds the external language files loaded at run time.
+	locales *localepack.Pack
 
 	// Detection cache for the notification process and fullscreen rules.
 	notifyDetectMu       sync.Mutex

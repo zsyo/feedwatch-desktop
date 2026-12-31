@@ -14,13 +14,14 @@ import (
 //go:embed *.json
 var files embed.FS
 
-// Catalog holds the messages in en, the source language, and zh-Hans. It is
-// registered with package i18n, which makes its languages the app's.
+// Catalog holds the messages in zh-Hans, the source language, and no other
+// language. It is registered with package i18n, which makes its languages
+// the app's.
 var Catalog *i18n.Catalog
 
 func init() {
 	var err error
-	if Catalog, err = i18n.NewCatalog(files, "en"); err != nil {
+	if Catalog, err = i18n.NewCatalog(files, "zh-Hans"); err != nil {
 		panic(err)
 	}
 	i18n.Register(Catalog)

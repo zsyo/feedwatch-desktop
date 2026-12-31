@@ -7,7 +7,7 @@
   "publisher": "zsyo",
   "i18n": {
     "dir": "locales",
-    "source": "en"
+    "source": "zh-Hans"
   },
   "out": "build"
 }
