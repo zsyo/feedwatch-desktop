@@ -522,6 +522,18 @@ ON CONFLICT(feed, id) DO UPDATE SET read_at = excluded.read_at`, feed, key, now)
 // Save implements store.StateStore. It replaces the whole state in one
 // transaction so a crash never leaves a half-written snapshot.
 func (s *Store) Save(ctx context.Context, state domain.SeenState) error {
+	return s.saveState(ctx, state, false)
+}
+
+// ReplaceState replaces the whole persisted state in one transaction,
+// including the read marks: read_id rows absent from the new state are
+// removed. Importing a backup uses it so the restored read state matches the
+// backup exactly.
+func (s *Store) ReplaceState(ctx context.Context, state domain.SeenState) error {
+	return s.saveState(ctx, state, true)
+}
+
+func (s *Store) saveState(ctx context.Context, state domain.SeenState, replaceReadIDs bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("storage: begin save: %w", err)
@@ -533,6 +545,11 @@ func (s *Store) Save(ctx context.Context, state domain.SeenState) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM feed_state`); err != nil {
 		return fmt.Errorf("storage: clear feed state: %w", err)
+	}
+	if replaceReadIDs {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM read_id`); err != nil {
+			return fmt.Errorf("storage: clear read ids: %w", err)
+		}
 	}
 
 	meta := []struct{ key, value string }{

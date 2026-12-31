@@ -35,6 +35,8 @@ type Controller interface {
 	SetTheme(config.Theme) error
 	SetInterval(time.Duration) error
 	SetPollHistoryLimit(int) error
+	ExportBackup() ([]byte, error)
+	ImportBackup([]byte) error
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyDuration(time.Duration) error
@@ -1465,6 +1467,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 							return "当前状态：已配置全局 Token"
 						})
 					})
+
+					backupCard(win, ctrl, ctx)
 
 					aboutCard(ctrl, ctx, updateChannel, updateStatus, updateURL)
 				})
