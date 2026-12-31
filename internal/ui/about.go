@@ -9,6 +9,7 @@ import (
 
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
+	"feedwatch/locales"
 )
 
 // AppVersion is the fallback version shown in Settings > About when the app
@@ -35,14 +36,31 @@ func updateChannelValue(index int) string {
 	return config.UpdateChannelStable
 }
 
-func updateStatusText(info domain.UpdateInfo) (string, string) {
-	switch info.Status {
+// updateState holds the state of the last manual update check, kept as data
+// so its label follows the app's language.
+type updateState struct {
+	checking bool
+	failed   bool
+	err      string
+	info     domain.UpdateInfo
+}
+
+// updateStatusLabel renders the state of the last update check in the app's
+// language.
+func updateStatusLabel(s updateState) string {
+	if s.checking {
+		return locales.AboutCheckRunning()
+	}
+	if s.failed {
+		return locales.AboutCheckFailed(s.err)
+	}
+	switch s.info.Status {
 	case domain.UpdateAvailable:
-		return "发现更新：" + info.Version, info.URL
+		return locales.AboutUpdateAvailable(s.info.Version)
 	case domain.UpdateCurrent:
-		return "已是最新版：" + info.Version, ""
+		return locales.AboutUpdateCurrent(s.info.Version)
 	default:
-		return "暂无可用版本", ""
+		return locales.AboutUpdateNone()
 	}
 }
 
@@ -97,8 +115,7 @@ func aboutCard(
 	ctrl Controller,
 	ctx *ui.Context,
 	channel *ui.Signal[int],
-	updateStatus *ui.Signal[string],
-	updateURL *ui.Signal[string],
+	updateStatus *ui.Signal[updateState],
 ) ui.Element {
 	version := strings.TrimSpace(mygo.App.Version())
 	if version == "" {
@@ -108,60 +125,59 @@ func aboutCard(
 		version = "dev"
 	}
 	return ui.Column().Style(cardStyle).Children(func() {
-		cardTitle(func() *ui.SVG { return svgInfo }, "关于")
+		cardTitle(func() *ui.SVG { return svgInfo }, locales.AboutCardTitle())
 
-		settingRow("项目主页", "github.com/zsyo/feedwatch-desktop", func() {
+		settingRow(locales.AboutHomepageTitle(), "github.com/zsyo/feedwatch-desktop", func() {
 			ui.Row().Style(s.Of(s.Gap(4), s.Align(s.Center))).Children(func() {
-				aboutAction(func() *ui.SVG { return svgGithub }, "前往主页", func() {
+				aboutAction(func() *ui.SVG { return svgGithub }, locales.AboutGoHomepage(), func() {
 					ui.Current().OpenURL(projectHomepageURL)
 				})
-				aboutAction(func() *ui.SVG { return svgExternal }, "前往反馈", func() {
+				aboutAction(func() *ui.SVG { return svgExternal }, locales.AboutFeedback(), func() {
 					ui.Current().OpenURL(projectFeedbackURL)
 				})
 			})
 		})
 
-		settingRow("当前版本", "FeedWatch 正在运行的版本号", func() {
+		settingRow(locales.AboutVersionTitle(), locales.AboutVersionSubtitle(), func() {
 			aboutStaticButton(version)
 		})
 
-		settingRow("更新渠道", "正式版仅包含稳定发布；预览版可提前体验新功能，包含预发布版本", func() {
-			ui.Segmented(channel, "预览版", "正式版").Label("更新渠道").OnChange(func() {
+		settingRow(locales.AboutChannelTitle(), locales.AboutChannelSubtitle(), func() {
+			ui.Segmented(channel, locales.AboutChannelPrerelease(), locales.AboutChannelStable()).Label(locales.AboutChannelLabel()).OnChange(func() {
 				if err := ctrl.SetUpdateChannel(updateChannelValue(channel.Get())); err != nil {
-					ui.Current().Toast("更新渠道设置失败: " + err.Error())
+					ui.Current().Toast(locales.AboutChannelFailed(err.Error()))
 				}
 			})
 		})
 
-		settingRow("检查更新", "从 GitHub Releases 获取最新版本信息", func() {
+		settingRow(locales.AboutCheckTitle(), locales.AboutCheckSubtitle(), func() {
 			ui.Row().Style(s.Of(s.Gap(10), s.Align(s.Center))).Children(func() {
-				ui.Show(func() bool { return updateStatus.Get() != "" }, func() {
-					ui.Text(func() string { return updateStatus.Get() }).Style(s.Of(
+				ui.Show(func() bool {
+					st := updateStatus.Get()
+					return st.checking || st.failed || st.info.Status != ""
+				}, func() {
+					ui.Text(func() string { return updateStatusLabel(updateStatus.Get()) }).Style(s.Of(
 						s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(1),
 					))
 				})
-				ui.Show(func() bool { return updateURL.Get() != "" }, func() {
-					ui.PrimaryButton("前往发布页").Style(primaryBtn).OnClick(func() {
-						if url := updateURL.Get(); url != "" {
+				ui.Show(func() bool { return updateStatus.Get().info.URL != "" }, func() {
+					ui.PrimaryButton(locales.AboutCheckReleasePage()).Style(primaryBtn).OnClick(func() {
+						if url := updateStatus.Get().info.URL; url != "" {
 							ui.Current().OpenURL(url)
 						}
 					})
 				})
-				ui.PrimaryButton("检查更新").Style(primaryBtn).OnClick(func() {
-					updateStatus.Set("正在检查更新...")
-					updateURL.Set("")
+				ui.PrimaryButton(locales.AboutCheckButton()).Style(primaryBtn).OnClick(func() {
+					updateStatus.Set(updateState{checking: true})
 					ctrl.CheckUpdate(updateChannelValue(channel.Get()), version, func(info domain.UpdateInfo, err error) {
 						if err != nil {
 							ctx.Post(func() {
-								updateStatus.Set("检查更新失败: " + err.Error())
-								updateURL.Set("")
+								updateStatus.Set(updateState{failed: true, err: err.Error()})
 							})
 							return
 						}
-						msg, url := updateStatusText(info)
 						ctx.Post(func() {
-							updateStatus.Set(msg)
-							updateURL.Set(url)
+							updateStatus.Set(updateState{info: info})
 						})
 					})
 				})

@@ -6,10 +6,14 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"feedwatch/locales"
 )
 
-var backupFileFilters = []mygo.FileFilter{
-	{Name: "JSON 文件", Extensions: []string{"json"}},
+func backupFileFilters() []mygo.FileFilter {
+	return []mygo.FileFilter{
+		{Name: locales.BackupFilterJSON(), Extensions: []string{"json"}},
+	}
 }
 
 // backupCard renders the export and import section of the settings page. The
@@ -26,12 +30,12 @@ func backupCard(win func() *mygo.Window, ctrl Controller, ctx *ui.Context) ui.El
 		go func() {
 			path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 				Parent:      parent(),
-				Title:       "导出配置与状态",
+				Title:       locales.BackupExportTitle(),
 				DefaultPath: "feedwatch-backup.json",
-				Filters:     backupFileFilters,
+				Filters:     backupFileFilters(),
 			})
 			if err != nil {
-				ctx.Post(func() { ui.Current().Toast("打开保存对话框失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupExportOpenFailed(err.Error())) })
 				return
 			}
 			if path == "" {
@@ -39,25 +43,25 @@ func backupCard(win func() *mygo.Window, ctrl Controller, ctx *ui.Context) ui.El
 			}
 			data, err := ctrl.ExportBackup()
 			if err != nil {
-				ctx.Post(func() { ui.Current().Toast("导出配置与状态失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupExportFailed(err.Error())) })
 				return
 			}
 			if err := os.WriteFile(path, data, 0o600); err != nil {
-				ctx.Post(func() { ui.Current().Toast("写入备份文件失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupExportWriteFailed(err.Error())) })
 				return
 			}
-			ctx.Post(func() { ui.Current().Toast("已导出配置与状态") })
+			ctx.Post(func() { ui.Current().Toast(locales.BackupExportDone()) })
 		}()
 	}
 	importBackup := func() {
 		go func() {
 			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 				Parent:  parent(),
-				Title:   "导入配置与状态",
-				Filters: backupFileFilters,
+				Title:   locales.BackupImportTitle(),
+				Filters: backupFileFilters(),
 			})
 			if err != nil {
-				ctx.Post(func() { ui.Current().Toast("打开文件对话框失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupImportOpenFailed(err.Error())) })
 				return
 			}
 			if len(paths) == 0 {
@@ -65,32 +69,32 @@ func backupCard(win func() *mygo.Window, ctrl Controller, ctx *ui.Context) ui.El
 			}
 			data, err := os.ReadFile(paths[0])
 			if err != nil {
-				ctx.Post(func() { ui.Current().Toast("读取备份文件失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupImportReadFailed(err.Error())) })
 				return
 			}
 			res, err := mygo.Dialog.Message(mygo.MessageOptions{
 				Parent:             parent(),
 				Type:               mygo.MessageWarning,
-				Title:              "导入配置与状态",
-				Message:            "导入将覆盖当前的订阅、设置与已读记录，且无法撤销。确定要导入吗？",
-				Buttons:            []string{"导入", "取消"},
+				Title:              locales.BackupImportTitle(),
+				Message:            locales.BackupImportConfirmMessage(),
+				Buttons:            []string{locales.BackupImportButton(), locales.CommonCancel()},
 				DefaultButton:      1,
 				CancelButton:       1,
 				DestructiveButtons: []int{0},
 			})
 			if err != nil {
-				ctx.Post(func() { ui.Current().Toast("打开确认对话框失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupImportConfirmOpenFailed(err.Error())) })
 				return
 			}
 			if res.Button != 0 {
 				return
 			}
 			if err := ctrl.ImportBackup(data); err != nil {
-				ctx.Post(func() { ui.Current().Toast("导入配置与状态失败: " + err.Error()) })
+				ctx.Post(func() { ui.Current().Toast(locales.BackupImportFailed(err.Error())) })
 				return
 			}
 			ctx.Post(func() {
-				ui.Current().Toast("导入完成，应用即将重启")
+				ui.Current().Toast(locales.BackupImportDone())
 				// Give the toast a moment to show, then relaunch so every
 				// setting and view loads from the imported data.
 				go func() {
@@ -101,12 +105,12 @@ func backupCard(win func() *mygo.Window, ctrl Controller, ctx *ui.Context) ui.El
 		}()
 	}
 	return ui.Column().Style(cardStyle).Children(func() {
-		cardTitle(func() *ui.SVG { return svgInfo }, "数据备份与迁移")
-		settingRow("导出配置与状态", "将订阅、设置与已读记录导出为 JSON 文件，便于备份和换机迁移；文件包含 GitHub Token 等敏感信息，请妥善保管。", func() {
-			ui.PrimaryButton("导出").Style(primaryBtn).OnClick(exportBackup)
+		cardTitle(func() *ui.SVG { return svgInfo }, locales.BackupCardTitle())
+		settingRow(locales.BackupExportTitle(), locales.BackupExportSubtitle(), func() {
+			ui.PrimaryButton(locales.BackupExportButton()).Style(primaryBtn).OnClick(exportBackup)
 		})
-		settingRow("导入配置与状态", "从 JSON 备份文件恢复订阅、设置与已读记录，导入后会覆盖当前数据并重新启动应用。", func() {
-			ui.PrimaryButton("导入").Style(primaryBtn).OnClick(importBackup)
+		settingRow(locales.BackupImportTitle(), locales.BackupImportSubtitle(), func() {
+			ui.PrimaryButton(locales.BackupImportButton()).Style(primaryBtn).OnClick(importBackup)
 		})
 	})
 }

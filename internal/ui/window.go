@@ -99,21 +99,21 @@ func intervalName(v string) string {
 	}
 	switch d {
 	case 5 * time.Minute:
-		return "5分钟"
+		return locales.IntervalOption5m()
 	case 10 * time.Minute:
-		return "10分钟"
+		return locales.IntervalOption10m()
 	case 15 * time.Minute:
-		return "15分钟"
+		return locales.IntervalOption15m()
 	case 30 * time.Minute:
-		return "30分钟"
+		return locales.IntervalOption30m()
 	case time.Hour:
-		return "1小时"
+		return locales.IntervalOption1h()
 	case 2 * time.Hour:
-		return "2小时"
+		return locales.IntervalOption2h()
 	case 6 * time.Hour:
-		return "6小时"
+		return locales.IntervalOption6h()
 	case 12 * time.Hour:
-		return "12小时"
+		return locales.IntervalOption12h()
 	default:
 		return v
 	}
@@ -164,7 +164,7 @@ func truncateProcessLabel(label string, maxRunes int) string {
 var historyLimitOptions = []string{"50", "100", "200", "500"}
 
 func historyLimitName(v string) string {
-	return v + " 条"
+	return locales.HistoryLimitCount(v)
 }
 
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
@@ -185,33 +185,33 @@ func notifyRestrictionValue(raw string) string {
 func notifyModeName(v string) string {
 	switch v {
 	case config.NotifyModeSound:
-		return "仅声音（不弹卡片）"
+		return locales.NotifyModeSoundOnly()
 	case config.NotifyModeSilent:
-		return "静音（暂停通知）"
+		return locales.NotifyModeSilent()
 	default:
-		return "卡片 + 声音"
+		return locales.NotifyModeCardSound()
 	}
 }
 
 func notifyRestrictionName(v string) string {
 	switch v {
 	case config.NotifyModeSound:
-		return "仅声音（不弹卡片）"
+		return locales.NotifyModeSoundOnly()
 	case config.NotifyModeSilent:
-		return "静音（暂停通知）"
+		return locales.NotifyModeSilent()
 	default:
-		return "不调整"
+		return locales.NotifyRestrictionOff()
 	}
 }
 
 func repoNotifyModeName(v string) string {
 	if strings.TrimSpace(v) == "" {
-		return "跟随全局"
+		return locales.NotifyModeGlobal()
 	}
 	return notifyModeName(v)
 }
 
-// notifyDurationName renders a stored duration as a Chinese label. Matching
+// notifyDurationName renders a stored duration as a localized label. Matching
 // the parsed value handles normalized forms such as "5s0ms".
 func notifyDurationName(v string) string {
 	d, err := time.ParseDuration(strings.TrimSpace(v))
@@ -220,15 +220,15 @@ func notifyDurationName(v string) string {
 	}
 	switch d {
 	case 3 * time.Second:
-		return "3秒"
+		return locales.NotifyDuration3s()
 	case 5 * time.Second:
-		return "5秒"
+		return locales.NotifyDuration5s()
 	case 10 * time.Second:
-		return "10秒"
+		return locales.NotifyDuration10s()
 	case 15 * time.Second:
-		return "15秒"
+		return locales.NotifyDuration15s()
 	case 30 * time.Second:
-		return "30秒"
+		return locales.NotifyDuration30s()
 	default:
 		return v
 	}
@@ -309,11 +309,11 @@ func sortOption(label string, selected func() bool, onClick func()) {
 func themeName(v string) string {
 	switch config.Theme(v) {
 	case config.ThemeLight:
-		return "浅色"
+		return locales.ThemeLight()
 	case config.ThemeDark:
-		return "深色"
+		return locales.ThemeDark()
 	default:
-		return "自动（跟随系统）"
+		return locales.ThemeAuto()
 	}
 }
 
@@ -340,13 +340,13 @@ func languageName(v string) string {
 func logLevelName(v string) string {
 	switch v {
 	case config.LogLevelDebug:
-		return "调试"
+		return locales.LogLevelDebug()
 	case config.LogLevelWarn:
-		return "警告"
+		return locales.LogLevelWarn()
 	case config.LogLevelError:
-		return "错误"
+		return locales.LogLevelError()
 	default:
-		return "信息"
+		return locales.LogLevelInfo()
 	}
 }
 
@@ -465,11 +465,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		pageTitle := ui.NewMemo(func() string {
 			switch page.Get() {
 			case pageCatalog:
-				return "订阅中心"
+				return locales.NavCatalog()
 			case pageSettings:
-				return "设置中心"
+				return locales.NavSettings()
 			default:
-				return "我的订阅"
+				return locales.NavSubs()
 			}
 		})
 		repos := ui.NewSignalFunc(cfg.Repos, func(a, b []config.RepoConfig) bool {
@@ -571,8 +571,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
 		savedProxy := ui.NewSignal(cfg.HTTP.Proxy)
 		updateChannel := ui.NewSignal(updateChannelIndex(cfg.Update.Channel))
-		updateStatus := ui.NewSignal("")
-		updateURL := ui.NewSignal("")
+		updateStatus := ui.NewSignalFunc(updateState{}, func(a, b updateState) bool {
+			return a == b
+		})
 		checkProgress := ui.NewSignalFunc(domain.CheckProgress{}, func(a, b domain.CheckProgress) bool {
 			return reflect.DeepEqual(a, b)
 		})
@@ -1051,30 +1052,30 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		saveToken := func() {
 			token := strings.TrimSpace(tokenDraft.Get())
 			if err := ctrl.SetGitHubToken(token); err != nil {
-				ui.Current().Toast("全局 Token 保存失败: " + err.Error())
+				ui.Current().Toast(locales.SettingsGitHubTokenFailed(err.Error()))
 				return
 			}
 			tokenDraft.Set(token)
 			savedToken.Set(token)
 			if token == "" {
-				ui.Current().Toast("已清除全局 Token")
+				ui.Current().Toast(locales.SettingsGitHubTokenCleared())
 			} else {
-				ui.Current().Toast("已保存全局 Token")
+				ui.Current().Toast(locales.SettingsGitHubTokenSaved())
 			}
 		}
 
 		saveProxy := func() {
 			raw := strings.TrimSpace(proxyDraft.Get())
 			if err := ctrl.SetProxy(raw); err != nil {
-				ui.Current().Toast("代理保存失败: " + err.Error())
+				ui.Current().Toast(locales.SettingsProxyFailed(err.Error()))
 				return
 			}
 			proxyDraft.Set(raw)
 			savedProxy.Set(raw)
 			if raw == "" {
-				ui.Current().Toast("已清除代理设置")
+				ui.Current().Toast(locales.SettingsProxyCleared())
 			} else {
-				ui.Current().Toast("代理已保存")
+				ui.Current().Toast(locales.SettingsProxySaved())
 			}
 		}
 
@@ -1372,7 +1373,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		}
 		applyProcesses := func(next []string) bool {
 			if err := ctrl.SetNotifyProcesses(next); err != nil {
-				ui.Current().Toast("通知进程列表保存失败: " + err.Error())
+				ui.Current().Toast(locales.SettingsProcessSaveFailed(err.Error()))
 				return false
 			}
 			notifyProcesses.Set(next)
@@ -1386,7 +1387,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			list := notifyProcesses.Get()
 			if indexOfProcessFold(list, entry) >= 0 {
 				processDraft.Set("")
-				ui.Current().Toast("该进程已在列表中")
+				ui.Current().Toast(locales.SettingsProcessDuplicate())
 				return
 			}
 			if !applyProcesses(append(append([]string(nil), list...), entry)) {
@@ -1415,7 +1416,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			}
 			entry := strings.TrimSpace(processEditDraft.Get())
 			if entry == "" {
-				ui.Current().Toast("请输入进程名或路径")
+				ui.Current().Toast(locales.SettingsProcessEmptyInput())
 				return
 			}
 			if entry == current {
@@ -1423,7 +1424,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				return
 			}
 			if other := indexOfProcessFold(list, entry); other >= 0 && other != idx {
-				ui.Current().Toast("该进程已在列表中")
+				ui.Current().Toast(locales.SettingsProcessDuplicate())
 				return
 			}
 			next := append([]string(nil), list...)
@@ -1461,15 +1462,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		settingsPage := func() {
 			ui.ScrollView().Style(pageStyle).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
 				ui.Column().Style(contentStyle).Children(func() {
-					ui.Text("设置中心").Style(headlineStyle)
-					ui.Text("偏好设置与轮询参数").Style(subStyle)
+					ui.Text(locales.NavSettings()).Style(headlineStyle)
+					ui.Text(locales.SettingsSubhead()).Style(subStyle)
 
 					ui.Column().Style(cardStyle).Children(func() {
-						cardTitle(func() *ui.SVG { return svgSettings }, "偏好设置")
-						settingRow("主题", "选择浅色、深色或跟随系统", func() {
-							ui.SelectNamed(theme, themeOptions, themeName).Style(settingsSelectStyle).Label("主题").OnChange(func() {
+						cardTitle(func() *ui.SVG { return svgSettings }, locales.SettingsCardGeneral())
+						settingRow(locales.SettingsThemeTitle(), locales.SettingsThemeSubtitle(), func() {
+							ui.SelectNamed(theme, themeOptions, themeName).Style(settingsSelectStyle).Label(locales.SettingsThemeLabel()).OnChange(func() {
 								if err := ctrl.SetTheme(config.Theme(theme.Get())); err != nil {
-									ui.Current().Toast("主题设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsThemeFailed(err.Error()))
 								}
 							})
 						})
@@ -1495,102 +1496,102 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								ui.Current().Toast(locales.SettingsLanguageReloaded(len(langs)))
 							})
 						})
-						settingRow("检查间隔", "间隔越短越及时，但会增加对 GitHub 的请求量。", func() {
-							ui.SelectNamed(interval, intervalOptions, intervalName).Style(settingsSelectStyle).Label("检查间隔").OnChange(func() {
+						settingRow(locales.SettingsIntervalTitle(), locales.SettingsIntervalSubtitle(), func() {
+							ui.SelectNamed(interval, intervalOptions, intervalName).Style(settingsSelectStyle).Label(locales.SettingsIntervalLabel()).OnChange(func() {
 								d, err := time.ParseDuration(interval.Get())
 								if err != nil {
 									return
 								}
 								if err := ctrl.SetInterval(d); err != nil {
-									ui.Current().Toast("轮询间隔设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsIntervalFailed(err.Error()))
 								}
 							})
 						})
-						settingRow("发布历史保留数量", "每个订阅最多保留的发布条数，数量越大越能搜索到更早的版本；GitHub 订阅最多获取约 100 条。", func() {
-							ui.SelectNamed(historyLimit, historyLimitOptions, historyLimitName).Style(settingsSelectStyle).Label("发布历史保留数量").OnChange(func() {
+						settingRow(locales.SettingsHistoryTitle(), locales.SettingsHistorySubtitle(), func() {
+							ui.SelectNamed(historyLimit, historyLimitOptions, historyLimitName).Style(settingsSelectStyle).Label(locales.SettingsHistoryLabel()).OnChange(func() {
 								n, err := strconv.Atoi(historyLimit.Get())
 								if err != nil {
 									return
 								}
 								if err := ctrl.SetPollHistoryLimit(n); err != nil {
-									ui.Current().Toast("发布历史保留数量设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsHistoryFailed(err.Error()))
 								}
 							})
 						})
-						settingRow("开机自启", "登录系统后自动启动 FeedWatch", func() {
+						settingRow(locales.SettingsAutoStartTitle(), locales.SettingsAutoStartSubtitle(), func() {
 							ui.Switch(openAtLogin, "").OnChange(func() {
 								if err := ctrl.SetOpenAtLogin(openAtLogin.Get()); err != nil {
 									openAtLogin.Set(ctrl.OpenAtLogin())
-									ui.Current().Toast("开机自启设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsAutoStartFailed(err.Error()))
 								}
-							}).Label("开机自启")
+							}).Label(locales.SettingsAutoStartLabel())
 						})
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						cardTitle(func() *ui.SVG { return svgBell }, "通知设置")
-						settingRow("卡片通知", "检测到新发布时弹出通知卡片；与播放提示音都关闭时相当于暂停通知，仍会正常轮询并记录未读。", func() {
+						cardTitle(func() *ui.SVG { return svgBell }, locales.SettingsCardNotify())
+						settingRow(locales.SettingsNotifyCardTitle(), locales.SettingsNotifyCardSubtitle(), func() {
 							ui.Switch(notifyCardEnabled, "").OnChange(func() {
 								enabled := notifyCardEnabled.Get()
 								if err := ctrl.SetNotifyCardEnabled(enabled); err != nil {
 									notifyCardEnabled.Set(!enabled)
-									ui.Current().Toast("卡片通知设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsNotifyCardFailed(err.Error()))
 								}
-							}).Label("卡片通知")
+							}).Label(locales.SettingsNotifyCardLabel())
 						})
-						settingRow("通知展示时长", "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。", func() {
-							ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label("通知展示时长").OnChange(func() {
+						settingRow(locales.SettingsNotifyDurationTitle(), locales.SettingsNotifyDurationSubtitle(), func() {
+							ui.SelectNamed(notifyDuration, notifyDurationOptions, notifyDurationName).Style(settingsSelectStyle).Label(locales.SettingsNotifyDurationLabel()).OnChange(func() {
 								d, err := time.ParseDuration(notifyDuration.Get())
 								if err != nil {
 									return
 								}
 								if err := ctrl.SetNotifyDuration(d); err != nil {
-									ui.Current().Toast("通知展示时长设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsNotifyDurationFailed(err.Error()))
 								}
 							})
 						})
-						settingRow("播放提示音", "检测到新发布时播放提示音；与卡片通知都关闭时相当于暂停通知。", func() {
+						settingRow(locales.SettingsNotifySoundTitle(), locales.SettingsNotifySoundSubtitle(), func() {
 							ui.Switch(notifySoundEnabled, "").OnChange(func() {
 								enabled := notifySoundEnabled.Get()
 								if err := ctrl.SetNotifySoundEnabled(enabled); err != nil {
 									notifySoundEnabled.Set(!enabled)
-									ui.Current().Toast("播放提示音设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsNotifySoundFailed(err.Error()))
 								}
-							}).Label("播放提示音")
+							}).Label(locales.SettingsNotifySoundLabel())
 						})
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						cardTitle(func() *ui.SVG { return svgBell }, "通知规则")
-						settingRow("全屏游戏时", "检测到全屏或无边框全屏窗口位于前台时，按此方式通知。", func() {
-							ui.SelectNamed(notifyFullscreenMode, notifyRestrictionOptions, notifyRestrictionName).Style(settingsSelectStyle).Label("全屏游戏时").OnChange(func() {
+						cardTitle(func() *ui.SVG { return svgBell }, locales.SettingsCardRules())
+						settingRow(locales.SettingsFullscreenTitle(), locales.SettingsFullscreenSubtitle(), func() {
+							ui.SelectNamed(notifyFullscreenMode, notifyRestrictionOptions, notifyRestrictionName).Style(settingsSelectStyle).Label(locales.SettingsFullscreenLabel()).OnChange(func() {
 								if err := ctrl.SetNotifyFullscreenMode(notifyFullscreenMode.Get()); err != nil {
-									ui.Current().Toast("全屏通知规则设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsFullscreenFailed(err.Error()))
 								}
 							})
 						})
-						settingRow("指定进程运行时", "进程列表中的任一程序正在运行时，按此方式通知。", func() {
-							ui.SelectNamed(notifyProcessMode, notifyRestrictionOptions, notifyRestrictionName).Style(settingsSelectStyle).Label("指定进程运行时").OnChange(func() {
+						settingRow(locales.SettingsProcessModeTitle(), locales.SettingsProcessModeSubtitle(), func() {
+							ui.SelectNamed(notifyProcessMode, notifyRestrictionOptions, notifyRestrictionName).Style(settingsSelectStyle).Label(locales.SettingsProcessModeLabel()).OnChange(func() {
 								if err := ctrl.SetNotifyProcessMode(notifyProcessMode.Get()); err != nil {
-									ui.Current().Toast("进程通知规则设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsProcessModeFailed(err.Error()))
 								}
 							})
 						})
 						ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
-							ui.Text("进程列表").Style(s.Of(
+							ui.Text(locales.SettingsProcessListTitle()).Style(s.Of(
 								s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
 							))
-							ui.Text("输入进程名（如 game.exe）或完整路径后按回车或点击添加；不区分大小写，匹配任意一个正在运行的进程时生效。").Style(subStyle)
+							ui.Text(locales.SettingsProcessListSubtitle()).Style(subStyle)
 							ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
 								input := ui.TextInput(processDraft).
-									Placeholder("输入进程名（如 game.exe）或完整路径").
+									Placeholder(locales.SettingsProcessPlaceholder()).
 									OnSubmit(addProcess)
-								input.Label("添加进程")
+								input.Label(locales.SettingsProcessAddLabel())
 								input.Style(s.Grow(1))
-								ui.Button("添加").Style(primaryBtn).OnClick(addProcess)
+								ui.Button(locales.SettingsProcessAddButton()).Style(primaryBtn).OnClick(addProcess)
 							})
 							ui.Show(func() bool { return len(notifyProcesses.Get()) == 0 }, func() {
-								ui.Text("尚未添加进程").Style(subStyle)
+								ui.Text(locales.SettingsProcessEmpty()).Style(subStyle)
 							}, func() {
 								ui.Row().Style(s.Of(
 									s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true),
@@ -1602,13 +1603,13 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 										ui.Show(func() bool { return processEditing.Get() == p }, func() {
 											ui.Row().Style(processChipEditStyle).Children(func() {
 												input := ui.TextInput(processEditDraft).OnSubmit(commitEditProcess)
-												input.Label("编辑进程")
+												input.Label(locales.SettingsProcessEditLabel())
 												input.Style(s.Width(200))
-												ui.Row().Style(processChipIconBtnStyle).Tooltip("保存").
+												ui.Row().Style(processChipIconBtnStyle).Tooltip(locales.CommonSave()).
 													OnClick(commitEditProcess).Children(func() {
 													ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(13, 13), s.TextColor(s.Palette.Accent))
 												})
-												ui.Row().Style(processChipIconBtnStyle).Tooltip("取消").
+												ui.Row().Style(processChipIconBtnStyle).Tooltip(locales.CommonCancel()).
 													OnClick(cancelEditProcess).Children(func() {
 													ui.Icon(func() *ui.SVG { return svgWinClose }).Style(s.Size(13, 13), s.TextColor(s.Palette.TextMuted))
 												})
@@ -1618,11 +1619,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 												ui.Text(truncateProcessLabel(p, processChipMaxRunes)).Style(processChipTextStyle).
 													Tooltip(p).
 													TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6})
-												ui.Row().Style(processChipIconBtnStyle).Tooltip("编辑").
+												ui.Row().Style(processChipIconBtnStyle).Tooltip(locales.CommonEdit()).
 													OnClick(func() { startEditProcess(p) }).Children(func() {
 													ui.Icon(func() *ui.SVG { return svgEdit }).Style(s.Size(12, 12), s.TextColor(s.Palette.TextMuted))
 												})
-												ui.Row().Style(processChipIconBtnStyle).Tooltip("删除").
+												ui.Row().Style(processChipIconBtnStyle).Tooltip(locales.CommonDelete()).
 													OnClick(func() { removeProcess(p) }).Children(func() {
 													ui.Icon(func() *ui.SVG { return svgTrash }).Style(s.Size(12, 12), s.TextColor(s.Palette.Danger))
 												})
@@ -1635,63 +1636,63 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						cardTitle(func() *ui.SVG { return svgInfo }, "日志")
-						settingRow("启用文件日志", "记录运行状态与排查信息，写入程序目录下的 logs/latest.log。", func() {
+						cardTitle(func() *ui.SVG { return svgInfo }, locales.SettingsCardLog())
+						settingRow(locales.SettingsLogTitle(), locales.SettingsLogSubtitle(), func() {
 							ui.Switch(logEnabled, "").OnChange(func() {
 								if err := ctrl.SetLogEnabled(logEnabled.Get()); err != nil {
 									logEnabled.Set(!logEnabled.Get())
-									ui.Current().Toast("日志开关设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsLogFailed(err.Error()))
 								}
-							}).Label("启用文件日志")
+							}).Label(locales.SettingsLogLabel())
 						})
-						settingRow("日志等级", "调试记录最详细，错误只记录失败信息。", func() {
-							ui.SelectNamed(logLevel, logLevelOptions, logLevelName).Style(settingsSelectStyle).Label("日志等级").OnChange(func() {
+						settingRow(locales.SettingsLogLevelTitle(), locales.SettingsLogLevelSubtitle(), func() {
+							ui.SelectNamed(logLevel, logLevelOptions, logLevelName).Style(settingsSelectStyle).Label(locales.SettingsLogLevelLabel()).OnChange(func() {
 								if err := ctrl.SetLogLevel(logLevel.Get()); err != nil {
-									ui.Current().Toast("日志等级设置失败: " + err.Error())
+									ui.Current().Toast(locales.SettingsLogLevelFailed(err.Error()))
 								}
 							})
 						}, func() string {
-							return "日志按启动和每天零点归档，超过 7 天的归档自动清理。"
+							return locales.SettingsLogArchivesNote()
 						})
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						cardTitle(func() *ui.SVG { return svgExternal }, "网络代理")
-						settingRow("代理地址", "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。", func() {
+						cardTitle(func() *ui.SVG { return svgExternal }, locales.SettingsCardProxy())
+						settingRow(locales.SettingsProxyTitle(), locales.SettingsProxySubtitle(), func() {
 							ui.Row().Style(settingsInputRowStyle).Children(func() {
-								input := ui.TextInput(proxyDraft).Placeholder("http://127.0.0.1:7890").OnSubmit(saveProxy)
-								input.Label("代理地址")
+								input := ui.TextInput(proxyDraft).Placeholder(locales.SettingsProxyLabel()).OnSubmit(saveProxy)
+								input.Label(locales.SettingsProxyLabel())
 								input.Style(s.Grow(1))
-								ui.Button("保存").Style(primaryBtn).OnClick(saveProxy)
+								ui.Button(locales.CommonSave()).Style(primaryBtn).OnClick(saveProxy)
 							})
 						}, func() string {
 							if savedProxy.Get() == "" {
-								return "当前状态：未配置代理"
+								return locales.SettingsProxyUnset()
 							}
-							return "当前状态：使用代理 " + savedProxy.Get()
+							return locales.SettingsProxyUsing(savedProxy.Get())
 						})
 					})
 
 					ui.Column().Style(cardStyle).Children(func() {
-						cardTitle(func() *ui.SVG { return svgGithub }, "GitHub 全局配置")
-						settingRow("GitHub Token", "订阅未单独填写 Token 时使用此 Token 查询，用于提高 GitHub API 限额；单个订阅填写的 Token 优先。", func() {
+						cardTitle(func() *ui.SVG { return svgGithub }, locales.SettingsCardGitHub())
+						settingRow(locales.SettingsGitHubTokenTitle(), locales.SettingsGitHubTokenSubtitle(), func() {
 							ui.Row().Style(settingsInputRowStyle).Children(func() {
-								input := ui.TextInput(tokenDraft).Placeholder("ghp_...，留空则不使用认证").Password(true).OnSubmit(saveToken)
-								input.Label("GitHub Token")
+								input := ui.TextInput(tokenDraft).Placeholder(locales.SettingsGitHubTokenPlaceholder()).Password(true).OnSubmit(saveToken)
+								input.Label(locales.SettingsGitHubTokenLabel())
 								input.Style(s.Grow(1))
-								ui.Button("保存").Style(primaryBtn).OnClick(saveToken)
+								ui.Button(locales.CommonSave()).Style(primaryBtn).OnClick(saveToken)
 							})
 						}, func() string {
 							if savedToken.Get() == "" {
-								return "当前状态：未配置全局 Token"
+								return locales.SettingsGitHubTokenUnset()
 							}
-							return "当前状态：已配置全局 Token"
+							return locales.SettingsGitHubTokenSet()
 						})
 					})
 
 					backupCard(win, ctrl, ctx)
 
-					aboutCard(ctrl, ctx, updateChannel, updateStatus, updateURL)
+					aboutCard(ctrl, ctx, updateChannel, updateStatus)
 				})
 			})
 		}
@@ -1705,19 +1706,19 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 						ui.Image(appIcon).Style(s.Size(34, 34), s.NoShrink(true))
 						ui.Column().Style(s.Gap(1)).Children(func() {
 							ui.Text("FeedWatch").Style(s.Of(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
-							ui.Text("发布订阅追踪").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
+							ui.Text(locales.AppTagline()).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
 						})
 					})
-					ui.Text("导航").Style(navSectionStyle)
-					navItem(page, pageSubs, func() *ui.SVG { return svgSubs }, "我的订阅")
-					navItem(page, pageCatalog, func() *ui.SVG { return svgCatalog }, "订阅中心")
+					ui.Text(locales.NavSection()).Style(navSectionStyle)
+					navItem(page, pageSubs, func() *ui.SVG { return svgSubs }, locales.NavSubs())
+					navItem(page, pageCatalog, func() *ui.SVG { return svgCatalog }, locales.NavCatalog())
 					ui.Box().Style(s.Grow(1))
-					ui.Text("快捷操作").Style(navSectionStyle)
-					sidebarQuickAction(func() *ui.SVG { return svgRefresh }, "立即检查", func() {
+					ui.Text(locales.NavQuickActions()).Style(navSectionStyle)
+					sidebarQuickAction(func() *ui.SVG { return svgRefresh }, locales.NavCheckNow(), func() {
 						ctrl.CheckNow()
-						ui.Current().Toast("已开始检查")
+						ui.Current().Toast(locales.ToastCheckStarted())
 					})
-					navItem(page, pageSettings, func() *ui.SVG { return svgSettings }, "设置中心")
+					navItem(page, pageSettings, func() *ui.SVG { return svgSettings }, locales.NavSettings())
 				})
 				ui.Row().Style(s.Of(s.Width(1), s.Height(s.Fill), s.Background(s.Palette.Border)))
 

@@ -1,47 +1,47 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/domain"
+	"feedwatch/locales"
 )
 
 // checkSummaryText formats the headline of a check cycle for the status row
 // and the result dialog.
 func checkSummaryText(p domain.CheckProgress) string {
 	if p.Running {
-		return fmt.Sprintf("正在检查 %d/%d", p.Done, p.Total)
+		return locales.CheckInProgress(p.Done, p.Total)
 	}
 	if p.FinishedAt.IsZero() {
 		return ""
 	}
 	timeText := p.FinishedAt.Local().Format("15:04")
 	if p.Total == 0 {
-		return "上次检查 " + timeText + " · 没有可检查的订阅"
+		return locales.CheckNoFeeds(timeText)
 	}
 	counts := map[domain.FeedCheckStatus]int{}
 	for _, r := range p.Results {
 		counts[r.Status]++
 	}
-	parts := []string{"上次检查 " + timeText}
+	parts := []string{locales.CheckLast(timeText)}
 	if n := counts[domain.FeedCheckOK]; n > 0 {
-		parts = append(parts, fmt.Sprintf("正常 %d", n))
+		parts = append(parts, locales.CheckCountOK(n))
 	}
 	if n := counts[domain.FeedCheckUnchanged]; n > 0 {
-		parts = append(parts, fmt.Sprintf("无变化 %d", n))
+		parts = append(parts, locales.CheckCountUnchanged(n))
 	}
 	if n := counts[domain.FeedCheckFailed]; n > 0 {
-		parts = append(parts, fmt.Sprintf("失败 %d", n))
+		parts = append(parts, locales.CheckCountFailed(n))
 	}
 	if n := counts[domain.FeedCheckSkipped]; n > 0 {
-		parts = append(parts, fmt.Sprintf("跳过 %d", n))
+		parts = append(parts, locales.CheckCountSkipped(n))
 	}
 	if n := counts[domain.FeedCheckPending]; n > 0 {
-		parts = append(parts, fmt.Sprintf("等待 %d", n))
+		parts = append(parts, locales.CheckCountPending(n))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -49,15 +49,15 @@ func checkSummaryText(p domain.CheckProgress) string {
 func checkStatusLabel(status domain.FeedCheckStatus) string {
 	switch status {
 	case domain.FeedCheckOK:
-		return "正常"
+		return locales.CheckStatusOK()
 	case domain.FeedCheckUnchanged:
-		return "无变化"
+		return locales.CheckStatusUnchanged()
 	case domain.FeedCheckFailed:
-		return "失败"
+		return locales.CheckStatusFailed()
 	case domain.FeedCheckSkipped:
-		return "跳过"
+		return locales.CheckStatusSkipped()
 	default:
-		return "等待中"
+		return locales.CheckStatusPending()
 	}
 }
 
@@ -85,7 +85,7 @@ func checkProgressDialog(
 		panel.Style(s.Width(520), s.Gap(12), s.Radius(16))
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
 			ui.Icon(func() *ui.SVG { return svgRefresh }).Style(s.Size(18, 18), s.TextColor(s.Palette.Accent))
-			ui.Text("检查进度与结果").Style(s.Of(
+			ui.Text(locales.CheckDialogTitle()).Style(s.Of(
 				s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1),
 			))
 		})
@@ -93,7 +93,7 @@ func checkProgressDialog(
 			s.FontSize(12), s.TextColor(s.Palette.TextMuted),
 		))
 		ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
-			ui.Text("本轮没有检查任何订阅。").Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+			ui.Text(locales.CheckDialogEmpty()).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 		}, func() {
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(320))).
 				ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
@@ -119,7 +119,7 @@ func checkProgressDialog(
 			})
 		})
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End))).Children(func() {
-			ui.PrimaryButton("关闭").Style(primaryBtn).OnClick(func() { checkOpen.Set(false) })
+			ui.PrimaryButton(locales.CommonClose()).Style(primaryBtn).OnClick(func() { checkOpen.Set(false) })
 		})
 	})
 }
