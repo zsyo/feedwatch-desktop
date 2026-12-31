@@ -106,8 +106,9 @@ type RepoConfig struct {
 	Token        string       `json:"token,omitempty"`
 	ReleaseScope string       `json:"release_scope,omitempty"`
 	Filter       FilterConfig `json:"filter"`
-	// NotifyMode overrides Notify.Mode for this subscription. Empty follows
-	// the global setting; normal, sound or silent override it.
+	// NotifyMode overrides the global notification switches for this
+	// subscription. Empty follows the global setting; normal, sound or silent
+	// override it.
 	NotifyMode string `json:"notify_mode,omitempty"`
 	// UpdatedAt is when the subscription was last added or edited.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
@@ -174,10 +175,13 @@ func NormalizeNotifyMode(raw string) (string, error) {
 type NotifyConfig struct {
 	// Duration is how long a bubble stays visible without hover.
 	Duration Duration `json:"duration"`
+	// CardEnabled shows a notification card when new releases are found.
+	// Turning off both CardEnabled and SoundEnabled pauses notifications.
+	CardEnabled bool `json:"card_enabled"`
 	// SoundEnabled plays a short cue when new releases are announced.
 	SoundEnabled bool `json:"sound_enabled"`
-	// Mode is the default delivery mode: normal (card and sound), sound
-	// (sound only, no card) or silent (paused). Empty means normal.
+	// Mode is the legacy single-choice delivery mode. It is migrated into
+	// CardEnabled and SoundEnabled by ApplyDefaults and no longer written.
 	Mode string `json:"mode,omitempty"`
 	// FullscreenMode replaces the delivery mode while a fullscreen or
 	// borderless fullscreen window is in the foreground. Empty or "off"
@@ -274,6 +278,7 @@ func Default() Config {
 		},
 		Notify: NotifyConfig{
 			Duration:     Duration(5 * time.Second),
+			CardEnabled:  true,
 			SoundEnabled: true,
 		},
 		Log: LogConfig{
@@ -320,6 +325,16 @@ func ApplyDefaults(c *Config) {
 	if c.Notify.Duration.D() <= 0 {
 		c.Notify.Duration = d.Notify.Duration
 	}
+	if mode, err := NormalizeNotifyMode(c.Notify.Mode); err == nil && mode != "" {
+		switch mode {
+		case NotifyModeSound:
+			c.Notify.CardEnabled = false
+		case NotifyModeSilent:
+			c.Notify.CardEnabled = false
+			c.Notify.SoundEnabled = false
+		}
+	}
+	c.Notify.Mode = ""
 	if strings.TrimSpace(c.Log.Level) == "" {
 		c.Log.Level = d.Log.Level
 	} else if normalized, err := NormalizeLogLevel(c.Log.Level); err == nil {

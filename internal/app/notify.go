@@ -10,18 +10,22 @@ import (
 
 const notifyDetectTTL = 2 * time.Second
 
-// notifyModeForFeed resolves the delivery mode for one feed. A pending global
-// silence pauses everything; otherwise the subscription's own override (when
-// set) replaces the global mode, and the stricter fullscreen or
-// running-process rules apply on top.
+// notifyModeForFeed resolves the delivery mode for one feed. The global card
+// and sound switches decide the base mode (both off pauses notifications);
+// otherwise the subscription's own override (when set) replaces it, and the
+// stricter fullscreen or running-process rules apply on top.
 func (a *App) notifyModeForFeed(feed string) notifier.DeliveryMode {
 	a.mu.RLock()
 	cfg := a.cfg
 	a.mu.RUnlock()
 
 	globalMode := config.NotifyModeNormal
-	if m, err := config.NormalizeNotifyMode(cfg.Notify.Mode); err == nil && m != "" {
-		globalMode = m
+	if !cfg.Notify.CardEnabled {
+		if cfg.Notify.SoundEnabled {
+			globalMode = config.NotifyModeSound
+		} else {
+			globalMode = config.NotifyModeSilent
+		}
 	}
 	mode := globalMode
 	if globalMode != config.NotifyModeSilent {
@@ -120,17 +124,10 @@ func (a *App) saveNotify(update func(*config.NotifyConfig)) error {
 	return nil
 }
 
-// SetNotifyMode implements ui.Controller. The global mode defaults to normal
-// when raw is empty or "off".
-func (a *App) SetNotifyMode(raw string) error {
-	mode, err := config.NormalizeNotifyMode(raw)
-	if err != nil {
-		return err
-	}
-	if mode == "" {
-		mode = config.NotifyModeNormal
-	}
-	return a.saveNotify(func(n *config.NotifyConfig) { n.Mode = mode })
+// SetNotifyCardEnabled implements ui.Controller. Turning off both the card
+// and the sound pauses notifications.
+func (a *App) SetNotifyCardEnabled(enabled bool) error {
+	return a.saveNotify(func(n *config.NotifyConfig) { n.CardEnabled = enabled })
 }
 
 // SetNotifyFullscreenMode implements ui.Controller. Empty or "off" disables
