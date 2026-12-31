@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // Theme selects the application appearance. "auto" follows the system.

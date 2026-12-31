@@ -10,7 +10,7 @@ import (
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/filter"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // iconButton is a compact icon-only button with a hover tooltip.

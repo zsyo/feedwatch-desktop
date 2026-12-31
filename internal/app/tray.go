@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"feedwatch/internal/assets"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // trayDoubleClickInterval is the window in which two primary clicks count as

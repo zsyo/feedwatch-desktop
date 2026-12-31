@@ -9,7 +9,7 @@ import (
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/store"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // backupAppName and backupVersion identify the exported backup format.

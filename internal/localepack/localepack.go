@@ -20,7 +20,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // Source is the app's built-in source language, which every message falls

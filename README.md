@@ -111,7 +111,7 @@ git push origin v0.2.0
 3. 将文件放回 `<exe目录>/data/locales/`，在设置中心点击「重新扫描语言文件」，或重启应用。
 4. 在该语言的选择项中选择新语言即可生效。
 
-说明：`zh-Hans.json` 是内置源语言模板，外部同名文件不会覆盖内置文案；文件名非法、JSON 损坏或缺少键位的语言文件会被跳过并记录到日志（`external language file skipped`），不影响其他语言和界面正常显示；某些未被翻译的键会回退源语言（简体中文）。`go run` 等源码运行方式下，运行时语言文件写入临时可执行文件目录的 `data/locales/`，不会修改仓库中的 `locales/` 或 `resources/`。
+说明：`zh-Hans.json` 是内置源语言模板，外部同名文件不会覆盖内置文案；文件名非法、JSON 损坏或缺少键位的语言文件会被跳过并记录到日志（`external language file skipped`），不影响其他语言和界面正常显示；某些未被翻译的键会回退源语言（简体中文）。`go run` 等源码运行方式下，运行时语言文件写入临时可执行文件目录的 `data/locales/`，不会修改仓库中的 `resources/data/locales/`。
 
 ## 使用说明
 
@@ -143,8 +143,7 @@ go test ./...
 - `internal/filter`：版本提取与稳定版过滤
 - `internal/notifier`：通知消息渲染与桌面通道
 - `internal/localepack`：外部语言文件扫描、回退与模板复制
-- `locales/`：内置语言源文件（`zh-Hans.json`，安装器与主程序共用）与 `mygo generate` 生成的访问函数；修改文案后执行 `mygo generate`，并同步 `resources/data/locales/zh-Hans.json`（`go test ./locales` 校验两者一致）
-- `resources/`：随打包复制到产物的资源（含 `data/locales/zh-Hans.json` 语言模板）
+- `resources/`：随打包复制到产物的资源（应用图标 `icon.png`）；`resources/data/locales/` 存放唯一的内置语言源文件 `zh-Hans.json`（安装器与主程序共用）与 `mygo generate` 生成的访问函数 `catalog_gen.go`（打包时由 mygo 忽略 Go 源文件），打包后的语言文件直接位于产物 `data/locales/`。修改文案后执行 `mygo generate` 即可，无需维护另一份模板副本。
 - `spec/`：功能规格文档
 
 ## 许可证

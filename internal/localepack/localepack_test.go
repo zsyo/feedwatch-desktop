@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"feedwatch/internal/localepack"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 func write(t *testing.T, dir, name, content string) {

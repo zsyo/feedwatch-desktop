@@ -8,7 +8,7 @@ import (
 
 	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // catalogView builds the read-only subscription center. Presets come from the

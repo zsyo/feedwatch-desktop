@@ -22,7 +22,7 @@ import (
 	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // Controller is the set of actions the main window needs from the app layer.

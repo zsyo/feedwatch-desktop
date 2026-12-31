@@ -18,7 +18,7 @@ import (
 	"feedwatch/internal/logging"
 	"feedwatch/internal/storage"
 	desktopui "feedwatch/internal/ui"
-	_ "feedwatch/locales"
+	_ "feedwatch/resources/data/locales"
 )
 
 // showWindow is installed in WhenReady and shows the main window from

@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/domain"
-	"feedwatch/locales"
+	"feedwatch/resources/data/locales"
 )
 
 // checkSummaryText formats the headline of a check cycle for the status row
