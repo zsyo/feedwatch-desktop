@@ -37,6 +37,7 @@ const (
 type sourceCard struct {
 	feed     string
 	versions []string
+	url      string
 }
 
 func collapsedDeckHeight(cardCount int) int {
@@ -60,7 +61,7 @@ func sameSourceCards(a, b []sourceCard) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].feed != b[i].feed || !slices.Equal(a[i].versions, b[i].versions) {
+		if a[i].feed != b[i].feed || a[i].url != b[i].url || !slices.Equal(a[i].versions, b[i].versions) {
 			return false
 		}
 	}
@@ -85,6 +86,9 @@ func groupSourceCards(msg notifier.Message) []sourceCard {
 		}
 		if v := strings.TrimSpace(it.Version); v != "" {
 			cards[i].versions = append(cards[i].versions, v)
+		}
+		if cards[i].url == "" {
+			cards[i].url = strings.TrimSpace(it.URL)
 		}
 	}
 	if len(cards) == 0 {
@@ -388,6 +392,11 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 			b.onOpen(feed)
 		}
 	}
+	openURL := func(url string) {
+		if url != "" {
+			ui.Current().OpenURL(url)
+		}
+	}
 
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Width:       bubbleWidth,
@@ -408,6 +417,7 @@ func (b *BubbleManager) Show(msg notifier.Message) {
 		Hidden:          true,
 		Content: ui.View(NewBubbleView(cards, bubbleViewActions{
 			onView:     onView,
+			onOpenURL:  openURL,
 			onRemove:   onRemove,
 			onHover:    onHover,
 			expandDown: expandDown,
@@ -480,7 +490,7 @@ var (
 	)
 )
 
-func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onClose func()) ui.Element {
+func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onOpen, onClose func()) ui.Element {
 	body := strings.Join(card.versions, " · ")
 	if body == "" {
 		body = "发现新版本"
@@ -491,6 +501,9 @@ func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onClo
 			ui.Text(card.feed).Style(s.Of(deckTitle, s.Grow(1), s.NoWrap(true)))
 			if onView != nil {
 				ui.Button("查看").Style(deckViewBtn).OnClick(onView)
+			}
+			if onOpen != nil {
+				ui.Button("打开").Style(deckViewBtn).OnClick(onOpen)
 			}
 			if onClose != nil {
 				ui.Button("关闭").Style(deckCloseBtn).OnClick(onClose)
@@ -507,9 +520,10 @@ func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onClo
 	return el
 }
 
-// bubbleViewActions carries the deck's view, close, removal and hover hooks.
+// bubbleViewActions carries the deck's view, open, close, removal and hover hooks.
 type bubbleViewActions struct {
 	onView     func(feed string)
+	onOpenURL  func(url string)
 	onRemove   func(remaining int, expanded bool)
 	onHover    func(bool)
 	expandDown bool
@@ -521,10 +535,19 @@ type bubbleViewActions struct {
 // has view and close actions that remove only that card from the deck.
 func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 	return func() {
+		ctx := ui.Current()
+		ctx.SetThemes(appThemes())
 		// Keep the window's transparent pixels transparent outside the cards.
-		ui.Current().Root().Style(s.Background(s.Transparent))
+		ctx.Root().Style(s.Background(s.Transparent))
 		expanded := ui.NewSignal(false)
 		remaining := ui.NewSignalFunc(append([]sourceCard(nil), cards...), sameSourceCards)
+		openCard := func(c sourceCard) func() {
+			if c.url == "" || actions.onOpenURL == nil {
+				return nil
+			}
+			url := c.url
+			return func() { actions.onOpenURL(url) }
+		}
 
 		removeCard := func(feed string, openMain bool) {
 			list := remaining.Peek()
@@ -577,6 +600,7 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 				first := list[0]
 				sourceCardElement(first, s.Of(deckFrontCard, s.Top(frontTop)), hint,
 					func() { removeCard(first.feed, true) },
+					openCard(first),
 					func() { removeCard(first.feed, false) },
 				)
 			})
@@ -596,6 +620,7 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 						card := c
 						sourceCardElement(card, deckFlowCard, "",
 							func() { removeCard(card.feed, true) },
+							openCard(card),
 							func() { removeCard(card.feed, false) },
 						)
 					})
