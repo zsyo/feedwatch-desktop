@@ -45,6 +45,7 @@ type Controller interface {
 	CheckNow()
 	FeedSnapshot(name string) domain.FeedSnapshot
 	MarkReleaseRead(feed, id string) error
+	UnmarkReleaseRead(feed, id string) error
 	MarkAllReleasesRead(feed string) error
 	LatestReleaseTimes() map[string]time.Time
 	LastCheckedTimes() map[string]time.Time
@@ -529,6 +530,30 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			setUnreadFeed(feed, false)
 			ui.Current().Toast("已全部标记已读")
 		}
+		unmarkReleaseRead := func(rel domain.Release) {
+			feed := selected.Get()
+			key := rel.Key()
+			if feed == "" || key == "" {
+				return
+			}
+			if err := ctrl.UnmarkReleaseRead(feed, key); err != nil {
+				ui.Current().Toast("标为未读失败: " + err.Error())
+				return
+			}
+			if sig := unreadSignals[key]; sig != nil {
+				sig.Set(true)
+			}
+			next := snapshot.Get()
+			if next.UnreadIDs[key] {
+				return
+			}
+			unread := make(map[string]bool, len(next.UnreadIDs)+1)
+			maps.Copy(unread, next.UnreadIDs)
+			unread[key] = true
+			next.UnreadIDs = unread
+			snapshot.Set(next)
+			setUnreadFeed(feed, true)
+		}
 		refresh := func() {
 			next := append([]config.RepoConfig(nil), ctrl.Repos()...)
 			repos.Set(next)
@@ -974,7 +999,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 										ui.For(visibleReleases, func(r domain.Release) string {
 											return r.Key()
 										}, func(r domain.Release) {
-											releaseRow(r, unreadSignal(r.Key()), viewing, markReleaseRead)
+											releaseRow(r, unreadSignal(r.Key()), viewing, markReleaseRead, unmarkReleaseRead)
 										})
 									})
 								})

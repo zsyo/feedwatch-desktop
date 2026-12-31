@@ -468,6 +468,19 @@ ON CONFLICT(feed, id) DO UPDATE SET read_at = excluded.read_at`, feed, id, forma
 	return nil
 }
 
+// UnmarkReleaseRead clears the read mark of one release so it shows as
+// unread again.
+func (s *Store) UnmarkReleaseRead(ctx context.Context, feed, id string) error {
+	if feed == "" || id == "" {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM read_id WHERE feed = ? AND id = ?`, feed, id)
+	if err != nil {
+		return fmt.Errorf("storage: unmark release %s/%s read: %w", feed, id, err)
+	}
+	return nil
+}
+
 // MarkAllReleasesRead records every release currently shown for a feed as
 // read. New releases fetched later are still unread.
 func (s *Store) MarkAllReleasesRead(ctx context.Context, feed string) error {

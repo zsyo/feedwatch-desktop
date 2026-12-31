@@ -291,6 +291,19 @@ func (a *App) MarkReleaseRead(feed, id string) error {
 	return nil
 }
 
+// UnmarkReleaseRead implements ui.Controller. It clears the read mark of one
+// release so it shows as unread again.
+func (a *App) UnmarkReleaseRead(feed, id string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := a.st.UnmarkReleaseRead(ctx, feed, id); err != nil {
+		a.log.Error("unmark release read", "feed", feed, "id", id, "err", err)
+		return err
+	}
+	a.notifyUnreadChange()
+	return nil
+}
+
 // MarkAllReleasesRead implements ui.Controller. It records every release
 // currently displayed for the feed as read.
 func (a *App) MarkAllReleasesRead(feed string) error {

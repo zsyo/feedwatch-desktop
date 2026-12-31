@@ -128,6 +128,13 @@ var (
 		s.TextColor(s.Palette.Accent),
 	)
 
+	unreadBtnStyle = s.Of(
+		s.Padding(2, 8), s.Radius(6), s.FontSize(11), s.BorderWidth(0),
+		s.Background(s.Transparent), s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(s.Palette.Selection)),
+		s.Hover(s.TextColor(s.Palette.Accent)),
+	)
+
 	newBadgeStyle = s.Of(
 		s.Padding(3, 8), s.Radius(999),
 		s.FontSize(11), s.FontWeight(s.Semibold),

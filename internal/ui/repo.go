@@ -108,8 +108,9 @@ func repoListItem(
 }
 
 // releaseRow renders one release of the selected subscription. Clicking the
-// row marks it read and opens the full release message in a dialog.
-func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[*domain.Release], onRead func(domain.Release)) {
+// row marks it read and opens the full release message in a dialog. A read
+// release also offers a button that marks it unread again.
+func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[*domain.Release], onRead, onUnread func(domain.Release)) {
 	title := rel.Title
 	if title == "" {
 		title = rel.Version
@@ -153,6 +154,13 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 					))
 				})
 			}
+		})
+		ui.Show(func() bool { return !unread.Get() }, func() {
+			ui.Button("标为未读").Style(unreadBtnStyle).OnClick(func() {
+				if onUnread != nil {
+					onUnread(rel)
+				}
+			})
 		})
 		ui.Text("查看说明").Style(s.Of(badgeStyle, s.NoShrink(true)))
 	})
