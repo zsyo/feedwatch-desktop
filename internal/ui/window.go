@@ -319,7 +319,7 @@ func themeName(v string) string {
 
 func groupFilterName(v string) string {
 	if strings.TrimSpace(v) == "" {
-		return "全部分组"
+		return locales.SubsGroupAll()
 	}
 	return v
 }
@@ -608,27 +608,27 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		formErr := ui.NewMemo(func() string {
 			name := strings.TrimSpace(fName.Get())
 			if name == "" {
-				return "请输入仓库名称"
+				return locales.FormErrNameRequired()
 			}
 			oldName := formEdit.Get()
 			for _, r := range repos.Get() {
 				if r.Name == name && r.Name != oldName {
-					return "已存在同名订阅"
+					return locales.FormErrDuplicateName()
 				}
 			}
 			if strings.TrimSpace(fURL.Get()) == "" {
 				if fType.Get() == "github" {
-					return "请输入 owner/repo"
+					return locales.FormErrURLRequiredGitHub()
 				}
-				return "请输入 releases.atom 地址"
+				return locales.FormErrURLRequiredAtom()
 			}
 			if raw := strings.TrimSpace(fInterval.Get()); raw != "" {
 				if d, err := time.ParseDuration(raw); err != nil || d <= 0 {
-					return "检查间隔无效"
+					return locales.FormErrIntervalInvalid()
 				}
 			}
 			if len([]rune(strings.TrimSpace(fGroup.Get()))) > config.MaxGroupLength {
-				return fmt.Sprintf("分组名称不能超过 %d 个字符", config.MaxGroupLength)
+				return locales.FormErrGroupTooLong(config.MaxGroupLength)
 			}
 			if fType.Get() == "github" {
 				filterCfg := config.FilterConfig{
@@ -637,7 +637,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					VersionPattern: strings.TrimSpace(fVersionPattern.Get()),
 				}
 				if err := filterCfg.Validate(); err != nil {
-					return "过滤规则无效：" + err.Error()
+					return locales.FormErrFilterInvalid(err.Error())
 				}
 			}
 			return ""
@@ -657,7 +657,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				fName.Set(candidateName(c))
 			}
 			discoverResults.Set(nil)
-			discoverNote.Set("已填入：" + c.URL)
+			discoverNote.Set(locales.DiscoverFilled(c.URL))
 		}
 		runDiscover := func(force bool) {
 			raw := strings.TrimSpace(fURL.Get())
@@ -674,7 +674,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			seq := discoverSeq
 			discoverLast = raw
 			discoverBusy.Set(true)
-			discoverNote.Set("正在探测订阅地址...")
+			discoverNote.Set(locales.DiscoverProbing())
 			discoverResults.Set(nil)
 			go func() {
 				candidates, err := ctrl.DiscoverFeed(raw)
@@ -684,17 +684,17 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					}
 					discoverBusy.Set(false)
 					if err != nil {
-						discoverNote.Set("探测失败：" + err.Error())
+						discoverNote.Set(locales.DiscoverFailed(err.Error()))
 						return
 					}
 					switch len(candidates) {
 					case 0:
-						discoverNote.Set("未发现可用订阅地址，请手动填写")
+						discoverNote.Set(locales.DiscoverNone())
 					case 1:
 						applyCandidate(candidates[0])
 					default:
 						discoverResults.Set(candidates)
-						discoverNote.Set(fmt.Sprintf("发现 %d 个订阅地址，请选择：", len(candidates)))
+						discoverNote.Set(locales.DiscoverFound(len(candidates)))
 					}
 				})
 			}()
@@ -779,7 +779,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				return
 			}
 			if err := ctrl.MarkReleaseRead(feed, key); err != nil {
-				ui.Current().Toast("标记已读失败: " + err.Error())
+				ui.Current().Toast(locales.ToastMarkReadFailed(err.Error()))
 				return
 			}
 			if sig := unreadSignals[key]; sig != nil {
@@ -804,7 +804,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				return
 			}
 			if err := ctrl.MarkAllReleasesRead(feed); err != nil {
-				ui.Current().Toast("全部标记已读失败: " + err.Error())
+				ui.Current().Toast(locales.ToastMarkAllReadFailed(err.Error()))
 				return
 			}
 			for _, sig := range unreadSignals {
@@ -814,7 +814,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			next.UnreadIDs = map[string]bool{}
 			snapshot.Set(next)
 			setUnreadFeed(feed, false)
-			ui.Current().Toast("已全部标记已读")
+			ui.Current().Toast(locales.ToastAllMarkedRead())
 		}
 		unmarkReleaseRead := func(rel domain.Release) {
 			feed := selected.Get()
@@ -823,7 +823,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				return
 			}
 			if err := ctrl.UnmarkReleaseRead(feed, key); err != nil {
-				ui.Current().Toast("标为未读失败: " + err.Error())
+				ui.Current().Toast(locales.ToastMarkUnreadFailed(err.Error()))
 				return
 			}
 			if sig := unreadSignals[key]; sig != nil {
@@ -999,7 +999,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			if raw := strings.TrimSpace(fInterval.Get()); raw != "" {
 				d, err := time.ParseDuration(raw)
 				if err != nil || d <= 0 {
-					c.Toast("检查间隔无效")
+					c.Toast(locales.FormErrIntervalInvalid())
 					return
 				}
 				r.Interval = config.Duration(d)
@@ -1036,17 +1036,17 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			if oldName != "" {
 				r.Enabled = old.Enabled
 				if err := ctrl.UpdateRepo(oldName, r); err != nil {
-					c.Toast("保存失败: " + err.Error())
+					c.Toast(locales.ToastSaveFailed(err.Error()))
 					return
 				}
 			} else if err := ctrl.UpsertRepo(r); err != nil {
-				c.Toast("保存失败: " + err.Error())
+				c.Toast(locales.ToastSaveFailed(err.Error()))
 				return
 			}
 			refresh()
 			selectRepo(r.Name)
 			formOpen.Set(false)
-			c.Toast("已保存，设置将在下一轮生效")
+			c.Toast(locales.ToastSaved())
 		}
 
 		saveToken := func() {
@@ -1090,16 +1090,16 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				// Left pane: subscription list.
 				ui.Column().Style(subsListStyle).Children(func() {
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6))).Children(func() {
-						ui.Text("我的订阅").Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
+						ui.Text(locales.NavSubs()).Style(s.Of(s.FontSize(15), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
 						ui.Text(func() string { return fmt.Sprintf("%d", len(repos.Get())) }).Style(badgeStyle)
-						iconButton(func() *ui.SVG { return svgPlus }, "添加订阅", s.Palette.TextMuted, openNew)
-						iconButton(func() *ui.SVG { return svgRefresh }, "立即检查", s.Palette.TextMuted, func() {
+						iconButton(func() *ui.SVG { return svgPlus }, locales.SubsAdd(), s.Palette.TextMuted, openNew)
+						iconButton(func() *ui.SVG { return svgRefresh }, locales.NavCheckNow(), s.Palette.TextMuted, func() {
 							ctrl.CheckNow()
-							ui.Current().Toast("已开始检查")
+							ui.Current().Toast(locales.ToastCheckStarted())
 						})
 					})
 					ui.Show(func() bool { return len(repos.Get()) == 0 }, func() {
-						ui.Text("还没有订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
+						ui.Text(locales.SubsEmpty()).Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 					}, func() {
 						ui.Row().Style(s.Of(
 							s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Padding(0, 8),
@@ -1107,23 +1107,23 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 							s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
 						)).Children(func() {
 							ui.Icon(func() *ui.SVG { return svgSearch }).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
-							ui.TextInput(filter).Placeholder("筛选订阅...").Style(s.Grow(1))
-							sortBtn := iconButton(func() *ui.SVG { return svgSort }, "排序", s.Palette.TextMuted, func() {
+							ui.TextInput(filter).Placeholder(locales.SubsFilterPlaceholder()).Style(s.Grow(1))
+							sortBtn := iconButton(func() *ui.SVG { return svgSort }, locales.SubsSortTooltip(), s.Palette.TextMuted, func() {
 								sortOpen.Set(!sortOpen.Peek())
 							})
 							ui.Popover(sortBtn, sortOpen, func(panel ui.Element) {
 								panel.Style(s.Width(236), s.Padding(8), s.Gap(8))
 								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Start))).Children(func() {
 									ui.Column().Style(s.Of(s.Grow(1), s.Gap(2))).Children(func() {
-										ui.Text("排序方式").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(2, 8)))
-										sortOption("名称", func() bool { return sortField.Get() == "name" }, func() { sortField.Set("name") })
-										sortOption("订阅时间", func() bool { return sortField.Get() == "sub" }, func() { sortField.Set("sub") })
-										sortOption("最后更新", func() bool { return sortField.Get() == "updated" }, func() { sortField.Set("updated") })
+										ui.Text(locales.SubsSortField()).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(2, 8)))
+										sortOption(locales.SubsSortName(), func() bool { return sortField.Get() == "name" }, func() { sortField.Set("name") })
+										sortOption(locales.SubsSortSubTime(), func() bool { return sortField.Get() == "sub" }, func() { sortField.Set("sub") })
+										sortOption(locales.SubsSortUpdated(), func() bool { return sortField.Get() == "updated" }, func() { sortField.Set("updated") })
 									})
 									ui.Column().Style(s.Of(s.Width(92), s.Gap(2))).Children(func() {
-										ui.Text("方向").Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(2, 8)))
-										sortOption("正序", func() bool { return sortDir.Get() == "asc" }, func() { sortDir.Set("asc") })
-										sortOption("倒序", func() bool { return sortDir.Get() == "desc" }, func() { sortDir.Set("desc") })
+										ui.Text(locales.SubsSortDir()).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(2, 8)))
+										sortOption(locales.SubsSortAsc(), func() bool { return sortDir.Get() == "asc" }, func() { sortDir.Set("asc") })
+										sortOption(locales.SubsSortDesc(), func() bool { return sortDir.Get() == "desc" }, func() { sortDir.Set("desc") })
 									})
 								})
 							}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 6})
@@ -1150,16 +1150,16 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 										return s.Palette.TextMuted
 									}), s.Grow(1), s.SingleLine(true),
 								))
-								ui.Text("详情").Style(s.Of(
+								ui.Text(locales.SubsCheckDetail()).Style(s.Of(
 									s.FontSize(11), s.TextColor(s.Palette.Accent), s.NoShrink(true),
 								))
 							})
 						})
 						ui.Show(func() bool { return len(groups.Get()) > 0 }, func() {
-							ui.SelectNamed(groupFilter, groupOptions, groupFilterName).Style(s.Width(s.Fill)).Label("分组筛选")
+							ui.SelectNamed(groupFilter, groupOptions, groupFilterName).Style(s.Width(s.Fill)).Label(locales.SubsGroupFilter())
 						})
 						ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
-							ui.Text("没有匹配的订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
+							ui.Text(locales.SubsNoMatch()).Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 4)))
 						}, func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).
 								ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
@@ -1183,9 +1183,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 							)).Children(func() {
 								ui.Icon(func() *ui.SVG { return svgRss }).Style(s.Size(26, 26), s.TextColor(s.Palette.Accent))
 							})
-							ui.Text("还没有订阅").Style(s.Of(s.FontSize(17), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
-							ui.Text("点击左侧「+」添加订阅，或到订阅中心一键订阅。").Style(subStyle)
-							ui.PrimaryButton("去订阅中心").Style(primaryBtn).OnClick(func() { page.Set(pageCatalog) })
+							ui.Text(locales.SubsEmpty()).Style(s.Of(s.FontSize(17), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text)))
+							ui.Text(locales.SubsEmptyHint()).Style(subStyle)
+							ui.PrimaryButton(locales.SubsGoCatalog()).Style(primaryBtn).OnClick(func() { page.Set(pageCatalog) })
 						})
 					}, func() {
 						currentRepo := func() config.RepoConfig {
@@ -1230,19 +1230,19 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 										snap := snapshot.Get()
 										parts := make([]string, 0, 2)
 										if !repo.UpdatedAt.IsZero() {
-											parts = append(parts, "订阅于 "+repo.UpdatedAt.Local().Format("2006-01-02"))
+											parts = append(parts, locales.SubsSubscribedAt(repo.UpdatedAt.Local().Format("2006-01-02")))
 										}
 										switch {
 										case snap.Error.Kind != "":
 											if snap.Error.At.IsZero() {
-												parts = append(parts, "最近检查失败")
+												parts = append(parts, locales.SubsLastCheckFailed())
 											} else {
-												parts = append(parts, "最近检查失败 "+snap.Error.At.Local().Format("01-02 15:04"))
+												parts = append(parts, locales.SubsLastCheckFailedAt(snap.Error.At.Local().Format("01-02 15:04")))
 											}
 										case snap.LastChecked.IsZero():
-											parts = append(parts, "尚未检查")
+											parts = append(parts, locales.SubsNotChecked())
 										default:
-											checked := "最近检查 " + snap.LastChecked.Local().Format("01-02 15:04")
+											checked := locales.SubsLastChecked(snap.LastChecked.Local().Format("01-02 15:04"))
 											if snap.LastVersion != "" {
 												checked += " · " + snap.LastVersion
 											}
@@ -1255,40 +1255,40 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 							ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
 								ui.Switch(enabled, "").OnChange(func() {
 									if err := ctrl.SetEnabled(selected.Get(), enabled.Get()); err != nil {
-										ui.Current().Toast("启用状态更新失败: " + err.Error())
+										ui.Current().Toast(locales.SubsEnableFailed(err.Error()))
 									}
 									refresh()
-								}).Label("启用或停用该订阅")
-								iconButton(func() *ui.SVG { return svgEdit }, "编辑订阅", s.Palette.TextMuted, func() {
+								}).Label(locales.SubsEnableToggle())
+								iconButton(func() *ui.SVG { return svgEdit }, locales.SubsEdit(), s.Palette.TextMuted, func() {
 									openEdit(currentRepo())
 								})
-								iconButton(func() *ui.SVG { return svgTrash }, "删除订阅", s.Palette.Danger, func() {
+								iconButton(func() *ui.SVG { return svgTrash }, locales.SubsDelete(), s.Palette.Danger, func() {
 									name := currentRepo().Name
 									if name == "" {
 										return
 									}
 									if err := ctrl.RemoveRepo(name); err != nil {
-										ui.Current().Toast("删除失败: " + err.Error())
+										ui.Current().Toast(locales.SubsDeleteFailed(err.Error()))
 										return
 									}
 									refresh()
-									ui.Current().Toast("已删除 " + name)
+									ui.Current().Toast(locales.SubsDeleted(name))
 								})
 							})
 						})
 
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(2, 2))).Children(func() {
-							ui.Text("发布数据").Style(sectionStyle)
+							ui.Text(locales.ReleasesTitle()).Style(sectionStyle)
 							ui.Text(func() string {
 								total := len(snapshot.Get().Releases)
 								visible := len(visibleReleases.Get())
 								if visible == total {
-									return fmt.Sprintf("%d 条", total)
+									return locales.ReleasesCount(total)
 								}
-								return fmt.Sprintf("%d / %d 条", visible, total)
+								return locales.ReleasesCountFiltered(visible, total)
 							}).Style(badgeStyle)
 							ui.Box().Style(s.Grow(1))
-							ui.Button("全部标记已读").Style(primaryBtn).OnClick(markAllRead)
+							ui.Button(locales.ReleasesMarkAllRead()).Style(primaryBtn).OnClick(markAllRead)
 						})
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Padding(0, 2))).Children(func() {
 							ui.Row().Style(s.Of(
@@ -1296,9 +1296,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
 							)).Children(func() {
 								ui.Icon(func() *ui.SVG { return svgSearch }).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
-								ui.TextInput(releaseQuery).Placeholder("搜索版本或标题...").Style(s.Grow(1))
+								ui.TextInput(releaseQuery).Placeholder(locales.ReleasesSearchPlaceholder()).Style(s.Grow(1))
 							})
-							ui.Switch(onlyUnread, "只看未读")
+							ui.Switch(onlyUnread, locales.ReleasesOnlyUnread())
 						})
 
 						ui.Show(func() bool { return len(snapshot.Get().Releases) == 0 }, func() {
@@ -1309,16 +1309,16 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								)).Children(func() {
 									ui.Icon(func() *ui.SVG { return svgBell }).Style(s.Size(22, 22), s.TextColor(s.Palette.Accent))
 								})
-								ui.Text("暂无发布数据").Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
+								ui.Text(locales.ReleasesEmpty()).Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
 								ui.Text(func() string {
 									if snapshot.Get().LastChecked.IsZero() {
-										return "首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。"
+										return locales.ReleasesEmptyFirst()
 									}
-									return "当前没有可显示的发布；可立即检查，或确认订阅地址是否正确。"
+									return locales.ReleasesEmptyOther()
 								}).Style(subStyle)
-								ui.Button("立即检查").Style(primaryBtn).OnClick(func() {
+								ui.Button(locales.NavCheckNow()).Style(primaryBtn).OnClick(func() {
 									ctrl.CheckNow()
-									ui.Current().Toast("已开始检查")
+									ui.Current().Toast(locales.ToastCheckStarted())
 								})
 							})
 						}, func() {
@@ -1326,15 +1326,15 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								ui.Column().Style(s.Of(cardStyle, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8))).Children(func() {
 									ui.Text(func() string {
 										if onlyUnread.Get() {
-											return "没有未读发布"
+											return locales.ReleasesNoUnread()
 										}
-										return "没有匹配的发布"
+										return locales.ReleasesNoMatch()
 									}).Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
 									ui.Text(func() string {
 										if onlyUnread.Get() {
-											return "关闭「只看未读」后可查看全部发布。"
+											return locales.ReleasesNoUnreadHint()
 										}
-										return "尝试更换搜索关键词或清空搜索。"
+										return locales.ReleasesNoMatchHint()
 									}).Style(subStyle)
 								})
 							}, func() {
@@ -1760,7 +1760,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				}
 			})
 			if t := rel.EffectiveTime(); !t.IsZero() {
-				ui.Text("发布时间 · " + t.Local().Format("2006-01-02 15:04")).Style(s.Of(
+				ui.Text(locales.ReleasePublishedAt(t.Local().Format("2006-01-02 15:04"))).Style(s.Of(
 					s.FontSize(12), s.TextColor(s.Palette.TextMuted),
 				))
 			}
@@ -1769,7 +1769,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				message = rel.Summary
 			}
 			if strings.TrimSpace(message) == "" {
-				message = "暂无发版说明"
+				message = locales.ReleaseNoNotes()
 			}
 			ui.ScrollView().Style(s.Of(
 				s.Width(s.Fill), s.MaxHeight(360),
@@ -1785,9 +1785,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			})
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End))).Children(func() {
 				if rel.URL != "" {
-					ui.Button("打开原链接").Style(primaryBtn).OnClick(func() { ui.Current().OpenURL(rel.URL) })
+					ui.Button(locales.ReleaseOpenLink()).Style(primaryBtn).OnClick(func() { ui.Current().OpenURL(rel.URL) })
 				}
-				ui.PrimaryButton("关闭").Style(primaryBtn).OnClick(func() { viewing.Set(nil) })
+				ui.PrimaryButton(locales.CommonClose()).Style(primaryBtn).OnClick(func() { viewing.Set(nil) })
 			})
 		})
 	}

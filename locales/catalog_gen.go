@@ -2266,3 +2266,1503 @@ func TrayTooltip() string {
 func (msgs Messages) TrayTooltip() string {
 	return Catalog.Format(msgs.locale, "trayTooltip", nil)
 }
+
+// SubsAdd says "添加订阅"
+// in the language the app shows.
+func SubsAdd() string {
+	return Catalog.Say("subsAdd", nil)
+}
+
+// SubsAdd says "添加订阅"
+// in the language of msgs.
+func (msgs Messages) SubsAdd() string {
+	return Catalog.Format(msgs.locale, "subsAdd", nil)
+}
+
+// SubsEdit says "编辑订阅"
+// in the language the app shows.
+func SubsEdit() string {
+	return Catalog.Say("subsEdit", nil)
+}
+
+// SubsEdit says "编辑订阅"
+// in the language of msgs.
+func (msgs Messages) SubsEdit() string {
+	return Catalog.Format(msgs.locale, "subsEdit", nil)
+}
+
+// SubsDelete says "删除订阅"
+// in the language the app shows.
+func SubsDelete() string {
+	return Catalog.Say("subsDelete", nil)
+}
+
+// SubsDelete says "删除订阅"
+// in the language of msgs.
+func (msgs Messages) SubsDelete() string {
+	return Catalog.Format(msgs.locale, "subsDelete", nil)
+}
+
+// SubsEnableToggle says "启用或停用该订阅"
+// in the language the app shows.
+func SubsEnableToggle() string {
+	return Catalog.Say("subsEnableToggle", nil)
+}
+
+// SubsEnableToggle says "启用或停用该订阅"
+// in the language of msgs.
+func (msgs Messages) SubsEnableToggle() string {
+	return Catalog.Format(msgs.locale, "subsEnableToggle", nil)
+}
+
+// SubsEmpty says "还没有订阅"
+// in the language the app shows.
+func SubsEmpty() string {
+	return Catalog.Say("subsEmpty", nil)
+}
+
+// SubsEmpty says "还没有订阅"
+// in the language of msgs.
+func (msgs Messages) SubsEmpty() string {
+	return Catalog.Format(msgs.locale, "subsEmpty", nil)
+}
+
+// SubsEmptyHint says "点击左侧「+」添加订阅，或到订阅中心一键订阅。"
+// in the language the app shows.
+func SubsEmptyHint() string {
+	return Catalog.Say("subsEmptyHint", nil)
+}
+
+// SubsEmptyHint says "点击左侧「+」添加订阅，或到订阅中心一键订阅。"
+// in the language of msgs.
+func (msgs Messages) SubsEmptyHint() string {
+	return Catalog.Format(msgs.locale, "subsEmptyHint", nil)
+}
+
+// SubsGoCatalog says "去订阅中心"
+// in the language the app shows.
+func SubsGoCatalog() string {
+	return Catalog.Say("subsGoCatalog", nil)
+}
+
+// SubsGoCatalog says "去订阅中心"
+// in the language of msgs.
+func (msgs Messages) SubsGoCatalog() string {
+	return Catalog.Format(msgs.locale, "subsGoCatalog", nil)
+}
+
+// SubsFilterPlaceholder says "筛选订阅..."
+// in the language the app shows.
+func SubsFilterPlaceholder() string {
+	return Catalog.Say("subsFilterPlaceholder", nil)
+}
+
+// SubsFilterPlaceholder says "筛选订阅..."
+// in the language of msgs.
+func (msgs Messages) SubsFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "subsFilterPlaceholder", nil)
+}
+
+// SubsSortTooltip says "排序"
+// in the language the app shows.
+func SubsSortTooltip() string {
+	return Catalog.Say("subsSortTooltip", nil)
+}
+
+// SubsSortTooltip says "排序"
+// in the language of msgs.
+func (msgs Messages) SubsSortTooltip() string {
+	return Catalog.Format(msgs.locale, "subsSortTooltip", nil)
+}
+
+// SubsSortField says "排序方式"
+// in the language the app shows.
+func SubsSortField() string {
+	return Catalog.Say("subsSortField", nil)
+}
+
+// SubsSortField says "排序方式"
+// in the language of msgs.
+func (msgs Messages) SubsSortField() string {
+	return Catalog.Format(msgs.locale, "subsSortField", nil)
+}
+
+// SubsSortName says "名称"
+// in the language the app shows.
+func SubsSortName() string {
+	return Catalog.Say("subsSortName", nil)
+}
+
+// SubsSortName says "名称"
+// in the language of msgs.
+func (msgs Messages) SubsSortName() string {
+	return Catalog.Format(msgs.locale, "subsSortName", nil)
+}
+
+// SubsSortSubTime says "订阅时间"
+// in the language the app shows.
+func SubsSortSubTime() string {
+	return Catalog.Say("subsSortSubTime", nil)
+}
+
+// SubsSortSubTime says "订阅时间"
+// in the language of msgs.
+func (msgs Messages) SubsSortSubTime() string {
+	return Catalog.Format(msgs.locale, "subsSortSubTime", nil)
+}
+
+// SubsSortUpdated says "最后更新"
+// in the language the app shows.
+func SubsSortUpdated() string {
+	return Catalog.Say("subsSortUpdated", nil)
+}
+
+// SubsSortUpdated says "最后更新"
+// in the language of msgs.
+func (msgs Messages) SubsSortUpdated() string {
+	return Catalog.Format(msgs.locale, "subsSortUpdated", nil)
+}
+
+// SubsSortDir says "方向"
+// in the language the app shows.
+func SubsSortDir() string {
+	return Catalog.Say("subsSortDir", nil)
+}
+
+// SubsSortDir says "方向"
+// in the language of msgs.
+func (msgs Messages) SubsSortDir() string {
+	return Catalog.Format(msgs.locale, "subsSortDir", nil)
+}
+
+// SubsSortAsc says "正序"
+// in the language the app shows.
+func SubsSortAsc() string {
+	return Catalog.Say("subsSortAsc", nil)
+}
+
+// SubsSortAsc says "正序"
+// in the language of msgs.
+func (msgs Messages) SubsSortAsc() string {
+	return Catalog.Format(msgs.locale, "subsSortAsc", nil)
+}
+
+// SubsSortDesc says "倒序"
+// in the language the app shows.
+func SubsSortDesc() string {
+	return Catalog.Say("subsSortDesc", nil)
+}
+
+// SubsSortDesc says "倒序"
+// in the language of msgs.
+func (msgs Messages) SubsSortDesc() string {
+	return Catalog.Format(msgs.locale, "subsSortDesc", nil)
+}
+
+// SubsGroupFilter says "分组筛选"
+// in the language the app shows.
+func SubsGroupFilter() string {
+	return Catalog.Say("subsGroupFilter", nil)
+}
+
+// SubsGroupFilter says "分组筛选"
+// in the language of msgs.
+func (msgs Messages) SubsGroupFilter() string {
+	return Catalog.Format(msgs.locale, "subsGroupFilter", nil)
+}
+
+// SubsGroupAll says "全部分组"
+// in the language the app shows.
+func SubsGroupAll() string {
+	return Catalog.Say("subsGroupAll", nil)
+}
+
+// SubsGroupAll says "全部分组"
+// in the language of msgs.
+func (msgs Messages) SubsGroupAll() string {
+	return Catalog.Format(msgs.locale, "subsGroupAll", nil)
+}
+
+// SubsNoMatch says "没有匹配的订阅"
+// in the language the app shows.
+func SubsNoMatch() string {
+	return Catalog.Say("subsNoMatch", nil)
+}
+
+// SubsNoMatch says "没有匹配的订阅"
+// in the language of msgs.
+func (msgs Messages) SubsNoMatch() string {
+	return Catalog.Format(msgs.locale, "subsNoMatch", nil)
+}
+
+// SubsCheckDetail says "详情"
+// in the language the app shows.
+func SubsCheckDetail() string {
+	return Catalog.Say("subsCheckDetail", nil)
+}
+
+// SubsCheckDetail says "详情"
+// in the language of msgs.
+func (msgs Messages) SubsCheckDetail() string {
+	return Catalog.Format(msgs.locale, "subsCheckDetail", nil)
+}
+
+// SubsNewBadge says "新"
+// in the language the app shows.
+func SubsNewBadge() string {
+	return Catalog.Say("subsNewBadge", nil)
+}
+
+// SubsNewBadge says "新"
+// in the language of msgs.
+func (msgs Messages) SubsNewBadge() string {
+	return Catalog.Format(msgs.locale, "subsNewBadge", nil)
+}
+
+// SubsDisabled says "· 已停用"
+// in the language the app shows.
+func SubsDisabled() string {
+	return Catalog.Say("subsDisabled", nil)
+}
+
+// SubsDisabled says "· 已停用"
+// in the language of msgs.
+func (msgs Messages) SubsDisabled() string {
+	return Catalog.Format(msgs.locale, "subsDisabled", nil)
+}
+
+// SubsCheckFailed says "检查失败"
+// in the language the app shows.
+func SubsCheckFailed() string {
+	return Catalog.Say("subsCheckFailed", nil)
+}
+
+// SubsCheckFailed says "检查失败"
+// in the language of msgs.
+func (msgs Messages) SubsCheckFailed() string {
+	return Catalog.Format(msgs.locale, "subsCheckFailed", nil)
+}
+
+// SubsCheckFailedAt says "失败 {at}"
+// in the language the app shows.
+func SubsCheckFailedAt(at string) string {
+	return Catalog.Say("subsCheckFailedAt", map[string]any{"at": at})
+}
+
+// SubsCheckFailedAt says "失败 {at}"
+// in the language of msgs.
+func (msgs Messages) SubsCheckFailedAt(at string) string {
+	return Catalog.Format(msgs.locale, "subsCheckFailedAt", map[string]any{"at": at})
+}
+
+// SubsUnchecked says "未检查"
+// in the language the app shows.
+func SubsUnchecked() string {
+	return Catalog.Say("subsUnchecked", nil)
+}
+
+// SubsUnchecked says "未检查"
+// in the language of msgs.
+func (msgs Messages) SubsUnchecked() string {
+	return Catalog.Format(msgs.locale, "subsUnchecked", nil)
+}
+
+// SubsSubscribedAt says "订阅于 {date}"
+// in the language the app shows.
+func SubsSubscribedAt(date string) string {
+	return Catalog.Say("subsSubscribedAt", map[string]any{"date": date})
+}
+
+// SubsSubscribedAt says "订阅于 {date}"
+// in the language of msgs.
+func (msgs Messages) SubsSubscribedAt(date string) string {
+	return Catalog.Format(msgs.locale, "subsSubscribedAt", map[string]any{"date": date})
+}
+
+// SubsLastCheckFailed says "最近检查失败"
+// in the language the app shows.
+func SubsLastCheckFailed() string {
+	return Catalog.Say("subsLastCheckFailed", nil)
+}
+
+// SubsLastCheckFailed says "最近检查失败"
+// in the language of msgs.
+func (msgs Messages) SubsLastCheckFailed() string {
+	return Catalog.Format(msgs.locale, "subsLastCheckFailed", nil)
+}
+
+// SubsLastCheckFailedAt says "最近检查失败 {at}"
+// in the language the app shows.
+func SubsLastCheckFailedAt(at string) string {
+	return Catalog.Say("subsLastCheckFailedAt", map[string]any{"at": at})
+}
+
+// SubsLastCheckFailedAt says "最近检查失败 {at}"
+// in the language of msgs.
+func (msgs Messages) SubsLastCheckFailedAt(at string) string {
+	return Catalog.Format(msgs.locale, "subsLastCheckFailedAt", map[string]any{"at": at})
+}
+
+// SubsNotChecked says "尚未检查"
+// in the language the app shows.
+func SubsNotChecked() string {
+	return Catalog.Say("subsNotChecked", nil)
+}
+
+// SubsNotChecked says "尚未检查"
+// in the language of msgs.
+func (msgs Messages) SubsNotChecked() string {
+	return Catalog.Format(msgs.locale, "subsNotChecked", nil)
+}
+
+// SubsLastChecked says "最近检查 {at}"
+// in the language the app shows.
+func SubsLastChecked(at string) string {
+	return Catalog.Say("subsLastChecked", map[string]any{"at": at})
+}
+
+// SubsLastChecked says "最近检查 {at}"
+// in the language of msgs.
+func (msgs Messages) SubsLastChecked(at string) string {
+	return Catalog.Format(msgs.locale, "subsLastChecked", map[string]any{"at": at})
+}
+
+// SubsEnableFailed says "启用状态更新失败: {message}"
+// in the language the app shows.
+func SubsEnableFailed(message string) string {
+	return Catalog.Say("subsEnableFailed", map[string]any{"message": message})
+}
+
+// SubsEnableFailed says "启用状态更新失败: {message}"
+// in the language of msgs.
+func (msgs Messages) SubsEnableFailed(message string) string {
+	return Catalog.Format(msgs.locale, "subsEnableFailed", map[string]any{"message": message})
+}
+
+// SubsDeleteFailed says "删除失败: {message}"
+// in the language the app shows.
+func SubsDeleteFailed(message string) string {
+	return Catalog.Say("subsDeleteFailed", map[string]any{"message": message})
+}
+
+// SubsDeleteFailed says "删除失败: {message}"
+// in the language of msgs.
+func (msgs Messages) SubsDeleteFailed(message string) string {
+	return Catalog.Format(msgs.locale, "subsDeleteFailed", map[string]any{"message": message})
+}
+
+// SubsDeleted says "已删除 {name}"
+// in the language the app shows.
+func SubsDeleted(name string) string {
+	return Catalog.Say("subsDeleted", map[string]any{"name": name})
+}
+
+// SubsDeleted says "已删除 {name}"
+// in the language of msgs.
+func (msgs Messages) SubsDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "subsDeleted", map[string]any{"name": name})
+}
+
+// ToastMarkReadFailed says "标记已读失败: {message}"
+// in the language the app shows.
+func ToastMarkReadFailed(message string) string {
+	return Catalog.Say("toastMarkReadFailed", map[string]any{"message": message})
+}
+
+// ToastMarkReadFailed says "标记已读失败: {message}"
+// in the language of msgs.
+func (msgs Messages) ToastMarkReadFailed(message string) string {
+	return Catalog.Format(msgs.locale, "toastMarkReadFailed", map[string]any{"message": message})
+}
+
+// ToastMarkAllReadFailed says "全部标记已读失败: {message}"
+// in the language the app shows.
+func ToastMarkAllReadFailed(message string) string {
+	return Catalog.Say("toastMarkAllReadFailed", map[string]any{"message": message})
+}
+
+// ToastMarkAllReadFailed says "全部标记已读失败: {message}"
+// in the language of msgs.
+func (msgs Messages) ToastMarkAllReadFailed(message string) string {
+	return Catalog.Format(msgs.locale, "toastMarkAllReadFailed", map[string]any{"message": message})
+}
+
+// ToastAllMarkedRead says "已全部标记已读"
+// in the language the app shows.
+func ToastAllMarkedRead() string {
+	return Catalog.Say("toastAllMarkedRead", nil)
+}
+
+// ToastAllMarkedRead says "已全部标记已读"
+// in the language of msgs.
+func (msgs Messages) ToastAllMarkedRead() string {
+	return Catalog.Format(msgs.locale, "toastAllMarkedRead", nil)
+}
+
+// ToastMarkUnreadFailed says "标为未读失败: {message}"
+// in the language the app shows.
+func ToastMarkUnreadFailed(message string) string {
+	return Catalog.Say("toastMarkUnreadFailed", map[string]any{"message": message})
+}
+
+// ToastMarkUnreadFailed says "标为未读失败: {message}"
+// in the language of msgs.
+func (msgs Messages) ToastMarkUnreadFailed(message string) string {
+	return Catalog.Format(msgs.locale, "toastMarkUnreadFailed", map[string]any{"message": message})
+}
+
+// ReleaseMarkUnread says "标为未读"
+// in the language the app shows.
+func ReleaseMarkUnread() string {
+	return Catalog.Say("releaseMarkUnread", nil)
+}
+
+// ReleaseMarkUnread says "标为未读"
+// in the language of msgs.
+func (msgs Messages) ReleaseMarkUnread() string {
+	return Catalog.Format(msgs.locale, "releaseMarkUnread", nil)
+}
+
+// ReleaseViewNote says "查看说明"
+// in the language the app shows.
+func ReleaseViewNote() string {
+	return Catalog.Say("releaseViewNote", nil)
+}
+
+// ReleaseViewNote says "查看说明"
+// in the language of msgs.
+func (msgs Messages) ReleaseViewNote() string {
+	return Catalog.Format(msgs.locale, "releaseViewNote", nil)
+}
+
+// ReleasesTitle says "发布数据"
+// in the language the app shows.
+func ReleasesTitle() string {
+	return Catalog.Say("releasesTitle", nil)
+}
+
+// ReleasesTitle says "发布数据"
+// in the language of msgs.
+func (msgs Messages) ReleasesTitle() string {
+	return Catalog.Format(msgs.locale, "releasesTitle", nil)
+}
+
+// ReleasesCount says "{count} 条"
+// in the language the app shows.
+func ReleasesCount(count int) string {
+	return Catalog.Say("releasesCount", map[string]any{"count": count})
+}
+
+// ReleasesCount says "{count} 条"
+// in the language of msgs.
+func (msgs Messages) ReleasesCount(count int) string {
+	return Catalog.Format(msgs.locale, "releasesCount", map[string]any{"count": count})
+}
+
+// ReleasesCountFiltered says "{visible} / {total} 条"
+// in the language the app shows.
+func ReleasesCountFiltered(visible int, total int) string {
+	return Catalog.Say("releasesCountFiltered", map[string]any{"visible": visible, "total": total})
+}
+
+// ReleasesCountFiltered says "{visible} / {total} 条"
+// in the language of msgs.
+func (msgs Messages) ReleasesCountFiltered(visible int, total int) string {
+	return Catalog.Format(msgs.locale, "releasesCountFiltered", map[string]any{"visible": visible, "total": total})
+}
+
+// ReleasesMarkAllRead says "全部标记已读"
+// in the language the app shows.
+func ReleasesMarkAllRead() string {
+	return Catalog.Say("releasesMarkAllRead", nil)
+}
+
+// ReleasesMarkAllRead says "全部标记已读"
+// in the language of msgs.
+func (msgs Messages) ReleasesMarkAllRead() string {
+	return Catalog.Format(msgs.locale, "releasesMarkAllRead", nil)
+}
+
+// ReleasesSearchPlaceholder says "搜索版本或标题..."
+// in the language the app shows.
+func ReleasesSearchPlaceholder() string {
+	return Catalog.Say("releasesSearchPlaceholder", nil)
+}
+
+// ReleasesSearchPlaceholder says "搜索版本或标题..."
+// in the language of msgs.
+func (msgs Messages) ReleasesSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "releasesSearchPlaceholder", nil)
+}
+
+// ReleasesOnlyUnread says "只看未读"
+// in the language the app shows.
+func ReleasesOnlyUnread() string {
+	return Catalog.Say("releasesOnlyUnread", nil)
+}
+
+// ReleasesOnlyUnread says "只看未读"
+// in the language of msgs.
+func (msgs Messages) ReleasesOnlyUnread() string {
+	return Catalog.Format(msgs.locale, "releasesOnlyUnread", nil)
+}
+
+// ReleasesEmpty says "暂无发布数据"
+// in the language the app shows.
+func ReleasesEmpty() string {
+	return Catalog.Say("releasesEmpty", nil)
+}
+
+// ReleasesEmpty says "暂无发布数据"
+// in the language of msgs.
+func (msgs Messages) ReleasesEmpty() string {
+	return Catalog.Format(msgs.locale, "releasesEmpty", nil)
+}
+
+// ReleasesEmptyFirst says "首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。"
+// in the language the app shows.
+func ReleasesEmptyFirst() string {
+	return Catalog.Say("releasesEmptyFirst", nil)
+}
+
+// ReleasesEmptyFirst says "首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。"
+// in the language of msgs.
+func (msgs Messages) ReleasesEmptyFirst() string {
+	return Catalog.Format(msgs.locale, "releasesEmptyFirst", nil)
+}
+
+// ReleasesEmptyOther says "当前没有可显示的发布；可立即检查，或确认订阅地址是否正确。"
+// in the language the app shows.
+func ReleasesEmptyOther() string {
+	return Catalog.Say("releasesEmptyOther", nil)
+}
+
+// ReleasesEmptyOther says "当前没有可显示的发布；可立即检查，或确认订阅地址是否正确。"
+// in the language of msgs.
+func (msgs Messages) ReleasesEmptyOther() string {
+	return Catalog.Format(msgs.locale, "releasesEmptyOther", nil)
+}
+
+// ReleasesNoUnread says "没有未读发布"
+// in the language the app shows.
+func ReleasesNoUnread() string {
+	return Catalog.Say("releasesNoUnread", nil)
+}
+
+// ReleasesNoUnread says "没有未读发布"
+// in the language of msgs.
+func (msgs Messages) ReleasesNoUnread() string {
+	return Catalog.Format(msgs.locale, "releasesNoUnread", nil)
+}
+
+// ReleasesNoMatch says "没有匹配的发布"
+// in the language the app shows.
+func ReleasesNoMatch() string {
+	return Catalog.Say("releasesNoMatch", nil)
+}
+
+// ReleasesNoMatch says "没有匹配的发布"
+// in the language of msgs.
+func (msgs Messages) ReleasesNoMatch() string {
+	return Catalog.Format(msgs.locale, "releasesNoMatch", nil)
+}
+
+// ReleasesNoUnreadHint says "关闭「只看未读」后可查看全部发布。"
+// in the language the app shows.
+func ReleasesNoUnreadHint() string {
+	return Catalog.Say("releasesNoUnreadHint", nil)
+}
+
+// ReleasesNoUnreadHint says "关闭「只看未读」后可查看全部发布。"
+// in the language of msgs.
+func (msgs Messages) ReleasesNoUnreadHint() string {
+	return Catalog.Format(msgs.locale, "releasesNoUnreadHint", nil)
+}
+
+// ReleasesNoMatchHint says "尝试更换搜索关键词或清空搜索。"
+// in the language the app shows.
+func ReleasesNoMatchHint() string {
+	return Catalog.Say("releasesNoMatchHint", nil)
+}
+
+// ReleasesNoMatchHint says "尝试更换搜索关键词或清空搜索。"
+// in the language of msgs.
+func (msgs Messages) ReleasesNoMatchHint() string {
+	return Catalog.Format(msgs.locale, "releasesNoMatchHint", nil)
+}
+
+// ReleasePublishedAt says "发布时间 · {at}"
+// in the language the app shows.
+func ReleasePublishedAt(at string) string {
+	return Catalog.Say("releasePublishedAt", map[string]any{"at": at})
+}
+
+// ReleasePublishedAt says "发布时间 · {at}"
+// in the language of msgs.
+func (msgs Messages) ReleasePublishedAt(at string) string {
+	return Catalog.Format(msgs.locale, "releasePublishedAt", map[string]any{"at": at})
+}
+
+// ReleaseNoNotes says "暂无发版说明"
+// in the language the app shows.
+func ReleaseNoNotes() string {
+	return Catalog.Say("releaseNoNotes", nil)
+}
+
+// ReleaseNoNotes says "暂无发版说明"
+// in the language of msgs.
+func (msgs Messages) ReleaseNoNotes() string {
+	return Catalog.Format(msgs.locale, "releaseNoNotes", nil)
+}
+
+// ReleaseOpenLink says "打开原链接"
+// in the language the app shows.
+func ReleaseOpenLink() string {
+	return Catalog.Say("releaseOpenLink", nil)
+}
+
+// ReleaseOpenLink says "打开原链接"
+// in the language of msgs.
+func (msgs Messages) ReleaseOpenLink() string {
+	return Catalog.Format(msgs.locale, "releaseOpenLink", nil)
+}
+
+// FormFieldName says "名称"
+// in the language the app shows.
+func FormFieldName() string {
+	return Catalog.Say("formFieldName", nil)
+}
+
+// FormFieldName says "名称"
+// in the language of msgs.
+func (msgs Messages) FormFieldName() string {
+	return Catalog.Format(msgs.locale, "formFieldName", nil)
+}
+
+// FormFieldType says "类型"
+// in the language the app shows.
+func FormFieldType() string {
+	return Catalog.Say("formFieldType", nil)
+}
+
+// FormFieldType says "类型"
+// in the language of msgs.
+func (msgs Messages) FormFieldType() string {
+	return Catalog.Format(msgs.locale, "formFieldType", nil)
+}
+
+// FormFieldURL says "地址"
+// in the language the app shows.
+func FormFieldURL() string {
+	return Catalog.Say("formFieldURL", nil)
+}
+
+// FormFieldURL says "地址"
+// in the language of msgs.
+func (msgs Messages) FormFieldURL() string {
+	return Catalog.Format(msgs.locale, "formFieldURL", nil)
+}
+
+// FormFieldNotifyMode says "通知方式"
+// in the language the app shows.
+func FormFieldNotifyMode() string {
+	return Catalog.Say("formFieldNotifyMode", nil)
+}
+
+// FormFieldNotifyMode says "通知方式"
+// in the language of msgs.
+func (msgs Messages) FormFieldNotifyMode() string {
+	return Catalog.Format(msgs.locale, "formFieldNotifyMode", nil)
+}
+
+// FormFieldInterval says "检查间隔"
+// in the language the app shows.
+func FormFieldInterval() string {
+	return Catalog.Say("formFieldInterval", nil)
+}
+
+// FormFieldInterval says "检查间隔"
+// in the language of msgs.
+func (msgs Messages) FormFieldInterval() string {
+	return Catalog.Format(msgs.locale, "formFieldInterval", nil)
+}
+
+// FormFieldGroup says "分组"
+// in the language the app shows.
+func FormFieldGroup() string {
+	return Catalog.Say("formFieldGroup", nil)
+}
+
+// FormFieldGroup says "分组"
+// in the language of msgs.
+func (msgs Messages) FormFieldGroup() string {
+	return Catalog.Format(msgs.locale, "formFieldGroup", nil)
+}
+
+// FormFieldReleaseScope says "发布范围"
+// in the language the app shows.
+func FormFieldReleaseScope() string {
+	return Catalog.Say("formFieldReleaseScope", nil)
+}
+
+// FormFieldReleaseScope says "发布范围"
+// in the language of msgs.
+func (msgs Messages) FormFieldReleaseScope() string {
+	return Catalog.Format(msgs.locale, "formFieldReleaseScope", nil)
+}
+
+// FormFieldToken says "Token"
+// in the language the app shows.
+func FormFieldToken() string {
+	return Catalog.Say("formFieldToken", nil)
+}
+
+// FormFieldToken says "Token"
+// in the language of msgs.
+func (msgs Messages) FormFieldToken() string {
+	return Catalog.Format(msgs.locale, "formFieldToken", nil)
+}
+
+// FormFieldVersionPattern says "版本正则"
+// in the language the app shows.
+func FormFieldVersionPattern() string {
+	return Catalog.Say("formFieldVersionPattern", nil)
+}
+
+// FormFieldVersionPattern says "版本正则"
+// in the language of msgs.
+func (msgs Messages) FormFieldVersionPattern() string {
+	return Catalog.Format(msgs.locale, "formFieldVersionPattern", nil)
+}
+
+// FormFieldInclude says "包含正则"
+// in the language the app shows.
+func FormFieldInclude() string {
+	return Catalog.Say("formFieldInclude", nil)
+}
+
+// FormFieldInclude says "包含正则"
+// in the language of msgs.
+func (msgs Messages) FormFieldInclude() string {
+	return Catalog.Format(msgs.locale, "formFieldInclude", nil)
+}
+
+// FormFieldExclude says "排除正则"
+// in the language the app shows.
+func FormFieldExclude() string {
+	return Catalog.Say("formFieldExclude", nil)
+}
+
+// FormFieldExclude says "排除正则"
+// in the language of msgs.
+func (msgs Messages) FormFieldExclude() string {
+	return Catalog.Format(msgs.locale, "formFieldExclude", nil)
+}
+
+// FormFieldRuleTest says "规则测试"
+// in the language the app shows.
+func FormFieldRuleTest() string {
+	return Catalog.Say("formFieldRuleTest", nil)
+}
+
+// FormFieldRuleTest says "规则测试"
+// in the language of msgs.
+func (msgs Messages) FormFieldRuleTest() string {
+	return Catalog.Format(msgs.locale, "formFieldRuleTest", nil)
+}
+
+// FormFieldReleaseItems says "发布条目"
+// in the language the app shows.
+func FormFieldReleaseItems() string {
+	return Catalog.Say("formFieldReleaseItems", nil)
+}
+
+// FormFieldReleaseItems says "发布条目"
+// in the language of msgs.
+func (msgs Messages) FormFieldReleaseItems() string {
+	return Catalog.Format(msgs.locale, "formFieldReleaseItems", nil)
+}
+
+// FormNamePlaceholder says "例如 golang/go"
+// in the language the app shows.
+func FormNamePlaceholder() string {
+	return Catalog.Say("formNamePlaceholder", nil)
+}
+
+// FormNamePlaceholder says "例如 golang/go"
+// in the language of msgs.
+func (msgs Messages) FormNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "formNamePlaceholder", nil)
+}
+
+// FormURLGitHubPlaceholder says "owner/repo 或 https://github.com/owner/repo"
+// in the language the app shows.
+func FormURLGitHubPlaceholder() string {
+	return Catalog.Say("formURLGitHubPlaceholder", nil)
+}
+
+// FormURLGitHubPlaceholder says "owner/repo 或 https://github.com/owner/repo"
+// in the language of msgs.
+func (msgs Messages) FormURLGitHubPlaceholder() string {
+	return Catalog.Format(msgs.locale, "formURLGitHubPlaceholder", nil)
+}
+
+// FormURLAtomPlaceholder says "https://github.com/owner/repo/releases.atom 或站点地址"
+// in the language the app shows.
+func FormURLAtomPlaceholder() string {
+	return Catalog.Say("formURLAtomPlaceholder", nil)
+}
+
+// FormURLAtomPlaceholder says "https://github.com/owner/repo/releases.atom 或站点地址"
+// in the language of msgs.
+func (msgs Messages) FormURLAtomPlaceholder() string {
+	return Catalog.Format(msgs.locale, "formURLAtomPlaceholder", nil)
+}
+
+// FormGroupPlaceholder says "例如 开发工具；留空表示未分组"
+// in the language the app shows.
+func FormGroupPlaceholder() string {
+	return Catalog.Say("formGroupPlaceholder", nil)
+}
+
+// FormGroupPlaceholder says "例如 开发工具；留空表示未分组"
+// in the language of msgs.
+func (msgs Messages) FormGroupPlaceholder() string {
+	return Catalog.Format(msgs.locale, "formGroupPlaceholder", nil)
+}
+
+// FormTokenPlaceholder says "可选，留空使用全局 Token"
+// in the language the app shows.
+func FormTokenPlaceholder() string {
+	return Catalog.Say("formTokenPlaceholder", nil)
+}
+
+// FormTokenPlaceholder says "可选，留空使用全局 Token"
+// in the language of msgs.
+func (msgs Messages) FormTokenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "formTokenPlaceholder", nil)
+}
+
+// FormVersionPatternNote says "用于从标题提取版本号；留空使用默认规则。使用 Go 正则（RE2…"
+// in the language the app shows.
+func FormVersionPatternNote() string {
+	return Catalog.Say("formVersionPatternNote", nil)
+}
+
+// FormVersionPatternNote says "用于从标题提取版本号；留空使用默认规则。使用 Go 正则（RE2…"
+// in the language of msgs.
+func (msgs Messages) FormVersionPatternNote() string {
+	return Catalog.Format(msgs.locale, "formVersionPatternNote", nil)
+}
+
+// FormIncludePlaceholder says "每行一条正则；留空表示不限制"
+// in the language the app shows.
+func FormIncludePlaceholder() string {
+	return Catalog.Say("formIncludePlaceholder", nil)
+}
+
+// FormIncludePlaceholder says "每行一条正则；留空表示不限制"
+// in the language of msgs.
+func (msgs Messages) FormIncludePlaceholder() string {
+	return Catalog.Format(msgs.locale, "formIncludePlaceholder", nil)
+}
+
+// FormExcludePlaceholder says "每行一条正则；标题命中任意一条则忽略"
+// in the language the app shows.
+func FormExcludePlaceholder() string {
+	return Catalog.Say("formExcludePlaceholder", nil)
+}
+
+// FormExcludePlaceholder says "每行一条正则；标题命中任意一条则忽略"
+// in the language of msgs.
+func (msgs Messages) FormExcludePlaceholder() string {
+	return Catalog.Format(msgs.locale, "formExcludePlaceholder", nil)
+}
+
+// FormTestTitlePlaceholder says "输入一个发布标题测试规则"
+// in the language the app shows.
+func FormTestTitlePlaceholder() string {
+	return Catalog.Say("formTestTitlePlaceholder", nil)
+}
+
+// FormTestTitlePlaceholder says "输入一个发布标题测试规则"
+// in the language of msgs.
+func (msgs Messages) FormTestTitlePlaceholder() string {
+	return Catalog.Format(msgs.locale, "formTestTitlePlaceholder", nil)
+}
+
+// FormAtomNote says "Atom 订阅固定获取全部条目，不区分正式版和预发布。"
+// in the language the app shows.
+func FormAtomNote() string {
+	return Catalog.Say("formAtomNote", nil)
+}
+
+// FormAtomNote says "Atom 订阅固定获取全部条目，不区分正式版和预发布。"
+// in the language of msgs.
+func (msgs Messages) FormAtomNote() string {
+	return Catalog.Format(msgs.locale, "formAtomNote", nil)
+}
+
+// FormDiscover says "自动发现"
+// in the language the app shows.
+func FormDiscover() string {
+	return Catalog.Say("formDiscover", nil)
+}
+
+// FormDiscover says "自动发现"
+// in the language of msgs.
+func (msgs Messages) FormDiscover() string {
+	return Catalog.Format(msgs.locale, "formDiscover", nil)
+}
+
+// FormIntervalFollowGlobal says "跟随全局"
+// in the language the app shows.
+func FormIntervalFollowGlobal() string {
+	return Catalog.Say("formIntervalFollowGlobal", nil)
+}
+
+// FormIntervalFollowGlobal says "跟随全局"
+// in the language of msgs.
+func (msgs Messages) FormIntervalFollowGlobal() string {
+	return Catalog.Format(msgs.locale, "formIntervalFollowGlobal", nil)
+}
+
+// FormScopeStable says "仅稳定版"
+// in the language the app shows.
+func FormScopeStable() string {
+	return Catalog.Say("formScopeStable", nil)
+}
+
+// FormScopeStable says "仅稳定版"
+// in the language of msgs.
+func (msgs Messages) FormScopeStable() string {
+	return Catalog.Format(msgs.locale, "formScopeStable", nil)
+}
+
+// FormScopePrerelease says "仅预发布"
+// in the language the app shows.
+func FormScopePrerelease() string {
+	return Catalog.Say("formScopePrerelease", nil)
+}
+
+// FormScopePrerelease says "仅预发布"
+// in the language of msgs.
+func (msgs Messages) FormScopePrerelease() string {
+	return Catalog.Format(msgs.locale, "formScopePrerelease", nil)
+}
+
+// FormScopeAll says "全部"
+// in the language the app shows.
+func FormScopeAll() string {
+	return Catalog.Say("formScopeAll", nil)
+}
+
+// FormScopeAll says "全部"
+// in the language of msgs.
+func (msgs Messages) FormScopeAll() string {
+	return Catalog.Format(msgs.locale, "formScopeAll", nil)
+}
+
+// FilterTestPrompt says "输入发布标题后可测试当前规则。"
+// in the language the app shows.
+func FilterTestPrompt() string {
+	return Catalog.Say("filterTestPrompt", nil)
+}
+
+// FilterTestPrompt says "输入发布标题后可测试当前规则。"
+// in the language of msgs.
+func (msgs Messages) FilterTestPrompt() string {
+	return Catalog.Format(msgs.locale, "filterTestPrompt", nil)
+}
+
+// FilterTestInvalidRegex says "正则无效：{message}"
+// in the language the app shows.
+func FilterTestInvalidRegex(message string) string {
+	return Catalog.Say("filterTestInvalidRegex", map[string]any{"message": message})
+}
+
+// FilterTestInvalidRegex says "正则无效：{message}"
+// in the language of msgs.
+func (msgs Messages) FilterTestInvalidRegex(message string) string {
+	return Catalog.Format(msgs.locale, "filterTestInvalidRegex", map[string]any{"message": message})
+}
+
+// FilterTestUnparsed says "未解析"
+// in the language the app shows.
+func FilterTestUnparsed() string {
+	return Catalog.Say("filterTestUnparsed", nil)
+}
+
+// FilterTestUnparsed says "未解析"
+// in the language of msgs.
+func (msgs Messages) FilterTestUnparsed() string {
+	return Catalog.Format(msgs.locale, "filterTestUnparsed", nil)
+}
+
+// FilterTestIgnored says "忽略：{reason}（版本 {version}）"
+// in the language the app shows.
+func FilterTestIgnored(reason string, version string) string {
+	return Catalog.Say("filterTestIgnored", map[string]any{"reason": reason, "version": version})
+}
+
+// FilterTestIgnored says "忽略：{reason}（版本 {version}）"
+// in the language of msgs.
+func (msgs Messages) FilterTestIgnored(reason string, version string) string {
+	return Catalog.Format(msgs.locale, "filterTestIgnored", map[string]any{"reason": reason, "version": version})
+}
+
+// FilterTestKept says "保留：版本 {version}"
+// in the language the app shows.
+func FilterTestKept(version string) string {
+	return Catalog.Say("filterTestKept", map[string]any{"version": version})
+}
+
+// FilterTestKept says "保留：版本 {version}"
+// in the language of msgs.
+func (msgs Messages) FilterTestKept(version string) string {
+	return Catalog.Format(msgs.locale, "filterTestKept", map[string]any{"version": version})
+}
+
+// FilterTestKeptFallback says "保留：版本 {version}（版本正则未命中，使用回退解析）"
+// in the language the app shows.
+func FilterTestKeptFallback(version string) string {
+	return Catalog.Say("filterTestKeptFallback", map[string]any{"version": version})
+}
+
+// FilterTestKeptFallback says "保留：版本 {version}（版本正则未命中，使用回退解析）"
+// in the language of msgs.
+func (msgs Messages) FilterTestKeptFallback(version string) string {
+	return Catalog.Format(msgs.locale, "filterTestKeptFallback", map[string]any{"version": version})
+}
+
+// FormErrNameRequired says "请输入仓库名称"
+// in the language the app shows.
+func FormErrNameRequired() string {
+	return Catalog.Say("formErrNameRequired", nil)
+}
+
+// FormErrNameRequired says "请输入仓库名称"
+// in the language of msgs.
+func (msgs Messages) FormErrNameRequired() string {
+	return Catalog.Format(msgs.locale, "formErrNameRequired", nil)
+}
+
+// FormErrDuplicateName says "已存在同名订阅"
+// in the language the app shows.
+func FormErrDuplicateName() string {
+	return Catalog.Say("formErrDuplicateName", nil)
+}
+
+// FormErrDuplicateName says "已存在同名订阅"
+// in the language of msgs.
+func (msgs Messages) FormErrDuplicateName() string {
+	return Catalog.Format(msgs.locale, "formErrDuplicateName", nil)
+}
+
+// FormErrURLRequiredGitHub says "请输入 owner/repo"
+// in the language the app shows.
+func FormErrURLRequiredGitHub() string {
+	return Catalog.Say("formErrURLRequiredGitHub", nil)
+}
+
+// FormErrURLRequiredGitHub says "请输入 owner/repo"
+// in the language of msgs.
+func (msgs Messages) FormErrURLRequiredGitHub() string {
+	return Catalog.Format(msgs.locale, "formErrURLRequiredGitHub", nil)
+}
+
+// FormErrURLRequiredAtom says "请输入 releases.atom 地址"
+// in the language the app shows.
+func FormErrURLRequiredAtom() string {
+	return Catalog.Say("formErrURLRequiredAtom", nil)
+}
+
+// FormErrURLRequiredAtom says "请输入 releases.atom 地址"
+// in the language of msgs.
+func (msgs Messages) FormErrURLRequiredAtom() string {
+	return Catalog.Format(msgs.locale, "formErrURLRequiredAtom", nil)
+}
+
+// FormErrIntervalInvalid says "检查间隔无效"
+// in the language the app shows.
+func FormErrIntervalInvalid() string {
+	return Catalog.Say("formErrIntervalInvalid", nil)
+}
+
+// FormErrIntervalInvalid says "检查间隔无效"
+// in the language of msgs.
+func (msgs Messages) FormErrIntervalInvalid() string {
+	return Catalog.Format(msgs.locale, "formErrIntervalInvalid", nil)
+}
+
+// FormErrGroupTooLong says "分组名称不能超过 {max} 个字符"
+// in the language the app shows.
+func FormErrGroupTooLong(max int) string {
+	return Catalog.Say("formErrGroupTooLong", map[string]any{"max": max})
+}
+
+// FormErrGroupTooLong says "分组名称不能超过 {max} 个字符"
+// in the language of msgs.
+func (msgs Messages) FormErrGroupTooLong(max int) string {
+	return Catalog.Format(msgs.locale, "formErrGroupTooLong", map[string]any{"max": max})
+}
+
+// FormErrFilterInvalid says "过滤规则无效：{message}"
+// in the language the app shows.
+func FormErrFilterInvalid(message string) string {
+	return Catalog.Say("formErrFilterInvalid", map[string]any{"message": message})
+}
+
+// FormErrFilterInvalid says "过滤规则无效：{message}"
+// in the language of msgs.
+func (msgs Messages) FormErrFilterInvalid(message string) string {
+	return Catalog.Format(msgs.locale, "formErrFilterInvalid", map[string]any{"message": message})
+}
+
+// ToastSaveFailed says "保存失败: {message}"
+// in the language the app shows.
+func ToastSaveFailed(message string) string {
+	return Catalog.Say("toastSaveFailed", map[string]any{"message": message})
+}
+
+// ToastSaveFailed says "保存失败: {message}"
+// in the language of msgs.
+func (msgs Messages) ToastSaveFailed(message string) string {
+	return Catalog.Format(msgs.locale, "toastSaveFailed", map[string]any{"message": message})
+}
+
+// ToastSaved says "已保存，设置将在下一轮生效"
+// in the language the app shows.
+func ToastSaved() string {
+	return Catalog.Say("toastSaved", nil)
+}
+
+// ToastSaved says "已保存，设置将在下一轮生效"
+// in the language of msgs.
+func (msgs Messages) ToastSaved() string {
+	return Catalog.Format(msgs.locale, "toastSaved", nil)
+}
+
+// DiscoverFilled says "已填入：{url}"
+// in the language the app shows.
+func DiscoverFilled(url string) string {
+	return Catalog.Say("discoverFilled", map[string]any{"url": url})
+}
+
+// DiscoverFilled says "已填入：{url}"
+// in the language of msgs.
+func (msgs Messages) DiscoverFilled(url string) string {
+	return Catalog.Format(msgs.locale, "discoverFilled", map[string]any{"url": url})
+}
+
+// DiscoverProbing says "正在探测订阅地址..."
+// in the language the app shows.
+func DiscoverProbing() string {
+	return Catalog.Say("discoverProbing", nil)
+}
+
+// DiscoverProbing says "正在探测订阅地址..."
+// in the language of msgs.
+func (msgs Messages) DiscoverProbing() string {
+	return Catalog.Format(msgs.locale, "discoverProbing", nil)
+}
+
+// DiscoverFailed says "探测失败：{message}"
+// in the language the app shows.
+func DiscoverFailed(message string) string {
+	return Catalog.Say("discoverFailed", map[string]any{"message": message})
+}
+
+// DiscoverFailed says "探测失败：{message}"
+// in the language of msgs.
+func (msgs Messages) DiscoverFailed(message string) string {
+	return Catalog.Format(msgs.locale, "discoverFailed", map[string]any{"message": message})
+}
+
+// DiscoverNone says "未发现可用订阅地址，请手动填写"
+// in the language the app shows.
+func DiscoverNone() string {
+	return Catalog.Say("discoverNone", nil)
+}
+
+// DiscoverNone says "未发现可用订阅地址，请手动填写"
+// in the language of msgs.
+func (msgs Messages) DiscoverNone() string {
+	return Catalog.Format(msgs.locale, "discoverNone", nil)
+}
+
+// DiscoverFound says "发现 {count} 个订阅地址，请选择："
+// in the language the app shows.
+func DiscoverFound(count int) string {
+	return Catalog.Say("discoverFound", map[string]any{"count": count})
+}
+
+// DiscoverFound says "发现 {count} 个订阅地址，请选择："
+// in the language of msgs.
+func (msgs Messages) DiscoverFound(count int) string {
+	return Catalog.Format(msgs.locale, "discoverFound", map[string]any{"count": count})
+}
+
+// FeedErrorNotFound says "源不存在"
+// in the language the app shows.
+func FeedErrorNotFound() string {
+	return Catalog.Say("feedErrorNotFound", nil)
+}
+
+// FeedErrorNotFound says "源不存在"
+// in the language of msgs.
+func (msgs Messages) FeedErrorNotFound() string {
+	return Catalog.Format(msgs.locale, "feedErrorNotFound", nil)
+}
+
+// FeedErrorGone says "源已删除"
+// in the language the app shows.
+func FeedErrorGone() string {
+	return Catalog.Say("feedErrorGone", nil)
+}
+
+// FeedErrorGone says "源已删除"
+// in the language of msgs.
+func (msgs Messages) FeedErrorGone() string {
+	return Catalog.Format(msgs.locale, "feedErrorGone", nil)
+}
+
+// FeedErrorDMCA says "DMCA"
+// in the language the app shows.
+func FeedErrorDMCA() string {
+	return Catalog.Say("feedErrorDMCA", nil)
+}
+
+// FeedErrorDMCA says "DMCA"
+// in the language of msgs.
+func (msgs Messages) FeedErrorDMCA() string {
+	return Catalog.Format(msgs.locale, "feedErrorDMCA", nil)
+}
+
+// FeedErrorRedirect says "重定向错误"
+// in the language the app shows.
+func FeedErrorRedirect() string {
+	return Catalog.Say("feedErrorRedirect", nil)
+}
+
+// FeedErrorRedirect says "重定向错误"
+// in the language of msgs.
+func (msgs Messages) FeedErrorRedirect() string {
+	return Catalog.Format(msgs.locale, "feedErrorRedirect", nil)
+}
+
+// FeedErrorUnavailable says "不可访问"
+// in the language the app shows.
+func FeedErrorUnavailable() string {
+	return Catalog.Say("feedErrorUnavailable", nil)
+}
+
+// FeedErrorUnavailable says "不可访问"
+// in the language of msgs.
+func (msgs Messages) FeedErrorUnavailable() string {
+	return Catalog.Format(msgs.locale, "feedErrorUnavailable", nil)
+}
+
+// FeedErrorNotFoundDesc says "源不存在，已自动跳过请求"
+// in the language the app shows.
+func FeedErrorNotFoundDesc() string {
+	return Catalog.Say("feedErrorNotFoundDesc", nil)
+}
+
+// FeedErrorNotFoundDesc says "源不存在，已自动跳过请求"
+// in the language of msgs.
+func (msgs Messages) FeedErrorNotFoundDesc() string {
+	return Catalog.Format(msgs.locale, "feedErrorNotFoundDesc", nil)
+}
+
+// FeedErrorGoneDesc says "源已删除，已自动跳过请求"
+// in the language the app shows.
+func FeedErrorGoneDesc() string {
+	return Catalog.Say("feedErrorGoneDesc", nil)
+}
+
+// FeedErrorGoneDesc says "源已删除，已自动跳过请求"
+// in the language of msgs.
+func (msgs Messages) FeedErrorGoneDesc() string {
+	return Catalog.Format(msgs.locale, "feedErrorGoneDesc", nil)
+}
+
+// FeedErrorDMCADesc says "DMCA 下架，已自动跳过请求"
+// in the language the app shows.
+func FeedErrorDMCADesc() string {
+	return Catalog.Say("feedErrorDMCADesc", nil)
+}
+
+// FeedErrorDMCADesc says "DMCA 下架，已自动跳过请求"
+// in the language of msgs.
+func (msgs Messages) FeedErrorDMCADesc() string {
+	return Catalog.Format(msgs.locale, "feedErrorDMCADesc", nil)
+}
+
+// FeedErrorRedirectDesc says "重定向后的地址不是 Atom/RSS 格式，下一轮会重试"
+// in the language the app shows.
+func FeedErrorRedirectDesc() string {
+	return Catalog.Say("feedErrorRedirectDesc", nil)
+}
+
+// FeedErrorRedirectDesc says "重定向后的地址不是 Atom/RSS 格式，下一轮会重试"
+// in the language of msgs.
+func (msgs Messages) FeedErrorRedirectDesc() string {
+	return Catalog.Format(msgs.locale, "feedErrorRedirectDesc", nil)
+}
+
+// FeedErrorUnavailableDesc says "订阅源访问异常"
+// in the language the app shows.
+func FeedErrorUnavailableDesc() string {
+	return Catalog.Say("feedErrorUnavailableDesc", nil)
+}
+
+// FeedErrorUnavailableDesc says "订阅源访问异常"
+// in the language of msgs.
+func (msgs Messages) FeedErrorUnavailableDesc() string {
+	return Catalog.Format(msgs.locale, "feedErrorUnavailableDesc", nil)
+}
+
+// FeedErrorLastFailedAt says " · 最近失败 {at}"
+// in the language the app shows.
+func FeedErrorLastFailedAt(at string) string {
+	return Catalog.Say("feedErrorLastFailedAt", map[string]any{"at": at})
+}
+
+// FeedErrorLastFailedAt says " · 最近失败 {at}"
+// in the language of msgs.
+func (msgs Messages) FeedErrorLastFailedAt(at string) string {
+	return Catalog.Format(msgs.locale, "feedErrorLastFailedAt", map[string]any{"at": at})
+}
+
+// CatalogSubscribeFailed says "订阅失败: {message}"
+// in the language the app shows.
+func CatalogSubscribeFailed(message string) string {
+	return Catalog.Say("catalogSubscribeFailed", map[string]any{"message": message})
+}
+
+// CatalogSubscribeFailed says "订阅失败: {message}"
+// in the language of msgs.
+func (msgs Messages) CatalogSubscribeFailed(message string) string {
+	return Catalog.Format(msgs.locale, "catalogSubscribeFailed", map[string]any{"message": message})
+}
+
+// CatalogSubscribed says "已订阅 {name}"
+// in the language the app shows.
+func CatalogSubscribed(name string) string {
+	return Catalog.Say("catalogSubscribed", map[string]any{"name": name})
+}
+
+// CatalogSubscribed says "已订阅 {name}"
+// in the language of msgs.
+func (msgs Messages) CatalogSubscribed(name string) string {
+	return Catalog.Format(msgs.locale, "catalogSubscribed", map[string]any{"name": name})
+}
+
+// CatalogSubtitle says "从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。"
+// in the language the app shows.
+func CatalogSubtitle() string {
+	return Catalog.Say("catalogSubtitle", nil)
+}
+
+// CatalogSubtitle says "从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。"
+// in the language of msgs.
+func (msgs Messages) CatalogSubtitle() string {
+	return Catalog.Format(msgs.locale, "catalogSubtitle", nil)
+}
+
+// CatalogSearchPlaceholder says "搜索名称、简介或链接"
+// in the language the app shows.
+func CatalogSearchPlaceholder() string {
+	return Catalog.Say("catalogSearchPlaceholder", nil)
+}
+
+// CatalogSearchPlaceholder says "搜索名称、简介或链接"
+// in the language of msgs.
+func (msgs Messages) CatalogSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "catalogSearchPlaceholder", nil)
+}
+
+// CatalogAllCategories says "全部分类"
+// in the language the app shows.
+func CatalogAllCategories() string {
+	return Catalog.Say("catalogAllCategories", nil)
+}
+
+// CatalogAllCategories says "全部分类"
+// in the language of msgs.
+func (msgs Messages) CatalogAllCategories() string {
+	return Catalog.Format(msgs.locale, "catalogAllCategories", nil)
+}
+
+// CatalogEmpty says "内置目录为空。"
+// in the language the app shows.
+func CatalogEmpty() string {
+	return Catalog.Say("catalogEmpty", nil)
+}
+
+// CatalogEmpty says "内置目录为空。"
+// in the language of msgs.
+func (msgs Messages) CatalogEmpty() string {
+	return Catalog.Format(msgs.locale, "catalogEmpty", nil)
+}
+
+// CatalogOpenHomepage says "打开项目主页"
+// in the language the app shows.
+func CatalogOpenHomepage() string {
+	return Catalog.Say("catalogOpenHomepage", nil)
+}
+
+// CatalogOpenHomepage says "打开项目主页"
+// in the language of msgs.
+func (msgs Messages) CatalogOpenHomepage() string {
+	return Catalog.Format(msgs.locale, "catalogOpenHomepage", nil)
+}
+
+// CatalogSubscribedBadge says "已订阅"
+// in the language the app shows.
+func CatalogSubscribedBadge() string {
+	return Catalog.Say("catalogSubscribedBadge", nil)
+}
+
+// CatalogSubscribedBadge says "已订阅"
+// in the language of msgs.
+func (msgs Messages) CatalogSubscribedBadge() string {
+	return Catalog.Format(msgs.locale, "catalogSubscribedBadge", nil)
+}
+
+// CatalogSubscribeButton says "订阅"
+// in the language the app shows.
+func CatalogSubscribeButton() string {
+	return Catalog.Say("catalogSubscribeButton", nil)
+}
+
+// CatalogSubscribeButton says "订阅"
+// in the language of msgs.
+func (msgs Messages) CatalogSubscribeButton() string {
+	return Catalog.Format(msgs.locale, "catalogSubscribeButton", nil)
+}
+
+// TitleMinimize says "最小化"
+// in the language the app shows.
+func TitleMinimize() string {
+	return Catalog.Say("titleMinimize", nil)
+}
+
+// TitleMinimize says "最小化"
+// in the language of msgs.
+func (msgs Messages) TitleMinimize() string {
+	return Catalog.Format(msgs.locale, "titleMinimize", nil)
+}
+
+// TitleMaximizeRestore says "最大化或还原"
+// in the language the app shows.
+func TitleMaximizeRestore() string {
+	return Catalog.Say("titleMaximizeRestore", nil)
+}
+
+// TitleMaximizeRestore says "最大化或还原"
+// in the language of msgs.
+func (msgs Messages) TitleMaximizeRestore() string {
+	return Catalog.Format(msgs.locale, "titleMaximizeRestore", nil)
+}

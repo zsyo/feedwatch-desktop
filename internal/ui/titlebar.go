@@ -4,6 +4,8 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"feedwatch/locales"
 )
 
 // customTitleBar draws the window caption and its controls in the view so the
@@ -41,7 +43,7 @@ func customTitleBar(win func() *mygo.Window, pageTitle func() string, appIcon *u
 				ui.Text(pageTitle).Style(s.Of(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted)))
 			})
 			ui.Row().Style(s.Of(s.Height(s.Fill), s.Align(s.Center), s.NoShrink(true), s.Padding(0, 6, 0, 0))).Children(func() {
-				titleBarButton(func() *ui.SVG { return svgWinMinimize }, "最小化", winBtnStyle, false, func() {
+				titleBarButton(func() *ui.SVG { return svgWinMinimize }, locales.TitleMinimize(), winBtnStyle, false, func() {
 					if w := currentWindow(); w != nil {
 						w.Minimize()
 					}
@@ -51,7 +53,7 @@ func customTitleBar(win func() *mygo.Window, pageTitle func() string, appIcon *u
 						return svgWinRestore
 					}
 					return svgWinMaximize
-				}, "最大化或还原", winBtnStyle, true, func() {
+				}, locales.TitleMaximizeRestore(), winBtnStyle, true, func() {
 					w := currentWindow()
 					if w == nil {
 						return
@@ -62,7 +64,7 @@ func customTitleBar(win func() *mygo.Window, pageTitle func() string, appIcon *u
 						w.Maximize()
 					}
 				})
-				titleBarButton(func() *ui.SVG { return svgWinClose }, "关闭", winBtnCloseStyle, false, func() {
+				titleBarButton(func() *ui.SVG { return svgWinClose }, locales.CommonClose(), winBtnCloseStyle, false, func() {
 					if w := currentWindow(); w != nil {
 						w.Close()
 					}

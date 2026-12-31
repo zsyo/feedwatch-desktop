@@ -8,6 +8,7 @@ import (
 
 	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
+	"feedwatch/locales"
 )
 
 // catalogView builds the read-only subscription center. Presets come from the
@@ -44,16 +45,16 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 			Filter:       config.FilterConfig{StableOnly: true},
 		})
 		if err != nil {
-			ui.Current().Toast("订阅失败: " + err.Error())
+			ui.Current().Toast(locales.CatalogSubscribeFailed(err.Error()))
 			return
 		}
 		repos.Set(append([]config.RepoConfig(nil), ctrl.Repos()...))
-		ui.Current().Toast("已订阅 " + p.Name)
+		ui.Current().Toast(locales.CatalogSubscribed(p.Name))
 	}
 
 	ui.Column().Style(contentStyle).Children(func() {
-		ui.Text("订阅中心").Style(headlineStyle)
-		ui.Text("从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。").Style(subStyle)
+		ui.Text(locales.NavCatalog()).Style(headlineStyle)
+		ui.Text(locales.CatalogSubtitle()).Style(subStyle)
 
 		ui.Column().Style(s.Of(cardStyle, s.Padding(10, 14))).Children(func() {
 			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(12), s.Align(s.Center))).Children(func() {
@@ -62,11 +63,11 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 					s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
 				)).Children(func() {
 					ui.Icon(func() *ui.SVG { return svgSearch }).Style(s.Size(15, 15), s.TextColor(s.Palette.TextMuted))
-					ui.TextInput(keyword).Placeholder("搜索名称、简介或链接").Style(s.Grow(1))
+					ui.TextInput(keyword).Placeholder(locales.CatalogSearchPlaceholder()).Style(s.Grow(1))
 				})
 				ui.SelectNamed(category, append([]string{""}, names...), func(v string) string {
 					if v == "" {
-						return "全部分类"
+						return locales.CatalogAllCategories()
 					}
 					return v
 				})
@@ -74,7 +75,7 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 		})
 
 		ui.Show(func() bool { return len(categories) == 0 }, func() {
-			ui.Text("内置目录为空。").Style(s.Of(s.TextColor(s.Palette.TextMuted), s.Padding(18, 4)))
+			ui.Text(locales.CatalogEmpty()).Style(s.Of(s.TextColor(s.Palette.TextMuted), s.Padding(18, 4)))
 		})
 
 		for _, cat := range categories {
@@ -135,7 +136,7 @@ func catalogRow(
 		})
 
 		if p.Homepage != "" {
-			ui.Row().Style(iconBtnStyle).Tooltip("打开项目主页").
+			ui.Row().Style(iconBtnStyle).Tooltip(locales.CatalogOpenHomepage()).
 				TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
 				Children(func() {
 					ui.Icon(func() *ui.SVG { return svgExternal }).Style(s.Size(15, 15), s.TextColor(s.Palette.TextMuted))
@@ -151,10 +152,10 @@ func catalogRow(
 			ui.Show(func() bool { return subscribed(p.URL) }, func() {
 				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
 					ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
-					ui.Text("已订阅").Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
+					ui.Text(locales.CatalogSubscribedBadge()).Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
 				})
 			}, func() {
-				ui.PrimaryButton("订阅").Style(primaryBtn).OnClick(func() { subscribe(p) })
+				ui.PrimaryButton(locales.CatalogSubscribeButton()).Style(primaryBtn).OnClick(func() { subscribe(p) })
 			})
 		})
 	})

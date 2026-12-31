@@ -10,6 +10,7 @@ import (
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/filter"
+	"feedwatch/locales"
 )
 
 // iconButton is a compact icon-only button with a hover tooltip.
@@ -73,7 +74,7 @@ func repoListItem(
 					s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true),
 				))
 				ui.Show(func() bool { return unreadFeeds.Get()[r.Name] }, func() {
-					ui.Text("新").Style(newBadgeStyle)
+					ui.Text(locales.SubsNewBadge()).Style(newBadgeStyle)
 				})
 				ui.Show(func() bool { return feedErrors.Get()[r.Name].Kind != "" }, func() {
 					errorBadge(feedErrors.Get()[r.Name])
@@ -89,12 +90,12 @@ func repoListItem(
 					)).Tooltip(g)
 				}
 				if !r.Enabled {
-					ui.Text("· 已停用").Style(s.Of(
+					ui.Text(locales.SubsDisabled()).Style(s.Of(
 						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
 					))
 				}
 				if d := r.Interval.D(); d > 0 {
-					ui.Text("· " + intervalName(d.String())).Style(s.Of(
+					ui.Text(func() string { return "· " + intervalName(d.String()) }).Style(s.Of(
 						s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true),
 					))
 				}
@@ -102,13 +103,13 @@ func repoListItem(
 				ui.Text(func() string {
 					if err := feedErrors.Get()[r.Name]; err.Kind != "" {
 						if err.At.IsZero() {
-							return "检查失败"
+							return locales.SubsCheckFailed()
 						}
-						return "失败 " + err.At.Local().Format("01-02 15:04")
+						return locales.SubsCheckFailedAt(err.At.Local().Format("01-02 15:04"))
 					}
 					t := lastChecked.Get()[r.Name]
 					if t.IsZero() {
-						return "未检查"
+						return locales.SubsUnchecked()
 					}
 					return t.Local().Format("01-02 15:04")
 				}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)))
@@ -153,7 +154,7 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 					s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1),
 				))
 				ui.Show(func() bool { return unread.Get() }, func() {
-					ui.Text("新").Style(newBadgeStyle)
+					ui.Text(locales.SubsNewBadge()).Style(newBadgeStyle)
 				})
 			})
 			if t := rel.EffectiveTime(); !t.IsZero() {
@@ -166,13 +167,13 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 			}
 		})
 		ui.Show(func() bool { return !unread.Get() }, func() {
-			ui.Button("标为未读").Style(unreadBtnStyle).OnClick(func() {
+			ui.Button(locales.ReleaseMarkUnread()).Style(unreadBtnStyle).OnClick(func() {
 				if onUnread != nil {
 					onUnread(rel)
 				}
 			})
 		})
-		ui.Text("查看说明").Style(s.Of(badgeStyle, s.NoShrink(true)))
+		ui.Text(locales.ReleaseViewNote()).Style(s.Of(badgeStyle, s.NoShrink(true)))
 	})
 	row.OnClick(func() {
 		if onRead != nil {
@@ -192,30 +193,30 @@ func typeLabel(t string) string {
 func errorBadgeLabel(kind string) string {
 	switch kind {
 	case domain.FeedErrorNotFound:
-		return "源不存在"
+		return locales.FeedErrorNotFound()
 	case domain.FeedErrorGone:
-		return "源已删除"
+		return locales.FeedErrorGone()
 	case domain.FeedErrorDMCA:
-		return "DMCA"
+		return locales.FeedErrorDMCA()
 	case domain.FeedErrorRedirect:
-		return "重定向错误"
+		return locales.FeedErrorRedirect()
 	default:
-		return "不可访问"
+		return locales.FeedErrorUnavailable()
 	}
 }
 
 func errorBadgeDescription(kind string) string {
 	switch kind {
 	case domain.FeedErrorNotFound:
-		return "源不存在，已自动跳过请求"
+		return locales.FeedErrorNotFoundDesc()
 	case domain.FeedErrorGone:
-		return "源已删除，已自动跳过请求"
+		return locales.FeedErrorGoneDesc()
 	case domain.FeedErrorDMCA:
-		return "DMCA 下架，已自动跳过请求"
+		return locales.FeedErrorDMCADesc()
 	case domain.FeedErrorRedirect:
-		return "重定向后的地址不是 Atom/RSS 格式，下一轮会重试"
+		return locales.FeedErrorRedirectDesc()
 	default:
-		return "订阅源访问异常"
+		return locales.FeedErrorUnavailableDesc()
 	}
 }
 
@@ -224,7 +225,7 @@ func errorBadge(err domain.FeedError) ui.Element {
 	label := errorBadgeLabel(err.Kind)
 	tip := errorBadgeDescription(err.Kind)
 	if !err.At.IsZero() {
-		tip += " · 最近失败 " + err.At.Local().Format("01-02 15:04")
+		tip += locales.FeedErrorLastFailedAt(err.At.Local().Format("01-02 15:04"))
 	}
 	return ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Tooltip(tip).
 		TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6}).
@@ -256,7 +257,7 @@ func filterTestMessage(fType, title, include, exclude, versionPattern string) st
 	}
 	sample := strings.TrimSpace(title)
 	if sample == "" {
-		return "输入发布标题后可测试当前规则。"
+		return locales.FilterTestPrompt()
 	}
 	rules := filter.Rules{
 		TrustSourceStability: true,
@@ -266,26 +267,26 @@ func filterTestMessage(fType, title, include, exclude, versionPattern string) st
 	}
 	res, err := filter.Test(rules, sample)
 	if err != nil {
-		return "正则无效：" + err.Error()
+		return locales.FilterTestInvalidRegex(err.Error())
 	}
 	version := res.Version
 	if version == "" {
-		version = "未解析"
+		version = locales.FilterTestUnparsed()
 	}
 	if !res.Kept {
-		return "忽略：" + res.Reason + "（版本 " + version + "）"
+		return locales.FilterTestIgnored(res.Reason, version)
 	}
 	if !res.VersionMatched {
-		return "保留：版本 " + version + "（版本正则未命中，使用回退解析）"
+		return locales.FilterTestKeptFallback(version)
 	}
-	return "保留：版本 " + version
+	return locales.FilterTestKept(version)
 }
 
 var repoIntervalOptions = []string{"", "5m", "10m", "15m", "30m", "1h", "2h", "6h", "12h"}
 
 func repoIntervalName(v string) string {
 	if strings.TrimSpace(v) == "" {
-		return "跟随全局"
+		return locales.FormIntervalFollowGlobal()
 	}
 	return intervalName(v)
 }
@@ -338,9 +339,9 @@ func repoForm(
 		ui.Icon(func() *ui.SVG { return svgRss }).Style(s.Size(18, 18), s.TextColor(s.Palette.Accent))
 		ui.Text(func() string {
 			if formEdit.Get() == "" {
-				return "添加订阅"
+				return locales.SubsAdd()
 			}
-			return "编辑订阅"
+			return locales.SubsEdit()
 		}).Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text), s.Grow(1)))
 	})
 
@@ -348,25 +349,25 @@ func repoForm(
 		ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 10, 0, 0)).Children(func() {
 			ui.Form(func() {
-				ui.Field("名称", func() {
-					ui.TextInput(fName).Placeholder("例如 golang/go")
+				ui.Field(locales.FormFieldName(), func() {
+					ui.TextInput(fName).Placeholder(locales.FormNamePlaceholder())
 				})
-				ui.Field("类型", func() {
+				ui.Field(locales.FormFieldType(), func() {
 					ui.Select(fType, []string{"github", "atom"}).OnChange(discover.onChange)
 				})
-				ui.Field("地址", func() {
+				ui.Field(locales.FormFieldURL(), func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 						ui.Show(func() bool { return fType.Get() == "github" }, func() {
-							ui.TextInput(fURL).Placeholder("owner/repo 或 https://github.com/owner/repo").
+							ui.TextInput(fURL).Placeholder(locales.FormURLGitHubPlaceholder()).
 								OnFocusLeave(discover.onAuto).
 								OnChange(discover.onChange)
 						}, func() {
-							ui.TextInput(fURL).Placeholder("https://github.com/owner/repo/releases.atom 或站点地址").
+							ui.TextInput(fURL).Placeholder(locales.FormURLAtomPlaceholder()).
 								OnFocusLeave(discover.onAuto).
 								OnChange(discover.onChange)
 						})
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
-							ui.Button("自动发现").Style(primaryBtn).OnClick(discover.onRun)
+							ui.Button(locales.FormDiscover()).Style(primaryBtn).OnClick(discover.onRun)
 							ui.Text(func() string { return discover.note.Get() }).Style(s.Of(
 								s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1),
 							))
@@ -385,15 +386,15 @@ func repoForm(
 						})
 					})
 				})
-				ui.Field("通知方式", func() {
+				ui.Field(locales.FormFieldNotifyMode(), func() {
 					ui.SelectNamed(fNotifyMode, repoNotifyModeOptions, repoNotifyModeName)
 				})
-				ui.Field("检查间隔", func() {
+				ui.Field(locales.FormFieldInterval(), func() {
 					ui.SelectNamed(fInterval, repoIntervalOptions, repoIntervalName)
 				})
-				ui.Field("分组", func() {
+				ui.Field(locales.FormFieldGroup(), func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-						ui.TextInput(fGroup).Placeholder("例如 开发工具；留空表示未分组")
+						ui.TextInput(fGroup).Placeholder(locales.FormGroupPlaceholder())
 						ui.Show(func() bool { return len(groups.Get()) > 0 }, func() {
 							ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true))).Children(func() {
 								ui.For(groups, func(g string) string { return g }, func(g string) {
@@ -410,33 +411,33 @@ func repoForm(
 					})
 				})
 				ui.Show(func() bool { return fType.Get() == "github" }, func() {
-					ui.Field("发布范围", func() {
+					ui.Field(locales.FormFieldReleaseScope(), func() {
 						ui.SelectNamed(fScope, []string{
 							config.ReleaseScopeStable,
 							config.ReleaseScopePrerelease,
 							config.ReleaseScopeAll,
 						}, scopeName)
 					})
-					ui.Field("Token", func() {
-						ui.TextInput(fToken).Placeholder("可选，留空使用全局 Token").Password(true)
+					ui.Field(locales.FormFieldToken(), func() {
+						ui.TextInput(fToken).Placeholder(locales.FormTokenPlaceholder()).Password(true)
 					})
-					ui.Field("版本正则", func() {
+					ui.Field(locales.FormFieldVersionPattern(), func() {
 						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 							ui.TextInput(fVersionPattern).Placeholder(`(\d+\.\d+\.\d+(?:\.\d+)?)`)
-							ui.Text("用于从标题提取版本号；留空使用默认规则。使用 Go 正则（RE2），不支持环视与反向引用。").Style(s.Of(
+							ui.Text(locales.FormVersionPatternNote()).Style(s.Of(
 								s.FontSize(11), s.TextColor(s.Palette.TextMuted),
 							))
 						})
 					})
-					ui.Field("包含正则", func() {
-						ui.TextArea(fInclude).Placeholder("每行一条正则；留空表示不限制").Lines(2, 4).Style(s.Width(s.Fill))
+					ui.Field(locales.FormFieldInclude(), func() {
+						ui.TextArea(fInclude).Placeholder(locales.FormIncludePlaceholder()).Lines(2, 4).Style(s.Width(s.Fill))
 					})
-					ui.Field("排除正则", func() {
-						ui.TextArea(fExclude).Placeholder("每行一条正则；标题命中任意一条则忽略").Lines(2, 4).Style(s.Width(s.Fill))
+					ui.Field(locales.FormFieldExclude(), func() {
+						ui.TextArea(fExclude).Placeholder(locales.FormExcludePlaceholder()).Lines(2, 4).Style(s.Width(s.Fill))
 					})
-					ui.Field("规则测试", func() {
+					ui.Field(locales.FormFieldRuleTest(), func() {
 						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-							ui.TextInput(fTestTitle).Placeholder("输入一个发布标题测试规则")
+							ui.TextInput(fTestTitle).Placeholder(locales.FormTestTitlePlaceholder())
 							ui.Text(func() string {
 								return filterTestMessage(fType.Get(), fTestTitle.Get(), fInclude.Get(), fExclude.Get(), fVersionPattern.Get())
 							}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
@@ -444,8 +445,8 @@ func repoForm(
 					})
 				})
 				ui.Show(func() bool { return fType.Get() == "atom" }, func() {
-					ui.Field("发布条目", func() {
-						ui.Text("Atom 订阅固定获取全部条目，不区分正式版和预发布。").Style(s.Of(
+					ui.Field(locales.FormFieldReleaseItems(), func() {
+						ui.Text(locales.FormAtomNote()).Style(s.Of(
 							s.FontSize(12), s.TextColor(s.Palette.TextMuted),
 						))
 					})
@@ -456,18 +457,18 @@ func repoForm(
 
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End))).Children(func() {
 		ui.Text(formErr).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.Danger), s.Grow(1)))
-		ui.Button("取消").Style(primaryBtn).OnClick(func() { formOpen.Set(false) })
-		ui.PrimaryButton("保存").Style(primaryBtn).OnClick(func() { saveForm(ui.Current()) })
+		ui.Button(locales.CommonCancel()).Style(primaryBtn).OnClick(func() { formOpen.Set(false) })
+		ui.PrimaryButton(locales.CommonSave()).Style(primaryBtn).OnClick(func() { saveForm(ui.Current()) })
 	})
 }
 
 func scopeName(v string) string {
 	switch v {
 	case config.ReleaseScopeStable:
-		return "仅稳定版"
+		return locales.FormScopeStable()
 	case config.ReleaseScopePrerelease:
-		return "仅预发布"
+		return locales.FormScopePrerelease()
 	default:
-		return "全部"
+		return locales.FormScopeAll()
 	}
 }

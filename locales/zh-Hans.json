@@ -187,6 +187,131 @@
   "trayCheckNow": "立即检查更新",
   "trayQuit": "退出",
   "trayTooltip": "FeedWatch - 监听 GitHub Releases",
+  "subsAdd": "添加订阅",
+  "subsEdit": "编辑订阅",
+  "subsDelete": "删除订阅",
+  "subsEnableToggle": "启用或停用该订阅",
+  "subsEmpty": "还没有订阅",
+  "subsEmptyHint": "点击左侧「+」添加订阅，或到订阅中心一键订阅。",
+  "subsGoCatalog": "去订阅中心",
+  "subsFilterPlaceholder": "筛选订阅...",
+  "subsSortTooltip": "排序",
+  "subsSortField": "排序方式",
+  "subsSortName": "名称",
+  "subsSortSubTime": "订阅时间",
+  "subsSortUpdated": "最后更新",
+  "subsSortDir": "方向",
+  "subsSortAsc": "正序",
+  "subsSortDesc": "倒序",
+  "subsGroupFilter": "分组筛选",
+  "subsGroupAll": "全部分组",
+  "subsNoMatch": "没有匹配的订阅",
+  "subsCheckDetail": "详情",
+  "subsNewBadge": "新",
+  "subsDisabled": "· 已停用",
+  "subsCheckFailed": "检查失败",
+  "subsCheckFailedAt": "失败 {at}",
+  "subsUnchecked": "未检查",
+  "subsSubscribedAt": "订阅于 {date}",
+  "subsLastCheckFailed": "最近检查失败",
+  "subsLastCheckFailedAt": "最近检查失败 {at}",
+  "subsNotChecked": "尚未检查",
+  "subsLastChecked": "最近检查 {at}",
+  "subsEnableFailed": "启用状态更新失败: {message}",
+  "subsDeleteFailed": "删除失败: {message}",
+  "subsDeleted": "已删除 {name}",
+  "toastMarkReadFailed": "标记已读失败: {message}",
+  "toastMarkAllReadFailed": "全部标记已读失败: {message}",
+  "toastAllMarkedRead": "已全部标记已读",
+  "toastMarkUnreadFailed": "标为未读失败: {message}",
+  "releaseMarkUnread": "标为未读",
+  "releaseViewNote": "查看说明",
+  "releasesTitle": "发布数据",
+  "releasesCount": "{count} 条",
+  "releasesCountFiltered": "{visible} / {total} 条",
+  "releasesMarkAllRead": "全部标记已读",
+  "releasesSearchPlaceholder": "搜索版本或标题...",
+  "releasesOnlyUnread": "只看未读",
+  "releasesEmpty": "暂无发布数据",
+  "releasesEmptyFirst": "首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。",
+  "releasesEmptyOther": "当前没有可显示的发布；可立即检查，或确认订阅地址是否正确。",
+  "releasesNoUnread": "没有未读发布",
+  "releasesNoMatch": "没有匹配的发布",
+  "releasesNoUnreadHint": "关闭「只看未读」后可查看全部发布。",
+  "releasesNoMatchHint": "尝试更换搜索关键词或清空搜索。",
+  "releasePublishedAt": "发布时间 · {at}",
+  "releaseNoNotes": "暂无发版说明",
+  "releaseOpenLink": "打开原链接",
+  "formFieldName": "名称",
+  "formFieldType": "类型",
+  "formFieldURL": "地址",
+  "formFieldNotifyMode": "通知方式",
+  "formFieldInterval": "检查间隔",
+  "formFieldGroup": "分组",
+  "formFieldReleaseScope": "发布范围",
+  "formFieldToken": "Token",
+  "formFieldVersionPattern": "版本正则",
+  "formFieldInclude": "包含正则",
+  "formFieldExclude": "排除正则",
+  "formFieldRuleTest": "规则测试",
+  "formFieldReleaseItems": "发布条目",
+  "formNamePlaceholder": "例如 golang/go",
+  "formURLGitHubPlaceholder": "owner/repo 或 https://github.com/owner/repo",
+  "formURLAtomPlaceholder": "https://github.com/owner/repo/releases.atom 或站点地址",
+  "formGroupPlaceholder": "例如 开发工具；留空表示未分组",
+  "formTokenPlaceholder": "可选，留空使用全局 Token",
+  "formVersionPatternNote": "用于从标题提取版本号；留空使用默认规则。使用 Go 正则（RE2），不支持环视与反向引用。",
+  "formIncludePlaceholder": "每行一条正则；留空表示不限制",
+  "formExcludePlaceholder": "每行一条正则；标题命中任意一条则忽略",
+  "formTestTitlePlaceholder": "输入一个发布标题测试规则",
+  "formAtomNote": "Atom 订阅固定获取全部条目，不区分正式版和预发布。",
+  "formDiscover": "自动发现",
+  "formIntervalFollowGlobal": "跟随全局",
+  "formScopeStable": "仅稳定版",
+  "formScopePrerelease": "仅预发布",
+  "formScopeAll": "全部",
+  "filterTestPrompt": "输入发布标题后可测试当前规则。",
+  "filterTestInvalidRegex": "正则无效：{message}",
+  "filterTestUnparsed": "未解析",
+  "filterTestIgnored": "忽略：{reason}（版本 {version}）",
+  "filterTestKept": "保留：版本 {version}",
+  "filterTestKeptFallback": "保留：版本 {version}（版本正则未命中，使用回退解析）",
+  "formErrNameRequired": "请输入仓库名称",
+  "formErrDuplicateName": "已存在同名订阅",
+  "formErrURLRequiredGitHub": "请输入 owner/repo",
+  "formErrURLRequiredAtom": "请输入 releases.atom 地址",
+  "formErrIntervalInvalid": "检查间隔无效",
+  "formErrGroupTooLong": "分组名称不能超过 {max} 个字符",
+  "formErrFilterInvalid": "过滤规则无效：{message}",
+  "toastSaveFailed": "保存失败: {message}",
+  "toastSaved": "已保存，设置将在下一轮生效",
+  "discoverFilled": "已填入：{url}",
+  "discoverProbing": "正在探测订阅地址...",
+  "discoverFailed": "探测失败：{message}",
+  "discoverNone": "未发现可用订阅地址，请手动填写",
+  "discoverFound": "发现 {count} 个订阅地址，请选择：",
+  "feedErrorNotFound": "源不存在",
+  "feedErrorGone": "源已删除",
+  "feedErrorDMCA": "DMCA",
+  "feedErrorRedirect": "重定向错误",
+  "feedErrorUnavailable": "不可访问",
+  "feedErrorNotFoundDesc": "源不存在，已自动跳过请求",
+  "feedErrorGoneDesc": "源已删除，已自动跳过请求",
+  "feedErrorDMCADesc": "DMCA 下架，已自动跳过请求",
+  "feedErrorRedirectDesc": "重定向后的地址不是 Atom/RSS 格式，下一轮会重试",
+  "feedErrorUnavailableDesc": "订阅源访问异常",
+  "feedErrorLastFailedAt": " · 最近失败 {at}",
+  "catalogSubscribeFailed": "订阅失败: {message}",
+  "catalogSubscribed": "已订阅 {name}",
+  "catalogSubtitle": "从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。",
+  "catalogSearchPlaceholder": "搜索名称、简介或链接",
+  "catalogAllCategories": "全部分类",
+  "catalogEmpty": "内置目录为空。",
+  "catalogOpenHomepage": "打开项目主页",
+  "catalogSubscribedBadge": "已订阅",
+  "catalogSubscribeButton": "订阅",
+  "titleMinimize": "最小化",
+  "titleMaximizeRestore": "最大化或还原",
   "@settingsLanguageDir": {
     "description": "设置页语言选择下方：外部语言文件所在的目录。",
     "placeholders": {
@@ -456,6 +581,194 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "@subsCheckFailedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsSubscribedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsLastCheckFailedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsLastChecked": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsEnableFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsDeleteFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastMarkReadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastMarkAllReadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastMarkUnreadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@releasesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@releasesCountFiltered": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@releasePublishedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestInvalidRegex": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestIgnored": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestKept": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestKeptFallback": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@formErrGroupTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@formErrFilterInvalid": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastSaveFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@discoverFilled": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "@discoverFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@discoverFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@feedErrorLastFailedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogSubscribeFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogSubscribed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   }
