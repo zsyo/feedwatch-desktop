@@ -1,0 +1,1167 @@
+{
+  "mygo.appName": "FeedWatch",
+  "mygo.appDescription": "订阅 GitHub Releases 与 Atom/RSS 源，及时获取更新",
+  "mygo.desktopShortcut": "创建桌面快捷方式",
+  "navSubs": "我的订阅",
+  "navCatalog": "订阅中心",
+  "navSettings": "设置中心",
+  "navSection": "导航",
+  "navQuickActions": "快捷操作",
+  "navCheckNow": "立即检查",
+  "appTagline": "发布订阅追踪",
+  "toastCheckStarted": "已开始检查",
+  "commonSave": "保存",
+  "commonCancel": "取消",
+  "commonClose": "关闭",
+  "commonEdit": "编辑",
+  "commonDelete": "删除",
+  "intervalOption5m": "5分钟",
+  "intervalOption10m": "10分钟",
+  "intervalOption15m": "15分钟",
+  "intervalOption30m": "30分钟",
+  "intervalOption1h": "1小时",
+  "intervalOption2h": "2小时",
+  "intervalOption6h": "6小时",
+  "intervalOption12h": "12小时",
+  "historyLimitCount": "{count} 条",
+  "notifyModeSoundOnly": "仅声音（不弹卡片）",
+  "notifyModeSilent": "静音（暂停通知）",
+  "notifyModeCardSound": "卡片 + 声音",
+  "notifyRestrictionOff": "不调整",
+  "notifyModeGlobal": "跟随全局",
+  "notifyDuration3s": "3秒",
+  "notifyDuration5s": "5秒",
+  "notifyDuration10s": "10秒",
+  "notifyDuration15s": "15秒",
+  "notifyDuration30s": "30秒",
+  "themeLight": "浅色",
+  "themeDark": "深色",
+  "themeAuto": "自动（跟随系统）",
+  "logLevelDebug": "调试",
+  "logLevelInfo": "信息",
+  "logLevelWarn": "警告",
+  "logLevelError": "错误",
+  "settingsLanguageTitle": "语言",
+  "settingsLanguageSubtitle": "界面显示语言，可跟随系统或选择已添加的语言",
+  "settingsLanguageSystem": "跟随系统",
+  "settingsLanguageDir": "语言文件目录：{dir}",
+  "settingsLanguageFilesTitle": "语言文件",
+  "settingsLanguageFilesSubtitle": "复制 zh-Hans.json 并改名为语言代码（如 de.json 或 ja.json）后翻译，放入上方目录再重新扫描即可。",
+  "settingsLanguageReload": "重新扫描语言文件",
+  "settingsLanguageReloaded": "已加载 {count} 种可用语言",
+  "settingsLanguageReloadFailed": "加载语言文件失败：{message}",
+  "settingsSubhead": "偏好设置与轮询参数",
+  "settingsCardGeneral": "偏好设置",
+  "settingsThemeTitle": "主题",
+  "settingsThemeSubtitle": "选择浅色、深色或跟随系统",
+  "settingsThemeLabel": "主题",
+  "settingsThemeFailed": "主题设置失败: {message}",
+  "settingsIntervalTitle": "检查间隔",
+  "settingsIntervalSubtitle": "间隔越短越及时，但会增加对 GitHub 的请求量。",
+  "settingsIntervalLabel": "检查间隔",
+  "settingsIntervalFailed": "轮询间隔设置失败: {message}",
+  "settingsHistoryTitle": "发布历史保留数量",
+  "settingsHistorySubtitle": "每个订阅最多保留的发布条数，数量越大越能搜索到更早的版本；GitHub 订阅最多获取约 100 条。",
+  "settingsHistoryLabel": "发布历史保留数量",
+  "settingsHistoryFailed": "发布历史保留数量设置失败: {message}",
+  "settingsAutoStartTitle": "开机自启",
+  "settingsAutoStartSubtitle": "登录系统后自动启动 FeedWatch",
+  "settingsAutoStartLabel": "开机自启",
+  "settingsAutoStartFailed": "开机自启设置失败: {message}",
+  "settingsCardNotify": "通知设置",
+  "settingsNotifyCardTitle": "卡片通知",
+  "settingsNotifyCardSubtitle": "检测到新发布时弹出通知卡片；与播放提示音都关闭时相当于暂停通知，仍会正常轮询并记录未读。",
+  "settingsNotifyCardLabel": "卡片通知",
+  "settingsNotifyCardFailed": "卡片通知设置失败: {message}",
+  "settingsNotifyDurationTitle": "通知展示时长",
+  "settingsNotifyDurationSubtitle": "鼠标悬停在通知牌堆上时会暂停倒计时，移开后继续计时。",
+  "settingsNotifyDurationLabel": "通知展示时长",
+  "settingsNotifyDurationFailed": "通知展示时长设置失败: {message}",
+  "settingsNotifySoundTitle": "播放提示音",
+  "settingsNotifySoundSubtitle": "检测到新发布时播放提示音；与卡片通知都关闭时相当于暂停通知。",
+  "settingsNotifySoundLabel": "播放提示音",
+  "settingsNotifySoundFailed": "播放提示音设置失败: {message}",
+  "settingsCardRules": "通知规则",
+  "settingsFullscreenTitle": "全屏游戏时",
+  "settingsFullscreenSubtitle": "检测到全屏或无边框全屏窗口位于前台时，按此方式通知。",
+  "settingsFullscreenLabel": "全屏游戏时",
+  "settingsFullscreenFailed": "全屏通知规则设置失败: {message}",
+  "settingsProcessModeTitle": "指定进程运行时",
+  "settingsProcessModeSubtitle": "进程列表中的任一程序正在运行时，按此方式通知。",
+  "settingsProcessModeLabel": "指定进程运行时",
+  "settingsProcessModeFailed": "进程通知规则设置失败: {message}",
+  "settingsProcessListTitle": "进程列表",
+  "settingsProcessListSubtitle": "输入进程名（如 game.exe）或完整路径后按回车或点击添加；不区分大小写，匹配任意一个正在运行的进程时生效。",
+  "settingsProcessPlaceholder": "输入进程名（如 game.exe）或完整路径",
+  "settingsProcessAddLabel": "添加进程",
+  "settingsProcessAddButton": "添加",
+  "settingsProcessEmpty": "尚未添加进程",
+  "settingsProcessEditLabel": "编辑进程",
+  "settingsProcessSaveFailed": "通知进程列表保存失败: {message}",
+  "settingsProcessDuplicate": "该进程已在列表中",
+  "settingsProcessEmptyInput": "请输入进程名或路径",
+  "settingsCardLog": "日志",
+  "settingsLogTitle": "启用文件日志",
+  "settingsLogSubtitle": "记录运行状态与排查信息，写入程序目录下的 logs/latest.log。",
+  "settingsLogLabel": "启用文件日志",
+  "settingsLogFailed": "日志开关设置失败: {message}",
+  "settingsLogLevelTitle": "日志等级",
+  "settingsLogLevelSubtitle": "调试记录最详细，错误只记录失败信息。",
+  "settingsLogLevelLabel": "日志等级",
+  "settingsLogLevelFailed": "日志等级设置失败: {message}",
+  "settingsLogArchivesNote": "日志按启动和每天零点归档，超过 7 天的归档自动清理。",
+  "settingsCardProxy": "网络代理",
+  "settingsProxyTitle": "代理地址",
+  "settingsProxySubtitle": "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。",
+  "settingsProxyLabel": "代理地址",
+  "settingsProxyUnset": "当前状态：未配置代理",
+  "settingsProxyUsing": "当前状态：使用代理 {proxy}",
+  "settingsProxySaved": "代理已保存",
+  "settingsProxyCleared": "已清除代理设置",
+  "settingsProxyFailed": "代理保存失败: {message}",
+  "settingsCardGitHub": "GitHub 全局配置",
+  "settingsGitHubTokenTitle": "GitHub Token",
+  "settingsGitHubTokenSubtitle": "订阅未单独填写 Token 时使用此 Token 查询，用于提高 GitHub API 限额；单个订阅填写的 Token 优先。",
+  "settingsGitHubTokenPlaceholder": "ghp_...，留空则不使用认证",
+  "settingsGitHubTokenLabel": "GitHub Token",
+  "settingsGitHubTokenUnset": "当前状态：未配置全局 Token",
+  "settingsGitHubTokenSet": "当前状态：已配置全局 Token",
+  "settingsGitHubTokenSaved": "已保存全局 Token",
+  "settingsGitHubTokenCleared": "已清除全局 Token",
+  "settingsGitHubTokenFailed": "全局 Token 保存失败: {message}",
+  "aboutCardTitle": "关于",
+  "aboutHomepageTitle": "项目主页",
+  "aboutGoHomepage": "前往主页",
+  "aboutFeedback": "前往反馈",
+  "aboutVersionTitle": "当前版本",
+  "aboutVersionSubtitle": "FeedWatch 正在运行的版本号",
+  "aboutChannelTitle": "更新渠道",
+  "aboutChannelSubtitle": "正式版仅包含稳定发布；预览版可提前体验新功能，包含预发布版本",
+  "aboutChannelPrerelease": "预览版",
+  "aboutChannelStable": "正式版",
+  "aboutChannelLabel": "更新渠道",
+  "aboutChannelFailed": "更新渠道设置失败: {message}",
+  "aboutCheckTitle": "检查更新",
+  "aboutCheckSubtitle": "从 GitHub Releases 获取最新版本信息",
+  "aboutCheckButton": "检查更新",
+  "aboutCheckReleasePage": "前往发布页",
+  "aboutCheckRunning": "正在检查更新...",
+  "aboutCheckFailed": "检查更新失败: {message}",
+  "aboutUpdateAvailable": "发现更新：{version}",
+  "aboutUpdateCurrent": "已是最新版：{version}",
+  "aboutUpdateNone": "暂无可用版本",
+  "backupFilterJSON": "JSON 文件",
+  "backupCardTitle": "数据备份与迁移",
+  "backupExportTitle": "导出配置与状态",
+  "backupExportSubtitle": "将订阅、设置与已读记录导出为 JSON 文件，便于备份和换机迁移；文件包含 GitHub Token 等敏感信息，请妥善保管。",
+  "backupExportButton": "导出",
+  "backupExportDone": "已导出配置与状态",
+  "backupExportOpenFailed": "打开保存对话框失败: {message}",
+  "backupExportFailed": "导出配置与状态失败: {message}",
+  "backupExportWriteFailed": "写入备份文件失败: {message}",
+  "backupImportTitle": "导入配置与状态",
+  "backupImportSubtitle": "从 JSON 备份文件恢复订阅、设置与已读记录，导入后会覆盖当前数据并重新启动应用。",
+  "backupImportButton": "导入",
+  "backupImportOpenFailed": "打开文件对话框失败: {message}",
+  "backupImportReadFailed": "读取备份文件失败: {message}",
+  "backupImportConfirmMessage": "导入将覆盖当前的订阅、设置与已读记录，且无法撤销。确定要导入吗？",
+  "backupImportConfirmOpenFailed": "打开确认对话框失败: {message}",
+  "backupImportFailed": "导入配置与状态失败: {message}",
+  "backupImportDone": "导入完成，应用即将重启",
+  "checkDialogTitle": "检查进度与结果",
+  "checkDialogEmpty": "本轮没有检查任何订阅。",
+  "checkInProgress": "正在检查 {done}/{total}",
+  "checkLast": "上次检查 {at}",
+  "checkNoFeeds": "上次检查 {at} · 没有可检查的订阅",
+  "checkCountOK": "正常 {count}",
+  "checkCountUnchanged": "无变化 {count}",
+  "checkCountFailed": "失败 {count}",
+  "checkCountSkipped": "跳过 {count}",
+  "checkCountPending": "等待 {count}",
+  "checkStatusOK": "正常",
+  "checkStatusUnchanged": "无变化",
+  "checkStatusFailed": "失败",
+  "checkStatusSkipped": "跳过",
+  "checkStatusPending": "等待中",
+  "trayShow": "显示主窗口",
+  "trayCheckNow": "立即检查更新",
+  "trayQuit": "退出",
+  "trayTooltip": "FeedWatch - 监听 GitHub Releases",
+  "subsAdd": "添加订阅",
+  "subsEdit": "编辑订阅",
+  "subsDelete": "删除订阅",
+  "subsEnableToggle": "启用或停用该订阅",
+  "subsEmpty": "还没有订阅",
+  "subsEmptyHint": "点击左侧「+」添加订阅，或到订阅中心一键订阅。",
+  "subsGoCatalog": "去订阅中心",
+  "subsFilterPlaceholder": "筛选订阅...",
+  "subsSortTooltip": "排序",
+  "subsSortField": "排序方式",
+  "subsSortName": "名称",
+  "subsSortSubTime": "订阅时间",
+  "subsSortUpdated": "最后更新",
+  "subsSortDir": "方向",
+  "subsSortAsc": "正序",
+  "subsSortDesc": "倒序",
+  "subsGroupFilter": "分组筛选",
+  "subsGroupAll": "全部分组",
+  "subsNoMatch": "没有匹配的订阅",
+  "subsCheckDetail": "详情",
+  "subsNewBadge": "新",
+  "subsDisabled": "· 已停用",
+  "subsCheckFailed": "检查失败",
+  "subsCheckFailedAt": "失败 {at}",
+  "subsUnchecked": "未检查",
+  "subsSubscribedAt": "订阅于 {date}",
+  "subsLastCheckFailed": "最近检查失败",
+  "subsLastCheckFailedAt": "最近检查失败 {at}",
+  "subsNotChecked": "尚未检查",
+  "subsLastChecked": "最近检查 {at}",
+  "subsEnableFailed": "启用状态更新失败: {message}",
+  "subsDeleteFailed": "删除失败: {message}",
+  "subsDeleted": "已删除 {name}",
+  "toastMarkReadFailed": "标记已读失败: {message}",
+  "toastMarkAllReadFailed": "全部标记已读失败: {message}",
+  "toastAllMarkedRead": "已全部标记已读",
+  "toastMarkUnreadFailed": "标为未读失败: {message}",
+  "releaseMarkUnread": "标为未读",
+  "releaseViewNote": "查看说明",
+  "releasesTitle": "发布数据",
+  "releasesCount": "{count} 条",
+  "releasesCountFiltered": "{visible} / {total} 条",
+  "releasesMarkAllRead": "全部标记已读",
+  "releasesSearchPlaceholder": "搜索版本或标题...",
+  "releasesOnlyUnread": "只看未读",
+  "releasesEmpty": "暂无发布数据",
+  "releasesEmptyFirst": "首次检查完成后会显示该订阅的最新发布，也可以立即检查一次。",
+  "releasesEmptyOther": "当前没有可显示的发布；可立即检查，或确认订阅地址是否正确。",
+  "releasesNoUnread": "没有未读发布",
+  "releasesNoMatch": "没有匹配的发布",
+  "releasesNoUnreadHint": "关闭「只看未读」后可查看全部发布。",
+  "releasesNoMatchHint": "尝试更换搜索关键词或清空搜索。",
+  "releasePublishedAt": "发布时间 · {at}",
+  "releaseNoNotes": "暂无发版说明",
+  "releaseOpenLink": "打开原链接",
+  "formFieldName": "名称",
+  "formFieldType": "类型",
+  "formFieldURL": "地址",
+  "formFieldNotifyMode": "通知方式",
+  "formFieldInterval": "检查间隔",
+  "formFieldGroup": "分组",
+  "formFieldReleaseScope": "发布范围",
+  "formFieldToken": "Token",
+  "formFieldVersionPattern": "版本正则",
+  "formFieldInclude": "包含正则",
+  "formFieldExclude": "排除正则",
+  "formFieldRuleTest": "规则测试",
+  "formFieldReleaseItems": "发布条目",
+  "formNamePlaceholder": "例如 golang/go",
+  "formURLGitHubPlaceholder": "owner/repo 或 https://github.com/owner/repo",
+  "formURLAtomPlaceholder": "https://github.com/owner/repo/releases.atom 或站点地址",
+  "formGroupPlaceholder": "例如 开发工具；留空表示未分组",
+  "formTokenPlaceholder": "可选，留空使用全局 Token",
+  "formVersionPatternNote": "用于从标题提取版本号；留空使用默认规则。使用 Go 正则（RE2），不支持环视与反向引用。",
+  "formIncludePlaceholder": "每行一条正则；留空表示不限制",
+  "formExcludePlaceholder": "每行一条正则；标题命中任意一条则忽略",
+  "formTestTitlePlaceholder": "输入一个发布标题测试规则",
+  "formAtomNote": "Atom 订阅固定获取全部条目，不区分正式版和预发布。",
+  "formDiscover": "自动发现",
+  "formIntervalFollowGlobal": "跟随全局",
+  "formScopeStable": "仅稳定版",
+  "formScopePrerelease": "仅预发布",
+  "formScopeAll": "全部",
+  "filterTestPrompt": "输入发布标题后可测试当前规则。",
+  "filterTestInvalidRegex": "正则无效：{message}",
+  "filterTestUnparsed": "未解析",
+  "filterTestIgnored": "忽略：{reason}（版本 {version}）",
+  "filterTestKept": "保留：版本 {version}",
+  "filterTestKeptFallback": "保留：版本 {version}（版本正则未命中，使用回退解析）",
+  "formErrNameRequired": "请输入仓库名称",
+  "formErrDuplicateName": "已存在同名订阅",
+  "formErrURLRequiredGitHub": "请输入 owner/repo",
+  "formErrURLRequiredAtom": "请输入 releases.atom 地址",
+  "formErrIntervalInvalid": "检查间隔无效",
+  "formErrGroupTooLong": "分组名称不能超过 {max} 个字符",
+  "formErrFilterInvalid": "过滤规则无效：{message}",
+  "toastSaveFailed": "保存失败: {message}",
+  "toastSaved": "已保存，设置将在下一轮生效",
+  "discoverFilled": "已填入：{url}",
+  "discoverProbing": "正在探测订阅地址...",
+  "discoverFailed": "探测失败：{message}",
+  "discoverNone": "未发现可用订阅地址，请手动填写",
+  "discoverFound": "发现 {count} 个订阅地址，请选择：",
+  "feedErrorNotFound": "源不存在",
+  "feedErrorGone": "源已删除",
+  "feedErrorDMCA": "DMCA",
+  "feedErrorRedirect": "重定向错误",
+  "feedErrorUnavailable": "不可访问",
+  "feedErrorNotFoundDesc": "源不存在，已自动跳过请求",
+  "feedErrorGoneDesc": "源已删除，已自动跳过请求",
+  "feedErrorDMCADesc": "DMCA 下架，已自动跳过请求",
+  "feedErrorRedirectDesc": "重定向后的地址不是 Atom/RSS 格式，下一轮会重试",
+  "feedErrorUnavailableDesc": "订阅源访问异常",
+  "feedErrorLastFailedAt": " · 最近失败 {at}",
+  "catalogSubscribeFailed": "订阅失败: {message}",
+  "catalogSubscribed": "已订阅 {name}",
+  "catalogSubtitle": "从内置目录挑选订阅源，一键加入「我的订阅」。目录为只读，更新随应用发布。",
+  "catalogSearchPlaceholder": "搜索名称、简介或链接",
+  "catalogAllCategories": "全部分类",
+  "catalogEmpty": "内置目录为空。",
+  "catalogOpenHomepage": "打开项目主页",
+  "catalogSubscribedBadge": "已订阅",
+  "catalogSubscribeButton": "订阅",
+  "titleMinimize": "最小化",
+  "titleMaximizeRestore": "最大化或还原",
+  "notifyTitleNew": "发现新版本",
+  "notifyTitleScope": "{scope} 有新版本",
+  "notifyTitleCount": "发现 {count} 个新版本",
+  "bubbleView": "查看",
+  "bubbleOpen": "打开",
+  "bubbleMoreHint": "还有 {count} 个来源 · 悬停展开",
+  "filterReasonEmptyTitle": "标题为空",
+  "filterReasonVersionRegexUnmatched": "版本正则未匹配",
+  "filterReasonPrerelease": "版本看起来是预发布版",
+  "filterReasonNotPrerelease": "不是预发布版本",
+  "filterReasonDefaultPrereleaseExcluded": "匹配默认预发布排除规则 {pattern}",
+  "filterReasonExcludedByRegex": "匹配排除正则 {pattern}",
+  "filterReasonIncludeUnmatched": "未匹配任何包含正则",
+  "filterErrInclude": "包含正则 {pattern} 无效: {message}",
+  "filterErrExclude": "排除正则 {pattern} 无效: {message}",
+  "filterErrVersion": "版本正则 {pattern} 无效: {message}",
+  "configErrDurationType": "时长必须是字符串，例如 \"30m\": {message}",
+  "configErrDurationInvalid": "无效的时长 {value}: {message}",
+  "configErrFilterInclude": "包含正则 {pattern} 无效: {message}",
+  "configErrFilterExclude": "排除正则 {pattern} 无效: {message}",
+  "configErrFilterVersion": "版本正则 {pattern} 无效: {message}",
+  "configErrReleaseScope": "release_scope 必须是 stable、prerelease 或 all，收到 {value}",
+  "configErrNotifyMode": "通知方式必须是 normal、sound、silent 或 off，收到 {value}",
+  "configErrLogLevel": "log.level 必须是 debug、info、warn 或 error，收到 {value}",
+  "configErrUpdateChannel": "update.channel 必须是 stable 或 prerelease，收到 {value}",
+  "configErrProxyInvalid": "无效的代理地址 {value}: {message}",
+  "configErrProxyScheme": "不支持的代理协议 {scheme}（支持 http 或 socks5h）",
+  "configErrProxyHost": "代理地址 {value} 缺少主机名",
+  "configErrTheme": "未知的主题 {value}（可选 light、dark 或 auto）",
+  "configErrPollInterval": "poll.interval 必须大于 0",
+  "configErrPollConcurrency": "poll.concurrency 至少为 1",
+  "configErrHistoryLimit": "poll.history_limit 必须在 {min} 到 {max} 之间",
+  "configErrNotifyDuration": "notify.duration 必须大于 0",
+  "configErrNotifyModeField": "notify.mode: {message}",
+  "configErrNotifyFullscreenMode": "notify.fullscreen_mode: {message}",
+  "configErrNotifyProcessMode": "notify.process_mode: {message}",
+  "configErrRepoNameRequired": "repos[{index}].name 不能为空",
+  "configErrRepoDuplicateName": "订阅名称 {name} 重复",
+  "configErrRepoUnknownType": "订阅 {name} 的类型未知: {value}",
+  "configErrRepoURLRequired": "订阅 {name} 缺少地址",
+  "configErrRepoReleaseScope": "订阅 {name} 的发布范围无效: {message}",
+  "configErrRepoIntervalNegative": "订阅 {name} 的检查间隔不能为负数",
+  "configErrRepoFilter": "订阅 {name} 的过滤规则无效: {message}",
+  "configErrRepoNotifyMode": "订阅 {name} 的通知方式无效: {message}",
+  "configErrRepoGroupTooLong": "订阅 {name} 的分组名称不能超过 {max} 个字符",
+  "appErrNotifyDuration": "通知展示时长必须大于 0",
+  "appErrNoSuchRepo": "订阅不存在: {name}",
+  "appErrRepoExists": "已存在同名订阅: {name}",
+  "appErrBackupNotFeedWatch": "所选文件不是 FeedWatch 备份",
+  "appErrBackupVersion": "不支持的备份版本: {version}",
+  "appErrBackupDecode": "备份文件解析失败: {message}",
+  "appErrBackupConfigDecode": "备份中的配置解析失败: {message}",
+  "appErrBackupStateDecode": "备份中的状态解析失败: {message}",
+  "appErrLocalePackMissing": "语言文件目录未初始化",
+  "appErrLoadStateExport": "读取导出状态失败: {message}",
+  "appErrEncodeBackup": "生成备份失败: {message}",
+  "@settingsLanguageDir": {
+    "description": "设置页语言选择下方：外部语言文件所在的目录。",
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsLanguageReloaded": {
+    "description": "重新扫描语言文件后的提示：当前可用的语言数量。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@settingsLanguageReloadFailed": {
+    "description": "重新扫描语言文件失败时的提示。",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsThemeFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsIntervalFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsHistoryFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsAutoStartFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsNotifyCardFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsNotifyDurationFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsNotifySoundFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsFullscreenFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsProcessModeFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsProcessSaveFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsLogFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsLogLevelFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsProxyUsing": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsProxyFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsGitHubTokenFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@historyLimitCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "@aboutChannelFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@aboutCheckFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@aboutUpdateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@aboutUpdateCurrent": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupExportOpenFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupExportFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupExportWriteFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupImportOpenFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupImportReadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupImportConfirmOpenFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@backupImportFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkInProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkLast": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkNoFeeds": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkCountOK": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkCountUnchanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkCountFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkCountSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkCountPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@subsCheckFailedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsSubscribedAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsLastCheckFailedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsLastChecked": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsEnableFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsDeleteFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@subsDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastMarkReadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastMarkAllReadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastMarkUnreadFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@releasesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@releasesCountFiltered": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@releasePublishedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestInvalidRegex": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestIgnored": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestKept": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterTestKeptFallback": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@formErrGroupTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@formErrFilterInvalid": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@toastSaveFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@discoverFilled": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "@discoverFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@discoverFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@feedErrorLastFailedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogSubscribeFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@catalogSubscribed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifyTitleScope": {
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "@notifyTitleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@bubbleMoreHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@filterReasonDefaultPrereleaseExcluded": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterReasonExcludedByRegex": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterErrInclude": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterErrExclude": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@filterErrVersion": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrDurationType": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrDurationInvalid": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrFilterInclude": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrFilterExclude": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrFilterVersion": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrReleaseScope": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrNotifyMode": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrLogLevel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrUpdateChannel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrProxyInvalid": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrProxyScheme": {
+    "placeholders": {
+      "scheme": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrProxyHost": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrTheme": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrHistoryLimit": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@configErrNotifyModeField": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrNotifyFullscreenMode": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrNotifyProcessMode": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoNameRequired": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "@configErrRepoDuplicateName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoUnknownType": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoURLRequired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoReleaseScope": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoIntervalNegative": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoFilter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoNotifyMode": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@configErrRepoGroupTooLong": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@appErrNoSuchRepo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@appErrRepoExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@appErrBackupVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "@appErrBackupDecode": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@appErrBackupConfigDecode": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@appErrBackupStateDecode": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@appErrLoadStateExport": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@appErrEncodeBackup": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  }
+}

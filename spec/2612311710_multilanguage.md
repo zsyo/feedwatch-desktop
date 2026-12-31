@@ -20,3 +20,11 @@
 - 非法文件名、损坏 JSON 被跳过并记录日志，不影响界面；外部 `zh-Hans.json` 不会覆盖内置源语言。
 - `go run .` 时源码树 `locales/`、`resources/` 无运行时写入，语言文件只出现在运行数据目录。
 - 全部界面文案迁移完成；`mygo generate`、`mygo build -skip-installer`（产物含 `data/locales/zh-Hans.json`）、`go build`、`go vet`、`go test`、`go fix --diff ./...` 通过。
+
+## 实现记录
+
+- 基础设施：`mygo.json` 源语言 `zh-Hans`、删除 `locales/en.json`、`locales/zh-Hans.json` 承载主程序与安装器文案；新增 `internal/localepack`（`Reload`/`EnsureTemplate`/`PickLocale`/`EnsureLocale`）及测试；`main.go` 设置 `PathUserData` 并在 `WhenReady` 初始化模板与外部语言；`internal/app/locales.go`、托盘菜单与 Tooltip 跟随语言刷新。
+- 设置页：语言选择行（跟随系统 + `App.Languages()`，显示名用 `i18n.Autonym`）、语言目录说明、「重新扫描语言文件」按钮；`about.go` 的更新状态改为结构化的 `updateState` 以便切换语言后重绘。
+- 文案迁移分批完成：设置/关于/备份/检查；订阅列表/详情/筛选/排序/发布对话框/表单/自动发现/订阅中心/标题栏；通知气泡、`filter` 规则测试原因、`config` 校验错误与 `app` 操作错误。日志与底层网络/解析诊断文本保留英文。
+- 模板与文档：`resources/data/locales/zh-Hans.json` 随打包复制到产物 `data/locales/`；`locales/zh_hans_test.go` 校验模板与源文件一致；README 增加「多语言与语言文件」说明；`TODO.md` 勾选「主界面多语言」。
+- 已知保留项：`internal/notifier` 的 `Message.Title` 仍为中文（该包按设计不依赖 mygo，仅测试/内部回退使用，实际卡片由 UI 层按当前语言生成）；`filter` 的 `Reason` 与 `config` 错误消息由 `locales` 生成，运行期间跟随当前语言。
