@@ -58,7 +58,8 @@ type App struct {
 
 	// Detection cache for the notification process and fullscreen rules.
 	notifyDetectMu       sync.Mutex
-	notifyDetectAt       time.Time
+	notifyProcessAt      time.Time
+	notifyFullscreenAt   time.Time
 	notifyProcessRunning bool
 	notifyFullscreen     bool
 }

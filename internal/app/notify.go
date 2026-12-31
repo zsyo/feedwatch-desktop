@@ -55,10 +55,13 @@ func (a *App) notifyModeForFeed(feed string) notifier.DeliveryMode {
 func (a *App) notifyRestriction(cfg config.NotifyConfig) string {
 	fullscreenMode, _ := config.NormalizeNotifyMode(cfg.FullscreenMode)
 	processMode, _ := config.NormalizeNotifyMode(cfg.ProcessMode)
+	if !hasNotifyProcesses(cfg.Processes) {
+		processMode = ""
+	}
 	if fullscreenMode == "" && processMode == "" {
 		return config.NotifyModeNormal
 	}
-	running, fullscreen := a.detectNotifyContext(cfg.Processes)
+	running, fullscreen := a.detectNotifyContext(cfg.Processes, processMode != "", fullscreenMode != "")
 	mode := config.NotifyModeNormal
 	if processMode != "" && running {
 		mode = stricterNotifyMode(mode, processMode)
@@ -69,20 +72,40 @@ func (a *App) notifyRestriction(cfg config.NotifyConfig) string {
 	return mode
 }
 
+// hasNotifyProcesses reports whether the process rule has at least one
+// non-blank entry to match. An empty list disables the rule entirely.
+func hasNotifyProcesses(entries []string) bool {
+	for _, raw := range entries {
+		if strings.TrimSpace(raw) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // detectNotifyContext reports whether a listed process is running and whether
-// a fullscreen window is in the foreground. The result is cached briefly so a
-// notification round does not scan processes for every item.
-func (a *App) detectNotifyContext(processes []string) (bool, bool) {
+// a fullscreen window is in the foreground. Only the enabled rules are probed
+// and each result is cached briefly so a notification round does not scan for
+// every item.
+func (a *App) detectNotifyContext(processes []string, checkProcess, checkFullscreen bool) (bool, bool) {
 	a.notifyDetectMu.Lock()
 	defer a.notifyDetectMu.Unlock()
-	if !a.notifyDetectAt.IsZero() && time.Since(a.notifyDetectAt) < notifyDetectTTL {
-		return a.notifyProcessRunning, a.notifyFullscreen
+	now := time.Now()
+	var running, fullscreen bool
+	if checkProcess {
+		if a.notifyProcessAt.IsZero() || now.Sub(a.notifyProcessAt) >= notifyDetectTTL {
+			a.notifyProcessRunning = notifyProcessRunning(processes)
+			a.notifyProcessAt = now
+		}
+		running = a.notifyProcessRunning
 	}
-	running := notifyProcessRunning(processes)
-	fullscreen := isFullscreenForeground()
-	a.notifyDetectAt = time.Now()
-	a.notifyProcessRunning = running
-	a.notifyFullscreen = fullscreen
+	if checkFullscreen {
+		if a.notifyFullscreenAt.IsZero() || now.Sub(a.notifyFullscreenAt) >= notifyDetectTTL {
+			a.notifyFullscreen = isFullscreenForeground()
+			a.notifyFullscreenAt = now
+		}
+		fullscreen = a.notifyFullscreen
+	}
 	return running, fullscreen
 }
 
