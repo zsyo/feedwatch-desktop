@@ -370,6 +370,8 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			return reflect.DeepEqual(a, b)
 		})
 		filter := ui.NewSignal("")
+		releaseQuery := ui.NewSignal("")
+		onlyUnread := ui.NewSignal(false)
 		sortField := ui.NewSignal(defaultSortField)
 		sortDir := ui.NewSignal(defaultSortDir)
 		sortOpen := ui.NewSignal(false)
@@ -573,6 +575,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				return
 			}
 			filter.Set("")
+			releaseQuery.Set("")
 			selectRepo(feed)
 		}
 		if nav != nil {
@@ -594,6 +597,32 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			}
 			return sortRepos(list, sortField.Get(), sortDir.Get(), latestTimes.Get())
 		}, func(a, b []config.RepoConfig) bool {
+			return reflect.DeepEqual(a, b)
+		})
+
+		visibleReleases := ui.NewMemoFunc(func() []domain.Release {
+			releases := snapshot.Get().Releases
+			unread := snapshot.Get().UnreadIDs
+			needle := strings.ToLower(strings.TrimSpace(releaseQuery.Get()))
+			only := onlyUnread.Get()
+			if needle == "" && !only {
+				return releases
+			}
+			out := make([]domain.Release, 0, len(releases))
+			for _, r := range releases {
+				if only && !unread[r.Key()] {
+					continue
+				}
+				if needle != "" &&
+					!strings.Contains(strings.ToLower(r.Title), needle) &&
+					!strings.Contains(strings.ToLower(r.Version), needle) &&
+					!strings.Contains(strings.ToLower(r.Summary), needle) {
+					continue
+				}
+				out = append(out, r)
+			}
+			return out
+		}, func(a, b []domain.Release) bool {
 			return reflect.DeepEqual(a, b)
 		})
 
@@ -880,9 +909,26 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(2, 2))).Children(func() {
 							ui.Text("发布数据").Style(sectionStyle)
-							ui.Text(func() string { return fmt.Sprintf("%d 条", len(snapshot.Get().Releases)) }).Style(badgeStyle)
+							ui.Text(func() string {
+								total := len(snapshot.Get().Releases)
+								visible := len(visibleReleases.Get())
+								if visible == total {
+									return fmt.Sprintf("%d 条", total)
+								}
+								return fmt.Sprintf("%d / %d 条", visible, total)
+							}).Style(badgeStyle)
 							ui.Box().Style(s.Grow(1))
 							ui.Button("全部标记已读").Style(primaryBtn).OnClick(markAllRead)
+						})
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Padding(0, 2))).Children(func() {
+							ui.Row().Style(s.Of(
+								s.Grow(1), s.Gap(6), s.Align(s.Center), s.Padding(0, 8), s.Height(32), s.Radius(9),
+								s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.035), s.RGBA(255, 255, 255, 0.055))),
+							)).Children(func() {
+								ui.Icon(func() *ui.SVG { return svgSearch }).Style(s.Size(14, 14), s.TextColor(s.Palette.TextMuted))
+								ui.TextInput(releaseQuery).Placeholder("搜索版本或标题...").Style(s.Grow(1))
+							})
+							ui.Switch(onlyUnread, "只看未读")
 						})
 
 						ui.Show(func() bool { return len(snapshot.Get().Releases) == 0 }, func() {
@@ -906,13 +952,30 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								})
 							})
 						}, func() {
-							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).
-								ScrollbarInsets(s.Pad(6, 2, 6, 0)).Children(func() {
-								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(0, 12, 8, 0))).Children(func() {
-									ui.For(func() []domain.Release { return snapshot.Get().Releases }, func(r domain.Release) string {
-										return r.Key()
-									}, func(r domain.Release) {
-										releaseRow(r, unreadSignal(r.Key()), viewing, markReleaseRead)
+							ui.Show(func() bool { return len(visibleReleases.Get()) == 0 }, func() {
+								ui.Column().Style(s.Of(cardStyle, s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8))).Children(func() {
+									ui.Text(func() string {
+										if onlyUnread.Get() {
+											return "没有未读发布"
+										}
+										return "没有匹配的发布"
+									}).Style(s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text)))
+									ui.Text(func() string {
+										if onlyUnread.Get() {
+											return "关闭「只看未读」后可查看全部发布。"
+										}
+										return "尝试更换搜索关键词或清空搜索。"
+									}).Style(subStyle)
+								})
+							}, func() {
+								ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).
+									ScrollbarInsets(s.Pad(6, 2, 6, 0)).Children(func() {
+									ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(0, 12, 8, 0))).Children(func() {
+										ui.For(visibleReleases, func(r domain.Release) string {
+											return r.Key()
+										}, func(r domain.Release) {
+											releaseRow(r, unreadSignal(r.Key()), viewing, markReleaseRead)
+										})
 									})
 								})
 							})
