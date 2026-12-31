@@ -3,7 +3,7 @@
 package filter
 
 import (
-	"fmt"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"feedwatch/internal/domain"
+	"feedwatch/locales"
 )
 
 type Rules struct {
@@ -88,7 +89,10 @@ func compileAll(patterns []string, label string) ([]*regexp.Regexp, error) {
 	for _, p := range patterns {
 		re, err := regexp.Compile(p)
 		if err != nil {
-			return nil, fmt.Errorf("filter: %s %q: %w", label, p, err)
+			if label == "exclude" {
+				return nil, errors.New(locales.FilterErrExclude(p, err.Error()))
+			}
+			return nil, errors.New(locales.FilterErrInclude(p, err.Error()))
 		}
 		out = append(out, re)
 	}
@@ -104,7 +108,7 @@ func New(r Rules) (Filter, error) {
 	}
 	versionRe, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("filter: version_pattern %q: %w", pattern, err)
+		return nil, errors.New(locales.FilterErrVersion(pattern, err.Error()))
 	}
 	include, err := compileAll(r.Include, "include")
 	if err != nil {
@@ -263,7 +267,7 @@ func Test(r Rules, title string) (TestResult, error) {
 func (f *compiled) keep(r domain.Release) (domain.Release, bool, string, bool) {
 	title := strings.TrimSpace(r.Title)
 	if title == "" {
-		return r, false, "标题为空", false
+		return r, false, locales.FilterReasonEmptyTitle(), false
 	}
 	if !f.trustSourceStability {
 		r.IsStable = looksStable(title)
@@ -272,12 +276,12 @@ func (f *compiled) keep(r domain.Release) (domain.Release, bool, string, bool) {
 	matches := f.versionRe.FindAllStringSubmatchIndex(title, -1)
 	versionMatched := len(matches) > 0
 	if f.stableOnly && !versionMatched {
-		return r, false, "版本正则未匹配", false
+		return r, false, locales.FilterReasonVersionRegexUnmatched(), false
 	}
 	if versionMatched {
 		m := matches[len(matches)-1]
 		if f.stableOnly && !stableVersion(title, m) {
-			return r, false, "版本看起来是预发布版", true
+			return r, false, locales.FilterReasonPrerelease(), true
 		}
 		if len(m) >= 4 {
 			r.CoreVersion = title[m[2]:m[3]]
@@ -296,22 +300,22 @@ func (f *compiled) keep(r domain.Release) (domain.Release, bool, string, bool) {
 	}
 	if f.prereleaseOnly {
 		if r.IsStable {
-			return r, false, "不是预发布版本", versionMatched
+			return r, false, locales.FilterReasonNotPrerelease(), versionMatched
 		}
 		if !f.trustSourceStability && !looksPrerelease(title) {
-			return r, false, "不是预发布版本", versionMatched
+			return r, false, locales.FilterReasonNotPrerelease(), versionMatched
 		}
 	}
 
 	metaTitle := withoutMentions(title)
 	for _, re := range f.defaultExclude {
 		if re.MatchString(metaTitle) {
-			return r, false, "匹配默认预发布排除规则 " + re.String(), versionMatched
+			return r, false, locales.FilterReasonDefaultPrereleaseExcluded(re.String()), versionMatched
 		}
 	}
 	for _, re := range f.exclude {
 		if re.MatchString(title) {
-			return r, false, "匹配排除正则 " + re.String(), versionMatched
+			return r, false, locales.FilterReasonExcludedByRegex(re.String()), versionMatched
 		}
 	}
 	if len(f.include) > 0 {
@@ -323,7 +327,7 @@ func (f *compiled) keep(r domain.Release) (domain.Release, bool, string, bool) {
 			}
 		}
 		if !matched {
-			return r, false, "未匹配任何包含正则", versionMatched
+			return r, false, locales.FilterReasonIncludeUnmatched(), versionMatched
 		}
 	}
 	return r, true, "", versionMatched

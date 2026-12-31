@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/notifier"
+	"feedwatch/locales"
 )
 
 const (
@@ -94,7 +94,7 @@ func groupSourceCards(msg notifier.Message) []sourceCard {
 	if len(cards) == 0 {
 		title := strings.TrimSpace(msg.Title)
 		if title == "" {
-			title = "发现新版本"
+			title = locales.NotifyTitleNew()
 		}
 		cards = append(cards, sourceCard{feed: title, versions: []string{strings.TrimSpace(msg.Body)}})
 	}
@@ -513,20 +513,20 @@ var (
 func sourceCardElement(card sourceCard, style s.Attr, hint string, onView, onOpen, onClose func()) ui.Element {
 	body := strings.Join(card.versions, " · ")
 	if body == "" {
-		body = "发现新版本"
+		body = locales.NotifyTitleNew()
 	}
 	el := ui.Column().Style(style).Children(func() {
 		ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(6))).Children(func() {
 			ui.Box().Style(accentDot)
 			ui.Text(card.feed).Style(s.Of(deckTitle, s.Grow(1), s.NoWrap(true)))
 			if onView != nil {
-				ui.Button("查看").Style(deckViewBtn).OnClick(onView)
+				ui.Button(locales.BubbleView()).Style(deckViewBtn).OnClick(onView)
 			}
 			if onOpen != nil {
-				ui.Button("打开").Style(deckViewBtn).OnClick(onOpen)
+				ui.Button(locales.BubbleOpen()).Style(deckViewBtn).OnClick(onOpen)
 			}
 			if onClose != nil {
-				ui.Button("关闭").Style(deckCloseBtn).OnClick(onClose)
+				ui.Button(locales.CommonClose()).Style(deckCloseBtn).OnClick(onClose)
 			}
 		})
 		ui.Text(body).Style(s.Of(deckBody, s.Width(s.Fill)))
@@ -611,7 +611,7 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 				}
 				hint := ""
 				if len(list) > 1 {
-					hint = fmt.Sprintf("还有 %d 个来源 · 悬停展开", len(list)-1)
+					hint = locales.BubbleMoreHint(len(list) - 1)
 				}
 				frontTop := peek * deckPeek
 				if actions.expandDown {

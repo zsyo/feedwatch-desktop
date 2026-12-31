@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"feedwatch/internal/localepack"
+	"feedwatch/locales"
 )
 
 // SetLocalePack installs the external language pack used by ReloadLocales.
@@ -33,7 +34,7 @@ func (a *App) ReloadLocales() ([]string, error) {
 	pack := a.locales
 	a.mu.RUnlock()
 	if pack == nil {
-		return nil, errors.New("app: locale pack is not configured")
+		return nil, errors.New(locales.AppErrLocalePackMissing())
 	}
 	langs, errs := pack.Reload()
 	for _, err := range errs {

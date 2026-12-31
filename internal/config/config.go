@@ -1,16 +1,18 @@
 // Package config defines the desktop application's settings data model,
 // defaults and validation. Persistence lives in internal/storage; this
-// package has no dependency on any other internal package.
+// package has no dependency on other internal packages except the shared
+// locales messages.
 package config
 
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
+
+	"feedwatch/locales"
 )
 
 // Theme selects the application appearance. "auto" follows the system.
@@ -37,11 +39,11 @@ func (d Duration) MarshalJSON() ([]byte, error) {
 func (d *Duration) UnmarshalJSON(b []byte) error {
 	var s string
 	if err := json.Unmarshal(b, &s); err != nil {
-		return fmt.Errorf("duration must be a string like \"30m\": %w", err)
+		return errors.New(locales.ConfigErrDurationType(err.Error()))
 	}
 	v, err := time.ParseDuration(strings.TrimSpace(s))
 	if err != nil {
-		return fmt.Errorf("invalid duration %q: %w", s, err)
+		return errors.New(locales.ConfigErrDurationInvalid(s, err.Error()))
 	}
 	*d = Duration(v)
 	return nil
@@ -60,17 +62,17 @@ type FilterConfig struct {
 func (f FilterConfig) Validate() error {
 	for _, p := range f.Include {
 		if _, err := regexp.Compile(p); err != nil {
-			return fmt.Errorf("config: invalid include pattern %q: %w", p, err)
+			return errors.New(locales.ConfigErrFilterInclude(p, err.Error()))
 		}
 	}
 	for _, p := range f.Exclude {
 		if _, err := regexp.Compile(p); err != nil {
-			return fmt.Errorf("config: invalid exclude pattern %q: %w", p, err)
+			return errors.New(locales.ConfigErrFilterExclude(p, err.Error()))
 		}
 	}
 	if strings.TrimSpace(f.VersionPattern) != "" {
 		if _, err := regexp.Compile(f.VersionPattern); err != nil {
-			return fmt.Errorf("config: invalid version pattern %q: %w", f.VersionPattern, err)
+			return errors.New(locales.ConfigErrFilterVersion(f.VersionPattern, err.Error()))
 		}
 	}
 	return nil
@@ -91,7 +93,7 @@ func NormalizeReleaseScope(raw string) (string, error) {
 	case "", ReleaseScopeStable, ReleaseScopePrerelease, ReleaseScopeAll:
 		return scope, nil
 	default:
-		return "", fmt.Errorf("config: release_scope must be stable, prerelease or all, got %q", raw)
+		return "", errors.New(locales.ConfigErrReleaseScope(raw))
 	}
 }
 
@@ -186,7 +188,7 @@ func NormalizeNotifyMode(raw string) (string, error) {
 	case NotifyModeNormal, NotifyModeSound, NotifyModeSilent:
 		return mode, nil
 	default:
-		return "", fmt.Errorf("config: notify mode must be normal, sound, silent or off, got %q", raw)
+		return "", errors.New(locales.ConfigErrNotifyMode(raw))
 	}
 }
 
@@ -237,7 +239,7 @@ func NormalizeLogLevel(raw string) (string, error) {
 	case "warning":
 		return LogLevelWarn, nil
 	default:
-		return "", fmt.Errorf("config: log.level must be debug, info, warn or error, got %q", raw)
+		return "", errors.New(locales.ConfigErrLogLevel(raw))
 	}
 }
 
@@ -259,7 +261,7 @@ func NormalizeUpdateChannel(raw string) (string, error) {
 	case UpdateChannelStable, UpdateChannelPrerelease:
 		return channel, nil
 	default:
-		return "", fmt.Errorf("config: update.channel must be stable or prerelease, got %q", raw)
+		return "", errors.New(locales.ConfigErrUpdateChannel(raw))
 	}
 }
 
@@ -383,16 +385,16 @@ func ParseProxy(raw string) (*url.URL, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return nil, fmt.Errorf("config: invalid proxy %q: %w", raw, err)
+		return nil, errors.New(locales.ConfigErrProxyInvalid(raw, err.Error()))
 	}
 	u.Scheme = strings.ToLower(u.Scheme)
 	switch u.Scheme {
 	case "http", "https", "socks5", "socks5h":
 	default:
-		return nil, fmt.Errorf("config: proxy scheme %q is not supported (want http or socks5h)", u.Scheme)
+		return nil, errors.New(locales.ConfigErrProxyScheme(u.Scheme))
 	}
 	if u.Host == "" {
-		return nil, fmt.Errorf("config: proxy %q is missing host", raw)
+		return nil, errors.New(locales.ConfigErrProxyHost(raw))
 	}
 	return u, nil
 }
@@ -402,28 +404,28 @@ func (c Config) Validate() error {
 	switch c.Theme {
 	case ThemeLight, ThemeDark, ThemeAuto:
 	default:
-		return fmt.Errorf("config: unknown theme %q (want light, dark or auto)", c.Theme)
+		return errors.New(locales.ConfigErrTheme(string(c.Theme)))
 	}
 	if c.Poll.Interval.D() <= 0 {
-		return errors.New("config: poll.interval must be positive")
+		return errors.New(locales.ConfigErrPollInterval())
 	}
 	if c.Poll.Concurrency < 1 {
-		return errors.New("config: poll.concurrency must be at least 1")
+		return errors.New(locales.ConfigErrPollConcurrency())
 	}
 	if c.Poll.HistoryLimit != 0 && (c.Poll.HistoryLimit < MinHistoryLimit || c.Poll.HistoryLimit > MaxHistoryLimit) {
-		return fmt.Errorf("config: poll.history_limit must be between %d and %d", MinHistoryLimit, MaxHistoryLimit)
+		return errors.New(locales.ConfigErrHistoryLimit(MinHistoryLimit, MaxHistoryLimit))
 	}
 	if c.Notify.Duration.D() <= 0 {
-		return errors.New("config: notify.duration must be positive")
+		return errors.New(locales.ConfigErrNotifyDuration())
 	}
 	if _, err := NormalizeNotifyMode(c.Notify.Mode); err != nil {
-		return fmt.Errorf("config: notify.mode: %w", err)
+		return errors.New(locales.ConfigErrNotifyModeField(err.Error()))
 	}
 	if _, err := NormalizeNotifyMode(c.Notify.FullscreenMode); err != nil {
-		return fmt.Errorf("config: notify.fullscreen_mode: %w", err)
+		return errors.New(locales.ConfigErrNotifyFullscreenMode(err.Error()))
 	}
 	if _, err := NormalizeNotifyMode(c.Notify.ProcessMode); err != nil {
-		return fmt.Errorf("config: notify.process_mode: %w", err)
+		return errors.New(locales.ConfigErrNotifyProcessMode(err.Error()))
 	}
 	if _, err := NormalizeLogLevel(c.Log.Level); err != nil {
 		return err
@@ -438,34 +440,34 @@ func (c Config) Validate() error {
 	for i, r := range c.Repos {
 		name := strings.TrimSpace(r.Name)
 		if name == "" {
-			return fmt.Errorf("config: repos[%d].name is required", i)
+			return errors.New(locales.ConfigErrRepoNameRequired(i))
 		}
 		if _, ok := seen[name]; ok {
-			return fmt.Errorf("config: duplicate repo name %q", name)
+			return errors.New(locales.ConfigErrRepoDuplicateName(name))
 		}
 		seen[name] = struct{}{}
 		switch strings.ToLower(strings.TrimSpace(r.Type)) {
 		case "github", "atom":
 		default:
-			return fmt.Errorf("config: repos[%d] (%s): unknown type %q", i, name, r.Type)
+			return errors.New(locales.ConfigErrRepoUnknownType(name, r.Type))
 		}
 		if strings.TrimSpace(r.URL) == "" {
-			return fmt.Errorf("config: repos[%d] (%s): url is required", i, name)
+			return errors.New(locales.ConfigErrRepoURLRequired(name))
 		}
 		if _, err := NormalizeReleaseScope(r.ReleaseScope); err != nil {
-			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
+			return errors.New(locales.ConfigErrRepoReleaseScope(name, err.Error()))
 		}
 		if r.Interval.D() < 0 {
-			return fmt.Errorf("config: repos[%d] (%s): interval must not be negative", i, name)
+			return errors.New(locales.ConfigErrRepoIntervalNegative(name))
 		}
 		if err := r.Filter.Validate(); err != nil {
-			return fmt.Errorf("config: repos[%d] (%s): %w", i, name, err)
+			return errors.New(locales.ConfigErrRepoFilter(name, err.Error()))
 		}
 		if _, err := NormalizeNotifyMode(r.NotifyMode); err != nil {
-			return fmt.Errorf("config: repos[%d] (%s): notify_mode: %w", i, name, err)
+			return errors.New(locales.ConfigErrRepoNotifyMode(name, err.Error()))
 		}
 		if len([]rune(strings.TrimSpace(r.Group))) > MaxGroupLength {
-			return fmt.Errorf("config: repos[%d] (%s): group must be at most %d characters", i, name, MaxGroupLength)
+			return errors.New(locales.ConfigErrRepoGroupTooLong(name, MaxGroupLength))
 		}
 	}
 	return nil

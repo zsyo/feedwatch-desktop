@@ -3766,3 +3766,675 @@ func TitleMaximizeRestore() string {
 func (msgs Messages) TitleMaximizeRestore() string {
 	return Catalog.Format(msgs.locale, "titleMaximizeRestore", nil)
 }
+
+// NotifyTitleNew says "发现新版本"
+// in the language the app shows.
+func NotifyTitleNew() string {
+	return Catalog.Say("notifyTitleNew", nil)
+}
+
+// NotifyTitleNew says "发现新版本"
+// in the language of msgs.
+func (msgs Messages) NotifyTitleNew() string {
+	return Catalog.Format(msgs.locale, "notifyTitleNew", nil)
+}
+
+// NotifyTitleScope says "{scope} 有新版本"
+// in the language the app shows.
+func NotifyTitleScope(scope string) string {
+	return Catalog.Say("notifyTitleScope", map[string]any{"scope": scope})
+}
+
+// NotifyTitleScope says "{scope} 有新版本"
+// in the language of msgs.
+func (msgs Messages) NotifyTitleScope(scope string) string {
+	return Catalog.Format(msgs.locale, "notifyTitleScope", map[string]any{"scope": scope})
+}
+
+// NotifyTitleCount says "发现 {count} 个新版本"
+// in the language the app shows.
+func NotifyTitleCount(count int) string {
+	return Catalog.Say("notifyTitleCount", map[string]any{"count": count})
+}
+
+// NotifyTitleCount says "发现 {count} 个新版本"
+// in the language of msgs.
+func (msgs Messages) NotifyTitleCount(count int) string {
+	return Catalog.Format(msgs.locale, "notifyTitleCount", map[string]any{"count": count})
+}
+
+// BubbleView says "查看"
+// in the language the app shows.
+func BubbleView() string {
+	return Catalog.Say("bubbleView", nil)
+}
+
+// BubbleView says "查看"
+// in the language of msgs.
+func (msgs Messages) BubbleView() string {
+	return Catalog.Format(msgs.locale, "bubbleView", nil)
+}
+
+// BubbleOpen says "打开"
+// in the language the app shows.
+func BubbleOpen() string {
+	return Catalog.Say("bubbleOpen", nil)
+}
+
+// BubbleOpen says "打开"
+// in the language of msgs.
+func (msgs Messages) BubbleOpen() string {
+	return Catalog.Format(msgs.locale, "bubbleOpen", nil)
+}
+
+// BubbleMoreHint says "还有 {count} 个来源 · 悬停展开"
+// in the language the app shows.
+func BubbleMoreHint(count int) string {
+	return Catalog.Say("bubbleMoreHint", map[string]any{"count": count})
+}
+
+// BubbleMoreHint says "还有 {count} 个来源 · 悬停展开"
+// in the language of msgs.
+func (msgs Messages) BubbleMoreHint(count int) string {
+	return Catalog.Format(msgs.locale, "bubbleMoreHint", map[string]any{"count": count})
+}
+
+// FilterReasonEmptyTitle says "标题为空"
+// in the language the app shows.
+func FilterReasonEmptyTitle() string {
+	return Catalog.Say("filterReasonEmptyTitle", nil)
+}
+
+// FilterReasonEmptyTitle says "标题为空"
+// in the language of msgs.
+func (msgs Messages) FilterReasonEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "filterReasonEmptyTitle", nil)
+}
+
+// FilterReasonVersionRegexUnmatched says "版本正则未匹配"
+// in the language the app shows.
+func FilterReasonVersionRegexUnmatched() string {
+	return Catalog.Say("filterReasonVersionRegexUnmatched", nil)
+}
+
+// FilterReasonVersionRegexUnmatched says "版本正则未匹配"
+// in the language of msgs.
+func (msgs Messages) FilterReasonVersionRegexUnmatched() string {
+	return Catalog.Format(msgs.locale, "filterReasonVersionRegexUnmatched", nil)
+}
+
+// FilterReasonPrerelease says "版本看起来是预发布版"
+// in the language the app shows.
+func FilterReasonPrerelease() string {
+	return Catalog.Say("filterReasonPrerelease", nil)
+}
+
+// FilterReasonPrerelease says "版本看起来是预发布版"
+// in the language of msgs.
+func (msgs Messages) FilterReasonPrerelease() string {
+	return Catalog.Format(msgs.locale, "filterReasonPrerelease", nil)
+}
+
+// FilterReasonNotPrerelease says "不是预发布版本"
+// in the language the app shows.
+func FilterReasonNotPrerelease() string {
+	return Catalog.Say("filterReasonNotPrerelease", nil)
+}
+
+// FilterReasonNotPrerelease says "不是预发布版本"
+// in the language of msgs.
+func (msgs Messages) FilterReasonNotPrerelease() string {
+	return Catalog.Format(msgs.locale, "filterReasonNotPrerelease", nil)
+}
+
+// FilterReasonDefaultPrereleaseExcluded says "匹配默认预发布排除规则 {pattern}"
+// in the language the app shows.
+func FilterReasonDefaultPrereleaseExcluded(pattern string) string {
+	return Catalog.Say("filterReasonDefaultPrereleaseExcluded", map[string]any{"pattern": pattern})
+}
+
+// FilterReasonDefaultPrereleaseExcluded says "匹配默认预发布排除规则 {pattern}"
+// in the language of msgs.
+func (msgs Messages) FilterReasonDefaultPrereleaseExcluded(pattern string) string {
+	return Catalog.Format(msgs.locale, "filterReasonDefaultPrereleaseExcluded", map[string]any{"pattern": pattern})
+}
+
+// FilterReasonExcludedByRegex says "匹配排除正则 {pattern}"
+// in the language the app shows.
+func FilterReasonExcludedByRegex(pattern string) string {
+	return Catalog.Say("filterReasonExcludedByRegex", map[string]any{"pattern": pattern})
+}
+
+// FilterReasonExcludedByRegex says "匹配排除正则 {pattern}"
+// in the language of msgs.
+func (msgs Messages) FilterReasonExcludedByRegex(pattern string) string {
+	return Catalog.Format(msgs.locale, "filterReasonExcludedByRegex", map[string]any{"pattern": pattern})
+}
+
+// FilterReasonIncludeUnmatched says "未匹配任何包含正则"
+// in the language the app shows.
+func FilterReasonIncludeUnmatched() string {
+	return Catalog.Say("filterReasonIncludeUnmatched", nil)
+}
+
+// FilterReasonIncludeUnmatched says "未匹配任何包含正则"
+// in the language of msgs.
+func (msgs Messages) FilterReasonIncludeUnmatched() string {
+	return Catalog.Format(msgs.locale, "filterReasonIncludeUnmatched", nil)
+}
+
+// FilterErrInclude says "包含正则 {pattern} 无效: {message}"
+// in the language the app shows.
+func FilterErrInclude(pattern string, message string) string {
+	return Catalog.Say("filterErrInclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// FilterErrInclude says "包含正则 {pattern} 无效: {message}"
+// in the language of msgs.
+func (msgs Messages) FilterErrInclude(pattern string, message string) string {
+	return Catalog.Format(msgs.locale, "filterErrInclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// FilterErrExclude says "排除正则 {pattern} 无效: {message}"
+// in the language the app shows.
+func FilterErrExclude(pattern string, message string) string {
+	return Catalog.Say("filterErrExclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// FilterErrExclude says "排除正则 {pattern} 无效: {message}"
+// in the language of msgs.
+func (msgs Messages) FilterErrExclude(pattern string, message string) string {
+	return Catalog.Format(msgs.locale, "filterErrExclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// FilterErrVersion says "版本正则 {pattern} 无效: {message}"
+// in the language the app shows.
+func FilterErrVersion(pattern string, message string) string {
+	return Catalog.Say("filterErrVersion", map[string]any{"pattern": pattern, "message": message})
+}
+
+// FilterErrVersion says "版本正则 {pattern} 无效: {message}"
+// in the language of msgs.
+func (msgs Messages) FilterErrVersion(pattern string, message string) string {
+	return Catalog.Format(msgs.locale, "filterErrVersion", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrDurationType says "时长必须是字符串，例如 \"30m\": {message}"
+// in the language the app shows.
+func ConfigErrDurationType(message string) string {
+	return Catalog.Say("configErrDurationType", map[string]any{"message": message})
+}
+
+// ConfigErrDurationType says "时长必须是字符串，例如 \"30m\": {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrDurationType(message string) string {
+	return Catalog.Format(msgs.locale, "configErrDurationType", map[string]any{"message": message})
+}
+
+// ConfigErrDurationInvalid says "无效的时长 {value}: {message}"
+// in the language the app shows.
+func ConfigErrDurationInvalid(value string, message string) string {
+	return Catalog.Say("configErrDurationInvalid", map[string]any{"value": value, "message": message})
+}
+
+// ConfigErrDurationInvalid says "无效的时长 {value}: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrDurationInvalid(value string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrDurationInvalid", map[string]any{"value": value, "message": message})
+}
+
+// ConfigErrFilterInclude says "包含正则 {pattern} 无效: {message}"
+// in the language the app shows.
+func ConfigErrFilterInclude(pattern string, message string) string {
+	return Catalog.Say("configErrFilterInclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrFilterInclude says "包含正则 {pattern} 无效: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrFilterInclude(pattern string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrFilterInclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrFilterExclude says "排除正则 {pattern} 无效: {message}"
+// in the language the app shows.
+func ConfigErrFilterExclude(pattern string, message string) string {
+	return Catalog.Say("configErrFilterExclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrFilterExclude says "排除正则 {pattern} 无效: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrFilterExclude(pattern string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrFilterExclude", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrFilterVersion says "版本正则 {pattern} 无效: {message}"
+// in the language the app shows.
+func ConfigErrFilterVersion(pattern string, message string) string {
+	return Catalog.Say("configErrFilterVersion", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrFilterVersion says "版本正则 {pattern} 无效: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrFilterVersion(pattern string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrFilterVersion", map[string]any{"pattern": pattern, "message": message})
+}
+
+// ConfigErrReleaseScope says "release_scope 必须是 stable、prerelease 或 all，收到 {value}"
+// in the language the app shows.
+func ConfigErrReleaseScope(value string) string {
+	return Catalog.Say("configErrReleaseScope", map[string]any{"value": value})
+}
+
+// ConfigErrReleaseScope says "release_scope 必须是 stable、prerelease 或 all，收到 {value}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrReleaseScope(value string) string {
+	return Catalog.Format(msgs.locale, "configErrReleaseScope", map[string]any{"value": value})
+}
+
+// ConfigErrNotifyMode says "通知方式必须是 normal、sound、silent 或 off，收到 {value}"
+// in the language the app shows.
+func ConfigErrNotifyMode(value string) string {
+	return Catalog.Say("configErrNotifyMode", map[string]any{"value": value})
+}
+
+// ConfigErrNotifyMode says "通知方式必须是 normal、sound、silent 或 off，收到 {value}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrNotifyMode(value string) string {
+	return Catalog.Format(msgs.locale, "configErrNotifyMode", map[string]any{"value": value})
+}
+
+// ConfigErrLogLevel says "log.level 必须是 debug、info、warn 或 error，收到 {value}"
+// in the language the app shows.
+func ConfigErrLogLevel(value string) string {
+	return Catalog.Say("configErrLogLevel", map[string]any{"value": value})
+}
+
+// ConfigErrLogLevel says "log.level 必须是 debug、info、warn 或 error，收到 {value}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrLogLevel(value string) string {
+	return Catalog.Format(msgs.locale, "configErrLogLevel", map[string]any{"value": value})
+}
+
+// ConfigErrUpdateChannel says "update.channel 必须是 stable 或 prerelease，收到 {value}"
+// in the language the app shows.
+func ConfigErrUpdateChannel(value string) string {
+	return Catalog.Say("configErrUpdateChannel", map[string]any{"value": value})
+}
+
+// ConfigErrUpdateChannel says "update.channel 必须是 stable 或 prerelease，收到 {value}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrUpdateChannel(value string) string {
+	return Catalog.Format(msgs.locale, "configErrUpdateChannel", map[string]any{"value": value})
+}
+
+// ConfigErrProxyInvalid says "无效的代理地址 {value}: {message}"
+// in the language the app shows.
+func ConfigErrProxyInvalid(value string, message string) string {
+	return Catalog.Say("configErrProxyInvalid", map[string]any{"value": value, "message": message})
+}
+
+// ConfigErrProxyInvalid says "无效的代理地址 {value}: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrProxyInvalid(value string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrProxyInvalid", map[string]any{"value": value, "message": message})
+}
+
+// ConfigErrProxyScheme says "不支持的代理协议 {scheme}（支持 http 或 socks5h）"
+// in the language the app shows.
+func ConfigErrProxyScheme(scheme string) string {
+	return Catalog.Say("configErrProxyScheme", map[string]any{"scheme": scheme})
+}
+
+// ConfigErrProxyScheme says "不支持的代理协议 {scheme}（支持 http 或 socks5h）"
+// in the language of msgs.
+func (msgs Messages) ConfigErrProxyScheme(scheme string) string {
+	return Catalog.Format(msgs.locale, "configErrProxyScheme", map[string]any{"scheme": scheme})
+}
+
+// ConfigErrProxyHost says "代理地址 {value} 缺少主机名"
+// in the language the app shows.
+func ConfigErrProxyHost(value string) string {
+	return Catalog.Say("configErrProxyHost", map[string]any{"value": value})
+}
+
+// ConfigErrProxyHost says "代理地址 {value} 缺少主机名"
+// in the language of msgs.
+func (msgs Messages) ConfigErrProxyHost(value string) string {
+	return Catalog.Format(msgs.locale, "configErrProxyHost", map[string]any{"value": value})
+}
+
+// ConfigErrTheme says "未知的主题 {value}（可选 light、dark 或 auto）"
+// in the language the app shows.
+func ConfigErrTheme(value string) string {
+	return Catalog.Say("configErrTheme", map[string]any{"value": value})
+}
+
+// ConfigErrTheme says "未知的主题 {value}（可选 light、dark 或 auto）"
+// in the language of msgs.
+func (msgs Messages) ConfigErrTheme(value string) string {
+	return Catalog.Format(msgs.locale, "configErrTheme", map[string]any{"value": value})
+}
+
+// ConfigErrPollInterval says "poll.interval 必须大于 0"
+// in the language the app shows.
+func ConfigErrPollInterval() string {
+	return Catalog.Say("configErrPollInterval", nil)
+}
+
+// ConfigErrPollInterval says "poll.interval 必须大于 0"
+// in the language of msgs.
+func (msgs Messages) ConfigErrPollInterval() string {
+	return Catalog.Format(msgs.locale, "configErrPollInterval", nil)
+}
+
+// ConfigErrPollConcurrency says "poll.concurrency 至少为 1"
+// in the language the app shows.
+func ConfigErrPollConcurrency() string {
+	return Catalog.Say("configErrPollConcurrency", nil)
+}
+
+// ConfigErrPollConcurrency says "poll.concurrency 至少为 1"
+// in the language of msgs.
+func (msgs Messages) ConfigErrPollConcurrency() string {
+	return Catalog.Format(msgs.locale, "configErrPollConcurrency", nil)
+}
+
+// ConfigErrHistoryLimit says "poll.history_limit 必须在 {min} 到 {max} 之间"
+// in the language the app shows.
+func ConfigErrHistoryLimit(min int, max int) string {
+	return Catalog.Say("configErrHistoryLimit", map[string]any{"min": min, "max": max})
+}
+
+// ConfigErrHistoryLimit says "poll.history_limit 必须在 {min} 到 {max} 之间"
+// in the language of msgs.
+func (msgs Messages) ConfigErrHistoryLimit(min int, max int) string {
+	return Catalog.Format(msgs.locale, "configErrHistoryLimit", map[string]any{"min": min, "max": max})
+}
+
+// ConfigErrNotifyDuration says "notify.duration 必须大于 0"
+// in the language the app shows.
+func ConfigErrNotifyDuration() string {
+	return Catalog.Say("configErrNotifyDuration", nil)
+}
+
+// ConfigErrNotifyDuration says "notify.duration 必须大于 0"
+// in the language of msgs.
+func (msgs Messages) ConfigErrNotifyDuration() string {
+	return Catalog.Format(msgs.locale, "configErrNotifyDuration", nil)
+}
+
+// ConfigErrNotifyModeField says "notify.mode: {message}"
+// in the language the app shows.
+func ConfigErrNotifyModeField(message string) string {
+	return Catalog.Say("configErrNotifyModeField", map[string]any{"message": message})
+}
+
+// ConfigErrNotifyModeField says "notify.mode: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrNotifyModeField(message string) string {
+	return Catalog.Format(msgs.locale, "configErrNotifyModeField", map[string]any{"message": message})
+}
+
+// ConfigErrNotifyFullscreenMode says "notify.fullscreen_mode: {message}"
+// in the language the app shows.
+func ConfigErrNotifyFullscreenMode(message string) string {
+	return Catalog.Say("configErrNotifyFullscreenMode", map[string]any{"message": message})
+}
+
+// ConfigErrNotifyFullscreenMode says "notify.fullscreen_mode: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrNotifyFullscreenMode(message string) string {
+	return Catalog.Format(msgs.locale, "configErrNotifyFullscreenMode", map[string]any{"message": message})
+}
+
+// ConfigErrNotifyProcessMode says "notify.process_mode: {message}"
+// in the language the app shows.
+func ConfigErrNotifyProcessMode(message string) string {
+	return Catalog.Say("configErrNotifyProcessMode", map[string]any{"message": message})
+}
+
+// ConfigErrNotifyProcessMode says "notify.process_mode: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrNotifyProcessMode(message string) string {
+	return Catalog.Format(msgs.locale, "configErrNotifyProcessMode", map[string]any{"message": message})
+}
+
+// ConfigErrRepoNameRequired says "repos[{index}].name 不能为空"
+// in the language the app shows.
+func ConfigErrRepoNameRequired(index int) string {
+	return Catalog.Say("configErrRepoNameRequired", map[string]any{"index": index})
+}
+
+// ConfigErrRepoNameRequired says "repos[{index}].name 不能为空"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoNameRequired(index int) string {
+	return Catalog.Format(msgs.locale, "configErrRepoNameRequired", map[string]any{"index": index})
+}
+
+// ConfigErrRepoDuplicateName says "订阅名称 {name} 重复"
+// in the language the app shows.
+func ConfigErrRepoDuplicateName(name string) string {
+	return Catalog.Say("configErrRepoDuplicateName", map[string]any{"name": name})
+}
+
+// ConfigErrRepoDuplicateName says "订阅名称 {name} 重复"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoDuplicateName(name string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoDuplicateName", map[string]any{"name": name})
+}
+
+// ConfigErrRepoUnknownType says "订阅 {name} 的类型未知: {value}"
+// in the language the app shows.
+func ConfigErrRepoUnknownType(name string, value string) string {
+	return Catalog.Say("configErrRepoUnknownType", map[string]any{"name": name, "value": value})
+}
+
+// ConfigErrRepoUnknownType says "订阅 {name} 的类型未知: {value}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoUnknownType(name string, value string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoUnknownType", map[string]any{"name": name, "value": value})
+}
+
+// ConfigErrRepoURLRequired says "订阅 {name} 缺少地址"
+// in the language the app shows.
+func ConfigErrRepoURLRequired(name string) string {
+	return Catalog.Say("configErrRepoURLRequired", map[string]any{"name": name})
+}
+
+// ConfigErrRepoURLRequired says "订阅 {name} 缺少地址"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoURLRequired(name string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoURLRequired", map[string]any{"name": name})
+}
+
+// ConfigErrRepoReleaseScope says "订阅 {name} 的发布范围无效: {message}"
+// in the language the app shows.
+func ConfigErrRepoReleaseScope(name string, message string) string {
+	return Catalog.Say("configErrRepoReleaseScope", map[string]any{"name": name, "message": message})
+}
+
+// ConfigErrRepoReleaseScope says "订阅 {name} 的发布范围无效: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoReleaseScope(name string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoReleaseScope", map[string]any{"name": name, "message": message})
+}
+
+// ConfigErrRepoIntervalNegative says "订阅 {name} 的检查间隔不能为负数"
+// in the language the app shows.
+func ConfigErrRepoIntervalNegative(name string) string {
+	return Catalog.Say("configErrRepoIntervalNegative", map[string]any{"name": name})
+}
+
+// ConfigErrRepoIntervalNegative says "订阅 {name} 的检查间隔不能为负数"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoIntervalNegative(name string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoIntervalNegative", map[string]any{"name": name})
+}
+
+// ConfigErrRepoFilter says "订阅 {name} 的过滤规则无效: {message}"
+// in the language the app shows.
+func ConfigErrRepoFilter(name string, message string) string {
+	return Catalog.Say("configErrRepoFilter", map[string]any{"name": name, "message": message})
+}
+
+// ConfigErrRepoFilter says "订阅 {name} 的过滤规则无效: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoFilter(name string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoFilter", map[string]any{"name": name, "message": message})
+}
+
+// ConfigErrRepoNotifyMode says "订阅 {name} 的通知方式无效: {message}"
+// in the language the app shows.
+func ConfigErrRepoNotifyMode(name string, message string) string {
+	return Catalog.Say("configErrRepoNotifyMode", map[string]any{"name": name, "message": message})
+}
+
+// ConfigErrRepoNotifyMode says "订阅 {name} 的通知方式无效: {message}"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoNotifyMode(name string, message string) string {
+	return Catalog.Format(msgs.locale, "configErrRepoNotifyMode", map[string]any{"name": name, "message": message})
+}
+
+// ConfigErrRepoGroupTooLong says "订阅 {name} 的分组名称不能超过 {max} 个字符"
+// in the language the app shows.
+func ConfigErrRepoGroupTooLong(name string, max int) string {
+	return Catalog.Say("configErrRepoGroupTooLong", map[string]any{"name": name, "max": max})
+}
+
+// ConfigErrRepoGroupTooLong says "订阅 {name} 的分组名称不能超过 {max} 个字符"
+// in the language of msgs.
+func (msgs Messages) ConfigErrRepoGroupTooLong(name string, max int) string {
+	return Catalog.Format(msgs.locale, "configErrRepoGroupTooLong", map[string]any{"name": name, "max": max})
+}
+
+// AppErrNotifyDuration says "通知展示时长必须大于 0"
+// in the language the app shows.
+func AppErrNotifyDuration() string {
+	return Catalog.Say("appErrNotifyDuration", nil)
+}
+
+// AppErrNotifyDuration says "通知展示时长必须大于 0"
+// in the language of msgs.
+func (msgs Messages) AppErrNotifyDuration() string {
+	return Catalog.Format(msgs.locale, "appErrNotifyDuration", nil)
+}
+
+// AppErrNoSuchRepo says "订阅不存在: {name}"
+// in the language the app shows.
+func AppErrNoSuchRepo(name string) string {
+	return Catalog.Say("appErrNoSuchRepo", map[string]any{"name": name})
+}
+
+// AppErrNoSuchRepo says "订阅不存在: {name}"
+// in the language of msgs.
+func (msgs Messages) AppErrNoSuchRepo(name string) string {
+	return Catalog.Format(msgs.locale, "appErrNoSuchRepo", map[string]any{"name": name})
+}
+
+// AppErrRepoExists says "已存在同名订阅: {name}"
+// in the language the app shows.
+func AppErrRepoExists(name string) string {
+	return Catalog.Say("appErrRepoExists", map[string]any{"name": name})
+}
+
+// AppErrRepoExists says "已存在同名订阅: {name}"
+// in the language of msgs.
+func (msgs Messages) AppErrRepoExists(name string) string {
+	return Catalog.Format(msgs.locale, "appErrRepoExists", map[string]any{"name": name})
+}
+
+// AppErrBackupNotFeedWatch says "所选文件不是 FeedWatch 备份"
+// in the language the app shows.
+func AppErrBackupNotFeedWatch() string {
+	return Catalog.Say("appErrBackupNotFeedWatch", nil)
+}
+
+// AppErrBackupNotFeedWatch says "所选文件不是 FeedWatch 备份"
+// in the language of msgs.
+func (msgs Messages) AppErrBackupNotFeedWatch() string {
+	return Catalog.Format(msgs.locale, "appErrBackupNotFeedWatch", nil)
+}
+
+// AppErrBackupVersion says "不支持的备份版本: {version}"
+// in the language the app shows.
+func AppErrBackupVersion(version int) string {
+	return Catalog.Say("appErrBackupVersion", map[string]any{"version": version})
+}
+
+// AppErrBackupVersion says "不支持的备份版本: {version}"
+// in the language of msgs.
+func (msgs Messages) AppErrBackupVersion(version int) string {
+	return Catalog.Format(msgs.locale, "appErrBackupVersion", map[string]any{"version": version})
+}
+
+// AppErrBackupDecode says "备份文件解析失败: {message}"
+// in the language the app shows.
+func AppErrBackupDecode(message string) string {
+	return Catalog.Say("appErrBackupDecode", map[string]any{"message": message})
+}
+
+// AppErrBackupDecode says "备份文件解析失败: {message}"
+// in the language of msgs.
+func (msgs Messages) AppErrBackupDecode(message string) string {
+	return Catalog.Format(msgs.locale, "appErrBackupDecode", map[string]any{"message": message})
+}
+
+// AppErrBackupConfigDecode says "备份中的配置解析失败: {message}"
+// in the language the app shows.
+func AppErrBackupConfigDecode(message string) string {
+	return Catalog.Say("appErrBackupConfigDecode", map[string]any{"message": message})
+}
+
+// AppErrBackupConfigDecode says "备份中的配置解析失败: {message}"
+// in the language of msgs.
+func (msgs Messages) AppErrBackupConfigDecode(message string) string {
+	return Catalog.Format(msgs.locale, "appErrBackupConfigDecode", map[string]any{"message": message})
+}
+
+// AppErrBackupStateDecode says "备份中的状态解析失败: {message}"
+// in the language the app shows.
+func AppErrBackupStateDecode(message string) string {
+	return Catalog.Say("appErrBackupStateDecode", map[string]any{"message": message})
+}
+
+// AppErrBackupStateDecode says "备份中的状态解析失败: {message}"
+// in the language of msgs.
+func (msgs Messages) AppErrBackupStateDecode(message string) string {
+	return Catalog.Format(msgs.locale, "appErrBackupStateDecode", map[string]any{"message": message})
+}
+
+// AppErrLocalePackMissing says "语言文件目录未初始化"
+// in the language the app shows.
+func AppErrLocalePackMissing() string {
+	return Catalog.Say("appErrLocalePackMissing", nil)
+}
+
+// AppErrLocalePackMissing says "语言文件目录未初始化"
+// in the language of msgs.
+func (msgs Messages) AppErrLocalePackMissing() string {
+	return Catalog.Format(msgs.locale, "appErrLocalePackMissing", nil)
+}
+
+// AppErrLoadStateExport says "读取导出状态失败: {message}"
+// in the language the app shows.
+func AppErrLoadStateExport(message string) string {
+	return Catalog.Say("appErrLoadStateExport", map[string]any{"message": message})
+}
+
+// AppErrLoadStateExport says "读取导出状态失败: {message}"
+// in the language of msgs.
+func (msgs Messages) AppErrLoadStateExport(message string) string {
+	return Catalog.Format(msgs.locale, "appErrLoadStateExport", map[string]any{"message": message})
+}
+
+// AppErrEncodeBackup says "生成备份失败: {message}"
+// in the language the app shows.
+func AppErrEncodeBackup(message string) string {
+	return Catalog.Say("appErrEncodeBackup", map[string]any{"message": message})
+}
+
+// AppErrEncodeBackup says "生成备份失败: {message}"
+// in the language of msgs.
+func (msgs Messages) AppErrEncodeBackup(message string) string {
+	return Catalog.Format(msgs.locale, "appErrEncodeBackup", map[string]any{"message": message})
+}

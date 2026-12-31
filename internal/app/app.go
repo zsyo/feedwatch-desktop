@@ -28,6 +28,7 @@ import (
 	"feedwatch/internal/storage"
 	"feedwatch/internal/store"
 	"feedwatch/internal/watcher"
+	"feedwatch/locales"
 )
 
 // App owns the running watcher and the application configuration.
@@ -651,13 +652,13 @@ func (a *App) UpdateRepo(oldName string, r config.RepoConfig) error {
 	}
 	if idx < 0 {
 		a.mu.Unlock()
-		return fmt.Errorf("app: no such repo %q", oldName)
+		return errors.New(locales.AppErrNoSuchRepo(oldName))
 	}
 	if r.Name != oldName {
 		for i := range next.Repos {
 			if i != idx && next.Repos[i].Name == r.Name {
 				a.mu.Unlock()
-				return fmt.Errorf("app: repo %q already exists", r.Name)
+				return errors.New(locales.AppErrRepoExists(r.Name))
 			}
 		}
 	}
@@ -796,7 +797,7 @@ func (a *App) SetEnabled(name string, enabled bool) error {
 	}
 	if !found {
 		a.mu.Unlock()
-		return fmt.Errorf("app: no such repo %q", name)
+		return errors.New(locales.AppErrNoSuchRepo(name))
 	}
 	a.mu.Unlock()
 
@@ -857,7 +858,7 @@ func (a *App) SetGitHubToken(token string) error {
 // SetNotifyDuration implements ui.Controller.
 func (a *App) SetNotifyDuration(d time.Duration) error {
 	if d <= 0 {
-		return fmt.Errorf("app: notify duration must be positive")
+		return errors.New(locales.AppErrNotifyDuration())
 	}
 	a.mu.Lock()
 	next := a.cfg

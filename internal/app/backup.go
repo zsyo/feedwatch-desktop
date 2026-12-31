@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/store"
+	"feedwatch/locales"
 )
 
 // backupAppName and backupVersion identify the exported backup format.
@@ -47,7 +47,7 @@ func (a *App) ExportBackup() ([]byte, error) {
 	if errors.Is(err, store.ErrNotFound) {
 		state = domain.NewSeenState()
 	} else if err != nil {
-		return nil, fmt.Errorf("app: load state for export: %w", err)
+		return nil, errors.New(locales.AppErrLoadStateExport(err.Error()))
 	}
 	doc := backupDocument{
 		App:        backupAppName,
@@ -58,7 +58,7 @@ func (a *App) ExportBackup() ([]byte, error) {
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("app: encode backup: %w", err)
+		return nil, errors.New(locales.AppErrEncodeBackup(err.Error()))
 	}
 	return data, nil
 }
@@ -70,19 +70,19 @@ func (a *App) ExportBackup() ([]byte, error) {
 func (a *App) ImportBackup(data []byte) error {
 	var header backupHeader
 	if err := json.Unmarshal(data, &header); err != nil {
-		return fmt.Errorf("app: decode backup: %w", err)
+		return errors.New(locales.AppErrBackupDecode(err.Error()))
 	}
 	if header.App != backupAppName {
-		return fmt.Errorf("app: backup file is not a FeedWatch backup")
+		return errors.New(locales.AppErrBackupNotFeedWatch())
 	}
 	if header.Version != backupVersion {
-		return fmt.Errorf("app: unsupported backup version %d", header.Version)
+		return errors.New(locales.AppErrBackupVersion(header.Version))
 	}
 
 	cfg := config.Default()
 	if len(header.Config) > 0 && string(header.Config) != "null" {
 		if err := json.Unmarshal(header.Config, &cfg); err != nil {
-			return fmt.Errorf("app: decode backup config: %w", err)
+			return errors.New(locales.AppErrBackupConfigDecode(err.Error()))
 		}
 	}
 	config.ApplyDefaults(&cfg)
@@ -96,7 +96,7 @@ func (a *App) ImportBackup(data []byte) error {
 	state := domain.NewSeenState()
 	if len(header.State) > 0 && string(header.State) != "null" {
 		if err := json.Unmarshal(header.State, &state); err != nil {
-			return fmt.Errorf("app: decode backup state: %w", err)
+			return errors.New(locales.AppErrBackupStateDecode(err.Error()))
 		}
 	}
 	state = normalizeImportedState(state)
