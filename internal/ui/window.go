@@ -95,6 +95,48 @@ func intervalName(v string) string {
 	}
 }
 
+var (
+	processChipStyle = s.Of(
+		s.Gap(4), s.Align(s.Center), s.Padding(3, 6, 3, 10), s.Radius(999),
+		s.NoShrink(true),
+		s.Background(s.Palette.Selection),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+	)
+	processChipTextStyle = s.Of(
+		s.FontSize(12), s.TextColor(s.Palette.Text), s.NoWrap(true),
+	)
+	processChipIconBtnStyle = s.Of(
+		s.Width(18), s.Height(18), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+	processChipEditStyle = s.Of(
+		s.Gap(4), s.Align(s.Center), s.Padding(2, 6), s.Radius(999),
+		s.NoShrink(true),
+		s.Background(s.Palette.Surface),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Accent),
+	)
+)
+
+// processChip is one process entry with its position in the list, used as
+// the key for the reactive chip rows.
+type processChip struct {
+	index int
+	value string
+}
+
+// processChipMaxRunes caps a process chip's label. Longer values keep their
+// trailing characters, which name the executable and its extension.
+const processChipMaxRunes = 24
+
+func truncateProcessLabel(label string, maxRunes int) string {
+	runes := []rune(label)
+	if maxRunes <= 1 || len(runes) <= maxRunes {
+		return label
+	}
+	return "…" + string(runes[len(runes)-maxRunes+1:])
+}
+
 var notifyDurationOptions = []string{"3s", "5s", "10s", "15s", "30s"}
 
 var (
@@ -433,8 +475,10 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		notifySoundEnabled := ui.NewSignal(cfg.Notify.SoundEnabled)
 		notifyFullscreenMode := ui.NewSignal(notifyRestrictionValue(cfg.Notify.FullscreenMode))
 		notifyProcessMode := ui.NewSignal(notifyRestrictionValue(cfg.Notify.ProcessMode))
-		notifyProcessesDraft := ui.NewSignal(strings.Join(cfg.Notify.Processes, "\n"))
-		notifyProcessesSaved := ui.NewSignal(strings.Join(cfg.Notify.Processes, "\n"))
+		notifyProcesses := ui.NewSignalFunc(append([]string(nil), cfg.Notify.Processes...), slices.Equal[[]string])
+		processDraft := ui.NewSignal("")
+		processEditing := ui.NewSignal("")
+		processEditDraft := ui.NewSignal("")
 		logEnabled := ui.NewSignal(cfg.Log.Enabled)
 		logLevel := ui.NewSignal(cfg.Log.Level)
 		proxyDraft := ui.NewSignal(cfg.HTTP.Proxy)
@@ -1065,17 +1109,109 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			})
 		}
 
-		saveNotifyProcesses := func() {
-			list := parseRuleLines(notifyProcessesDraft.Get())
-			if err := ctrl.SetNotifyProcesses(list); err != nil {
+		indexOfProcess := func(list []string, value string) int {
+			for i, p := range list {
+				if p == value {
+					return i
+				}
+			}
+			return -1
+		}
+		indexOfProcessFold := func(list []string, value string) int {
+			for i, p := range list {
+				if strings.EqualFold(p, value) {
+					return i
+				}
+			}
+			return -1
+		}
+		applyProcesses := func(next []string) bool {
+			if err := ctrl.SetNotifyProcesses(next); err != nil {
 				ui.Current().Toast("通知进程列表保存失败: " + err.Error())
+				return false
+			}
+			notifyProcesses.Set(next)
+			return true
+		}
+		addProcess := func() {
+			entry := strings.TrimSpace(processDraft.Get())
+			if entry == "" {
 				return
 			}
-			joined := strings.Join(list, "\n")
-			notifyProcessesDraft.Set(joined)
-			notifyProcessesSaved.Set(joined)
-			ui.Current().Toast("已保存通知进程列表")
+			list := notifyProcesses.Get()
+			if indexOfProcessFold(list, entry) >= 0 {
+				processDraft.Set("")
+				ui.Current().Toast("该进程已在列表中")
+				return
+			}
+			if !applyProcesses(append(append([]string(nil), list...), entry)) {
+				return
+			}
+			processDraft.Set("")
 		}
+		startEditProcess := func(value string) {
+			processEditing.Set(value)
+			processEditDraft.Set(value)
+		}
+		cancelEditProcess := func() {
+			processEditing.Set("")
+			processEditDraft.Set("")
+		}
+		commitEditProcess := func() {
+			current := processEditing.Get()
+			if current == "" {
+				return
+			}
+			list := notifyProcesses.Get()
+			idx := indexOfProcess(list, current)
+			if idx < 0 {
+				cancelEditProcess()
+				return
+			}
+			entry := strings.TrimSpace(processEditDraft.Get())
+			if entry == "" {
+				ui.Current().Toast("请输入进程名或路径")
+				return
+			}
+			if entry == current {
+				cancelEditProcess()
+				return
+			}
+			if other := indexOfProcessFold(list, entry); other >= 0 && other != idx {
+				ui.Current().Toast("该进程已在列表中")
+				return
+			}
+			next := append([]string(nil), list...)
+			next[idx] = entry
+			if !applyProcesses(next) {
+				return
+			}
+			cancelEditProcess()
+		}
+		removeProcess := func(value string) {
+			list := notifyProcesses.Get()
+			idx := indexOfProcess(list, value)
+			if idx < 0 {
+				return
+			}
+			next := append(append([]string(nil), list[:idx]...), list[idx+1:]...)
+			if !applyProcesses(next) {
+				return
+			}
+			if processEditing.Get() == value {
+				cancelEditProcess()
+			}
+		}
+		processChips := ui.NewMemoFunc(func() []processChip {
+			list := notifyProcesses.Get()
+			out := make([]processChip, len(list))
+			for i, p := range list {
+				out[i] = processChip{index: i, value: p}
+			}
+			return out
+		}, func(a, b []processChip) bool {
+			return slices.Equal(a, b)
+		})
 
 		settingsPage := func() {
 			ui.ScrollView().Style(pageStyle).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
@@ -1162,23 +1298,60 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 								}
 							})
 						})
-						ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+						ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
 							ui.Text("进程列表").Style(s.Of(
 								s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
 							))
-							ui.Text("每行一个进程名（如 game.exe）或完整路径；不区分大小写，匹配任意一个正在运行的进程时生效。").Style(subStyle)
-							ui.TextArea(notifyProcessesDraft).
-								Placeholder("game.exe\nC:\\Program Files\\Game\\game.exe").
-								Lines(3, 6).Style(s.Width(s.Fill))
+							ui.Text("输入进程名（如 game.exe）或完整路径后按回车或点击添加；不区分大小写，匹配任意一个正在运行的进程时生效。").Style(subStyle)
 							ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
-								ui.Text(func() string {
-									count := len(parseRuleLines(notifyProcessesSaved.Get()))
-									if count == 0 {
-										return "当前状态：未配置进程"
-									}
-									return fmt.Sprintf("当前状态：%d 个进程", count)
-								}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1)))
-								ui.Button("保存进程列表").Style(primaryBtn).OnClick(saveNotifyProcesses)
+								input := ui.TextInput(processDraft).
+									Placeholder("输入进程名（如 game.exe）或完整路径").
+									OnSubmit(addProcess)
+								input.Label("添加进程")
+								input.Style(s.Grow(1))
+								ui.Button("添加").Style(primaryBtn).OnClick(addProcess)
+							})
+							ui.Show(func() bool { return len(notifyProcesses.Get()) == 0 }, func() {
+								ui.Text("尚未添加进程").Style(subStyle)
+							}, func() {
+								ui.Row().Style(s.Of(
+									s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true),
+								)).Children(func() {
+									ui.For(processChips, func(c processChip) string {
+										return fmt.Sprintf("%d:%s", c.index, c.value)
+									}, func(c processChip) {
+										p := c.value
+										ui.Show(func() bool { return processEditing.Get() == p }, func() {
+											ui.Row().Style(processChipEditStyle).Children(func() {
+												input := ui.TextInput(processEditDraft).OnSubmit(commitEditProcess)
+												input.Label("编辑进程")
+												input.Style(s.Width(200))
+												ui.Row().Style(processChipIconBtnStyle).Tooltip("保存").
+													OnClick(commitEditProcess).Children(func() {
+													ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(13, 13), s.TextColor(s.Palette.Accent))
+												})
+												ui.Row().Style(processChipIconBtnStyle).Tooltip("取消").
+													OnClick(cancelEditProcess).Children(func() {
+													ui.Icon(func() *ui.SVG { return svgWinClose }).Style(s.Size(13, 13), s.TextColor(s.Palette.TextMuted))
+												})
+											})
+										}, func() {
+											ui.Row().Style(processChipStyle).Children(func() {
+												ui.Text(truncateProcessLabel(p, processChipMaxRunes)).Style(processChipTextStyle).
+													Tooltip(p).
+													TooltipPlacement(ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 6})
+												ui.Row().Style(processChipIconBtnStyle).Tooltip("编辑").
+													OnClick(func() { startEditProcess(p) }).Children(func() {
+													ui.Icon(func() *ui.SVG { return svgEdit }).Style(s.Size(12, 12), s.TextColor(s.Palette.TextMuted))
+												})
+												ui.Row().Style(processChipIconBtnStyle).Tooltip("删除").
+													OnClick(func() { removeProcess(p) }).Children(func() {
+													ui.Icon(func() *ui.SVG { return svgTrash }).Style(s.Size(12, 12), s.TextColor(s.Palette.Danger))
+												})
+											})
+										})
+									})
+								})
 							})
 						})
 					})
