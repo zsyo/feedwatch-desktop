@@ -49,9 +49,6 @@ func New(concurrency int, spacing time.Duration) *Gate {
 // Concurrency is the maximum number of in-flight operations.
 func (g *Gate) Concurrency() int { return g.limit }
 
-// Spacing is the minimum gap between two operation starts.
-func (g *Gate) Spacing() time.Duration { return g.spacing }
-
 // Acquire reserves the next start slot, waits until it is due, then takes one
 // concurrency slot. The returned release must be called exactly once when the
 // operation finishes; calling it twice is harmless.

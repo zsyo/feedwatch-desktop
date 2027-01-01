@@ -42,8 +42,8 @@ func newFakeGate(t *testing.T, concurrency int, spacing time.Duration) (*Gate, *
 
 func TestNewClampsInvalidLimits(t *testing.T) {
 	g := New(0, -time.Second)
-	if g.Concurrency() != 1 || g.Spacing() != 0 {
-		t.Fatalf("clamp failed: concurrency=%d spacing=%v", g.Concurrency(), g.Spacing())
+	if g.Concurrency() != 1 || g.spacing != 0 {
+		t.Fatalf("clamp failed: concurrency=%d spacing=%v", g.Concurrency(), g.spacing)
 	}
 }
 

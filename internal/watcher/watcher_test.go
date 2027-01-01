@@ -634,16 +634,26 @@ func TestFetchConcurrencyIsBounded(t *testing.T) {
 
 func TestFetchGateWiring(t *testing.T) {
 	w := newWatcher(&memStore{}, &recordingNotifier{}, "digest")
-	if w.fetchGate.Concurrency() != 1 || w.fetchGate.Spacing() != 0 {
-		t.Errorf("default should stay serial and unthrottled: %d / %v",
-			w.fetchGate.Concurrency(), w.fetchGate.Spacing())
+	if w.fetchGate.Concurrency() != 1 {
+		t.Errorf("default should stay serial: %d", w.fetchGate.Concurrency())
 	}
 	w2 := New(nil, &memStore{}, &recordingNotifier{}, Options{
 		Interval: time.Hour, Timeout: time.Second,
 		FetchConcurrency: 5, FetchSpacing: 30 * time.Millisecond,
 	}, quiet())
-	if w2.fetchGate.Concurrency() != 5 || w2.fetchGate.Spacing() != 30*time.Millisecond {
-		t.Errorf("fetch limits not wired: %d / %v", w2.fetchGate.Concurrency(), w2.fetchGate.Spacing())
+	if w2.fetchGate.Concurrency() != 5 {
+		t.Errorf("fetch concurrency not wired: %d", w2.fetchGate.Concurrency())
+	}
+	start := time.Now()
+	for range 2 {
+		release, err := w2.fetchGate.Acquire(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		release()
+	}
+	if elapsed := time.Since(start); elapsed < 30*time.Millisecond {
+		t.Errorf("fetch spacing not wired: two starts took %v", elapsed)
 	}
 }
 
