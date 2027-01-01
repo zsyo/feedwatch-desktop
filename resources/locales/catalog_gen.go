@@ -2430,6 +2430,42 @@ func (msgs Messages) TrayCheckNow() string {
 	return Catalog.Format(msgs.locale, "trayCheckNow", nil)
 }
 
+// TrayNotify says "通知设置"
+// in the language the app shows.
+func TrayNotify() string {
+	return Catalog.Say("trayNotify", nil)
+}
+
+// TrayNotify says "通知设置"
+// in the language of msgs.
+func (msgs Messages) TrayNotify() string {
+	return Catalog.Format(msgs.locale, "trayNotify", nil)
+}
+
+// TrayLog says "打开实时日志"
+// in the language the app shows.
+func TrayLog() string {
+	return Catalog.Say("trayLog", nil)
+}
+
+// TrayLog says "打开实时日志"
+// in the language of msgs.
+func (msgs Messages) TrayLog() string {
+	return Catalog.Format(msgs.locale, "trayLog", nil)
+}
+
+// TraySettings says "设置"
+// in the language the app shows.
+func TraySettings() string {
+	return Catalog.Say("traySettings", nil)
+}
+
+// TraySettings says "设置"
+// in the language of msgs.
+func (msgs Messages) TraySettings() string {
+	return Catalog.Format(msgs.locale, "traySettings", nil)
+}
+
 // TrayQuit says "退出"
 // in the language the app shows.
 func TrayQuit() string {

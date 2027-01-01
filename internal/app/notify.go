@@ -144,6 +144,7 @@ func (a *App) saveNotify(update func(*config.NotifyConfig)) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	a.notifyNotifyChange()
 	return nil
 }
 

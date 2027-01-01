@@ -41,6 +41,7 @@ type App struct {
 	notifySound    *sound.Notification
 	onUpdate       func()
 	onUnreadChange func()
+	onNotifyChange func(card, sound bool)
 	log            *slog.Logger
 	logFile        *logging.Logger
 
@@ -212,6 +213,24 @@ func (a *App) OnUnreadChange(fn func()) {
 	a.mu.Lock()
 	a.onUnreadChange = fn
 	a.mu.Unlock()
+}
+
+// OnNotifyChange installs a callback that runs after the global card or sound
+// notification switches change, so Settings and the tray stay in sync.
+func (a *App) OnNotifyChange(fn func(card, sound bool)) {
+	a.mu.Lock()
+	a.onNotifyChange = fn
+	a.mu.Unlock()
+}
+
+func (a *App) notifyNotifyChange() {
+	a.mu.RLock()
+	fn := a.onNotifyChange
+	cfg := a.cfg.Notify
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(cfg.CardEnabled, cfg.SoundEnabled)
+	}
 }
 
 func (a *App) notifyUpdate() {
@@ -1045,6 +1064,7 @@ func (a *App) SetNotifySoundEnabled(enabled bool) error {
 	a.mu.Lock()
 	a.cfg = next
 	a.mu.Unlock()
+	a.notifyNotifyChange()
 	return nil
 }
 

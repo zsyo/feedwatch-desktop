@@ -49,6 +49,7 @@ type Controller interface {
 	SetNotifyDuration(time.Duration) error
 	SetNotifyCardEnabled(bool) error
 	SetNotifySoundEnabled(bool) error
+	OnNotifyChange(func(card, sound bool))
 	SetNotifyFullscreenMode(string) error
 	SetNotifyProcessMode(string) error
 	SetNotifyProcesses([]string) error
@@ -421,13 +422,15 @@ func cardTitle(icon func() *ui.SVG, label string) ui.Element {
 	})
 }
 
-// mainNav forwards a feed selection request, possibly issued before the main
-// view has mounted, to the mounted view.
+// mainNav forwards a feed selection or settings request, possibly issued
+// before the main view has mounted, to the mounted view.
 type mainNav struct {
-	mu         sync.Mutex
-	open       func(string)
-	pending    string
-	hasPending bool
+	mu              sync.Mutex
+	open            func(string)
+	openSettings    func()
+	pending         string
+	hasPending      bool
+	pendingSettings bool
 }
 
 func (n *mainNav) request(feed string) {
@@ -443,14 +446,31 @@ func (n *mainNav) request(feed string) {
 	open(feed)
 }
 
-func (n *mainNav) bind(open func(string)) {
+func (n *mainNav) requestSettings() {
+	n.mu.Lock()
+	open := n.openSettings
+	if open == nil {
+		n.pendingSettings = true
+		n.mu.Unlock()
+		return
+	}
+	n.mu.Unlock()
+	open()
+}
+
+func (n *mainNav) bind(open func(string), openSettings func()) {
 	n.mu.Lock()
 	n.open = open
+	n.openSettings = openSettings
 	pending, hasPending := n.pending, n.hasPending
-	n.pending, n.hasPending = "", false
+	pendingSettings := n.pendingSettings
+	n.pending, n.hasPending, n.pendingSettings = "", false, false
 	n.mu.Unlock()
-	if hasPending {
+	if hasPending && open != nil {
 		open(pending)
+	}
+	if pendingSettings && openSettings != nil {
+		openSettings()
 	}
 }
 
@@ -589,6 +609,12 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		notifyDuration := ui.NewSignal(cfg.Notify.Duration.String())
 		notifyCardEnabled := ui.NewSignal(cfg.Notify.CardEnabled)
 		notifySoundEnabled := ui.NewSignal(cfg.Notify.SoundEnabled)
+		ctrl.OnNotifyChange(func(card, sound bool) {
+			ctx.Post(func() {
+				notifyCardEnabled.Set(card)
+				notifySoundEnabled.Set(sound)
+			})
+		})
 		notifyFullscreenMode := ui.NewSignal(notifyRestrictionValue(cfg.Notify.FullscreenMode))
 		notifyProcessMode := ui.NewSignal(notifyRestrictionValue(cfg.Notify.ProcessMode))
 		notifyProcesses := ui.NewSignalFunc(append([]string(nil), cfg.Notify.Processes...), slices.Equal[[]string])
@@ -920,7 +946,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			selectRepo(feed)
 		}
 		if nav != nil {
-			nav.bind(openFeed)
+			nav.bind(openFeed, func() { page.Set(pageSettings) })
 		}
 		ctrl.OnUpdate(func() {
 			ctx.Post(refresh)
@@ -1874,4 +1900,12 @@ func (m *MainWindow) SelectFeed(feed string) {
 		return
 	}
 	m.nav.request(feed)
+}
+
+// ShowSettings switches the main view to "settings".
+func (m *MainWindow) ShowSettings() {
+	if m == nil || m.nav == nil {
+		return
+	}
+	m.nav.requestSettings()
 }

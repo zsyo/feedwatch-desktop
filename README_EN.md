@@ -18,7 +18,7 @@ FeedWatch Desktop is a cross-platform desktop app built with Go and the native U
 - Notification duration: applies to the bubble deck, defaults to 5 seconds, and can be set to 3/5/10/15/30 seconds in Settings.
 - Launch at login: can be enabled or disabled in Settings; when enabled, the app starts to the tray on login without showing the main window.
 - Single instance: launching the app again does not open a second process; instead it brings the running instance's main window forward.
-- Tray: closing the main window hides it to the system tray, and the tray icon shows an unread dot when there are unread releases; double-clicking the icon shows the main window, and a single or right click opens a menu (show main window, check for updates now, quit).
+- Tray: closing the main window hides it to the system tray, and the tray icon shows an unread dot when there are unread releases; double-clicking the icon shows the main window, and a single or right click opens a menu (show main window, check for updates now, a notification settings submenu with show notifications / play sound, open live log, settings, quit). The notification checkboxes reopen the tray menu in place so both switches can be adjusted in one session.
 - Global GitHub token: configures a fallback token in Settings for subscriptions without their own token; each subscription can override it with a separate token.
 - Proxy support: configure an `http://` or `socks5h://` proxy in Settings (also compatible with `https://` and `socks5://`).
 - Theme: light, dark or follow system, defaulting to light.

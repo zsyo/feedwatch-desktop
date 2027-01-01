@@ -46,21 +46,22 @@ func (t *Tray) SetUnread(unread bool) {
 	t.unread = unread
 }
 
-// SetupTray creates the system tray icon and menu. show brings the main
-// window forward, check triggers a one-off poll, quit exits the app.
-func SetupTray(log *slog.Logger, show, check func(), quit func()) *Tray {
+// TrayActions are the callbacks the tray menu invokes.
+type TrayActions struct {
+	Show         func()
+	OpenLog      func()
+	ShowSettings func()
+	Quit         func()
+}
+
+// SetupTray creates the system tray icon and menu. The menu is rebuilt on
+// every popup so its labels and check marks follow the current language and
+// notification settings.
+func SetupTray(a *App, log *slog.Logger, actions TrayActions) *Tray {
 	if log == nil {
 		log = slog.Default()
 	}
 
-	menu := func() *mygo.Menu {
-		return mygo.NewMenu([]*mygo.MenuItem{
-			{Label: locales.TrayShow(), Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
-			{Label: locales.TrayCheckNow(), Click: func(*mygo.MenuItem, *mygo.Window) { check() }},
-			mygo.Separator(),
-			{Label: locales.TrayQuit(), Click: func(*mygo.MenuItem, *mygo.Window) { quit() }},
-		})
-	}
 	tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:   "feedwatch",
 		Icon: assets.TrayIcon(),
@@ -81,12 +82,44 @@ func SetupTray(log *slog.Logger, show, check func(), quit func()) *Tray {
 	var timer *time.Timer
 	var generation uint64
 	var pending bool
+	var popMenu func()
 
-	popMenu := func() {
+	menu := func() *mygo.Menu {
+		cfg := a.Config()
+		// Native tray menus close on every choice. Checkbox items reopen the
+		// menu after toggling, keeping it at the taskbar icon so both
+		// notification switches can be adjusted in one session, as NetOwl
+		// does with its silent-mode submenu.
+		toggleCard := func(*mygo.MenuItem, *mygo.Window) {
+			if err := a.SetNotifyCardEnabled(!a.Config().Notify.CardEnabled); err != nil {
+				log.Error("toggle notify card from tray failed", "err", err)
+			}
+			popMenu()
+		}
+		toggleSound := func(*mygo.MenuItem, *mygo.Window) {
+			if err := a.SetNotifySoundEnabled(!a.Config().Notify.SoundEnabled); err != nil {
+				log.Error("toggle notify sound from tray failed", "err", err)
+			}
+			popMenu()
+		}
+		return mygo.NewMenu([]*mygo.MenuItem{
+			{Label: locales.TrayShow(), Click: func(*mygo.MenuItem, *mygo.Window) { actions.Show() }},
+			mygo.Separator(),
+			{Label: locales.TrayCheckNow(), Click: func(*mygo.MenuItem, *mygo.Window) { a.CheckNow() }},
+			{Label: locales.TrayNotify(), Submenu: []*mygo.MenuItem{
+				{ID: "notify-card", Label: locales.SettingsNotifyCardTitle(), Type: mygo.MenuItemCheckbox, Checked: cfg.Notify.CardEnabled, Click: toggleCard},
+				{ID: "notify-sound", Label: locales.SettingsNotifySoundTitle(), Type: mygo.MenuItemCheckbox, Checked: cfg.Notify.SoundEnabled, Click: toggleSound},
+			}},
+			mygo.Separator(),
+			{Label: locales.TrayLog(), Click: func(*mygo.MenuItem, *mygo.Window) { actions.OpenLog() }},
+			{Label: locales.TraySettings(), Click: func(*mygo.MenuItem, *mygo.Window) { actions.ShowSettings() }},
+			mygo.Separator(),
+			{Label: locales.TrayQuit(), Click: func(*mygo.MenuItem, *mygo.Window) { actions.Quit() }},
+		})
+	}
+	popMenu = func() {
 		// mygo's menubar-native example installs the menu only for the
 		// popup, so primary clicks keep reaching OnClick afterwards.
-		// The menu is built on every popup so its labels follow the
-		// current language.
 		tray.SetMenu(menu())
 		tray.PopUpMenu()
 		tray.SetMenu(nil)
@@ -110,7 +143,7 @@ func SetupTray(log *slog.Logger, show, check func(), quit func()) *Tray {
 		if double {
 			cancelSingleClick()
 			mu.Unlock()
-			show()
+			actions.Show()
 			return
 		}
 		cancelSingleClick()

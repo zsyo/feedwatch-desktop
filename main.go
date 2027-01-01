@@ -160,7 +160,17 @@ func main() {
 		a.SetShow(bubbles.Show)
 		a.SetNativeShow(native.Show)
 
-		tray := app.SetupTray(logf, showWindow, a.CheckNow, func() { mygo.App.Quit() })
+		openLogWindow := func() { desktopui.OpenLogWindow(a.LogFilePath()) }
+		showSettingsWindow := func() {
+			showWindow()
+			win.ShowSettings()
+		}
+		tray := app.SetupTray(a, logf, app.TrayActions{
+			Show:         showWindow,
+			OpenLog:      openLogWindow,
+			ShowSettings: showSettingsWindow,
+			Quit:         func() { mygo.App.Quit() },
+		})
 		if tray != nil {
 			tray.SetUnread(a.HasUnread())
 			a.OnUnreadChange(func() { tray.SetUnread(a.HasUnread()) })
