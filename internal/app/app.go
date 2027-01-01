@@ -583,53 +583,69 @@ type githubBatchSource interface {
 	Token() string
 }
 
-// githubPrefetchHook groups GitHub tasks by their effective token and returns
-// a per-cycle prefetch hook that fills the GraphQL batch cache. Sources
+// githubPrefetchHook builds a per-cycle hook that fills the GraphQL batch
+// cache for the GitHub tasks due in that cycle only. Fetchers are kept per
+// token for the watcher's lifetime so repeated cycles reuse them. Sources
 // without a token stay on REST; a repository missing from the batch response
 // or an errored batch entry also falls back to REST inside the source.
-func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) func(context.Context) context.Context {
+func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) func(context.Context, []watcher.FeedTask) context.Context {
 	client, err := buildHTTPClient(cfg)
 	if err != nil {
 		a.log.Error("build http client for graphql batch", "err", err)
 		return nil
 	}
-	type batchGroup struct {
-		fetcher *github.GraphQLBatchFetcher
-		repos   []string
-		seen    map[string]struct{}
-	}
-	var groups []*batchGroup
-	byToken := make(map[string]*batchGroup)
+	hasToken := false
 	for _, t := range tasks {
-		src, ok := t.Source.(githubBatchSource)
-		if !ok {
-			continue
+		if src, ok := t.Source.(githubBatchSource); ok && strings.TrimSpace(src.Token()) != "" {
+			hasToken = true
+			break
 		}
-		token := strings.TrimSpace(src.Token())
-		repo := src.RepoKey()
-		if token == "" || repo == "" {
-			continue
-		}
-		g, ok := byToken[token]
-		if !ok {
-			fetcher := github.NewGraphQLBatchFetcher(token, client, a.log)
-			if fetcher == nil {
-				continue
-			}
-			g = &batchGroup{fetcher: fetcher, seen: make(map[string]struct{})}
-			byToken[token] = g
-			groups = append(groups, g)
-		}
-		if _, dup := g.seen[repo]; dup {
-			continue
-		}
-		g.seen[repo] = struct{}{}
-		g.repos = append(g.repos, repo)
 	}
-	if len(groups) == 0 {
+	if !hasToken {
 		return nil
 	}
-	return func(ctx context.Context) context.Context {
+	fetchers := make(map[string]*github.GraphQLBatchFetcher)
+	return func(ctx context.Context, due []watcher.FeedTask) context.Context {
+		type batchGroup struct {
+			fetcher *github.GraphQLBatchFetcher
+			repos   []string
+			seen    map[string]struct{}
+		}
+		var groups []*batchGroup
+		byToken := make(map[string]*batchGroup)
+		for _, t := range due {
+			src, ok := t.Source.(githubBatchSource)
+			if !ok {
+				continue
+			}
+			token := strings.TrimSpace(src.Token())
+			repo := src.RepoKey()
+			if token == "" || repo == "" {
+				continue
+			}
+			g, ok := byToken[token]
+			if !ok {
+				fetcher := fetchers[token]
+				if fetcher == nil {
+					fetcher = github.NewGraphQLBatchFetcher(token, client, a.log)
+					if fetcher == nil {
+						continue
+					}
+					fetchers[token] = fetcher
+				}
+				g = &batchGroup{fetcher: fetcher, seen: make(map[string]struct{})}
+				byToken[token] = g
+				groups = append(groups, g)
+			}
+			if _, dup := g.seen[repo]; dup {
+				continue
+			}
+			g.seen[repo] = struct{}{}
+			g.repos = append(g.repos, repo)
+		}
+		if len(groups) == 0 {
+			return ctx
+		}
 		cache := github.NewCache()
 		for _, g := range groups {
 			for repo, res := range g.fetcher.Prefetch(ctx, g.repos) {

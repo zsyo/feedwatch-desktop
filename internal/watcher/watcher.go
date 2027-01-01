@@ -71,14 +71,15 @@ type Watcher struct {
 	now       func() time.Time // injectable for deterministic tests
 	fetchGate *pace.Gate       // shared by every feed in every cycle
 	// prefetch, when set, runs once at the start of every cycle before the
-	// parallel fetch loop. It gets the cycle context and returns a derived one
-	// (typically carrying a per-cycle batch cache). The composition root wires
-	// this so watcher stays unaware of any concrete source implementation.
-	prefetch func(context.Context) context.Context
+	// parallel fetch loop. It gets the cycle context and the tasks due in this
+	// cycle, and returns a derived context (typically carrying a per-cycle
+	// batch cache). The composition root wires this so watcher stays unaware
+	// of any concrete source implementation.
+	prefetch func(context.Context, []FeedTask) context.Context
 }
 
 // SetPrefetch installs an optional per-cycle prefetch hook.
-func (w *Watcher) SetPrefetch(f func(context.Context) context.Context) {
+func (w *Watcher) SetPrefetch(f func(context.Context, []FeedTask) context.Context) {
 	w.prefetch = f
 }
 
@@ -189,7 +190,7 @@ func (w *Watcher) runTasks(ctx context.Context, tasks []FeedTask) error {
 
 	// Prefetch runs before the fetch workers and outside any store transaction.
 	if w.prefetch != nil {
-		pollCtx = w.prefetch(pollCtx)
+		pollCtx = w.prefetch(pollCtx, tasks)
 	}
 	outs := w.fetchAll(pollCtx, tasks, state)
 	if firstRun {
