@@ -14,12 +14,12 @@ import (
 	"feedwatch/internal/filter"
 	"feedwatch/internal/source"
 	atomsource "feedwatch/internal/source/atom"
-	"feedwatch/internal/store"
-	jsonstore "feedwatch/internal/store/jsonfile"
+	"feedwatch/internal/storage"
 )
 
-// This test wires the REAL atom source, filter, JSON store and watcher over a
-// local HTTP server, so the whole pipeline is checked without external network.
+// This test wires the REAL atom source, filter, SQLite storage and watcher over
+// a local HTTP server, so the whole pipeline is checked without external
+// network.
 // Feed titles mirror the actual GitHub releases.atom output.
 const goFeed = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">
 <title>Release notes from go</title>
@@ -67,12 +67,11 @@ func TestIntegrationRealComponentsBaselineRestartAndNewRelease(t *testing.T) {
 	// starts it and sets srv.URL, so call it before building any source.
 	client := srv.Client()
 
-	st, err := jsonstore.New(store.StoreSpec{
-		Type: "jsonfile", Path: filepath.Join(t.TempDir(), "data", "state.json"),
-	}, quiet())
+	st, err := storage.OpenAt(filepath.Join(t.TempDir(), "data", "feedwatch.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = st.Close() })
 	n := &recordingNotifier{}
 
 	build := func(name, path string) FeedTask {
