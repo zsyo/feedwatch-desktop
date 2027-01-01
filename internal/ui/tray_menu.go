@@ -28,12 +28,9 @@ var (
 	)
 	trayMenuRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(trayMenuItemHeight), s.Align(s.Center),
-		s.Gap(6), s.Padding(0, 8), s.Radius(5),
+		s.Gap(6), s.Padding(0, 8, 0, 24), s.Radius(5),
 		s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-	trayMenuCheckRowStyle = s.Of(
-		trayMenuRowStyle, s.Padding(0, 8, 0, 20),
 	)
 	trayMenuTextStyle = s.Of(
 		s.FontSize(12), s.TextColor(s.Palette.Text), s.NoWrap(true),
@@ -266,7 +263,7 @@ func (m *TrayMenu) view() func() {
 		})
 	}
 	checkRow := func(sig *ui.Signal[bool], text func() string, set func(bool) error) {
-		ui.Row().Style(trayMenuCheckRowStyle).OnClick(func() {
+		ui.Row().Style(trayMenuRowStyle).OnClick(func() {
 			next := !sig.Peek()
 			sig.Set(next)
 			if set == nil {
