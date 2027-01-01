@@ -465,17 +465,19 @@ func (st *logWindowState) view(win func() *mygo.Window) func() {
 	}
 }
 
-// logRowView renders one log line with its time, level and message.
+// logRowView renders one log line with its time, level and message. All
+// three texts share one font size and line height so their first lines sit
+// on the same baseline when the message wraps.
 func logRowView(e logEntry) {
 	color := logLevelColor(e.level)
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Start))).Children(func() {
 		ui.Text(e.time).Style(s.Of(
-			s.FontSize(11), s.TextColor(s.Palette.TextMuted),
-			s.Width(58), s.NoShrink(true), s.MaxLines(1),
+			s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+			s.Width(60), s.NoShrink(true), s.NoWrap(true),
 		))
 		ui.Text(logLevelCell(e.level)).Style(s.Of(
-			s.FontSize(11), s.TextColor(color),
-			s.Width(42), s.NoShrink(true), s.MaxLines(1),
+			s.FontSize(12), s.TextColor(color),
+			s.Width(46), s.NoShrink(true), s.NoWrap(true),
 		))
 		ui.Text(e.message).Style(s.Of(
 			s.FontSize(12), s.TextColor(s.Palette.Text), s.Grow(1),
