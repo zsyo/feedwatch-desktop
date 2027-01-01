@@ -101,14 +101,16 @@ func NewTrayMenu(opts TrayMenuOptions) *TrayMenu {
 		locale:     ui.NewSignal(0),
 	}
 	m.window = mygo.NewWindow(mygo.WindowOptions{
-		Title:             "FeedWatch",
-		Width:             trayMenuWidth,
-		Height:            m.height(),
-		Hidden:            true,
-		Frameless:         true,
-		CornerRadius:      8,
-		DisableResize:     true,
-		DisableMove:       true,
+		Title:         "FeedWatch",
+		Width:         trayMenuWidth,
+		Height:        m.height(),
+		Hidden:        true,
+		Frameless:     true,
+		CornerRadius:  8,
+		DisableResize: true,
+		// DisableMove must stay false: mygo adds SWP_NOMOVE to every
+		// WM_WINDOWPOSCHANGING, which also blocks SetBounds and leaves the
+		// window at the origin. A frameless window has no title bar to drag.
 		DisableMinimize:   true,
 		DisableMaximize:   true,
 		DisableFullScreen: true,
