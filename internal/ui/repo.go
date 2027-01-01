@@ -347,7 +347,7 @@ func repoForm(
 
 	ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(360))).
 		ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 10, 0, 0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 12, 0, 0)).Children(func() {
 			ui.Form(func() {
 				ui.Field(locales.FormFieldName(), func() {
 					ui.TextInput(fName).Placeholder(locales.FormNamePlaceholder())

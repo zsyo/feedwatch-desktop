@@ -1191,7 +1191,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 						}, func() {
 							ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Grow(1))).
 								ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
-								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Padding(0, 10, 0, 0))).Children(func() {
+								ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6), s.Padding(0, 12, 0, 0))).Children(func() {
 									ui.For(visible, func(r config.RepoConfig) string { return r.Name }, func(r config.RepoConfig) {
 										repoListItem(r, selected, selectRepo, lastChecked, unreadFeeds, feedErrors)
 									})

@@ -97,7 +97,7 @@ func checkProgressDialog(
 		}, func() {
 			ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.MaxHeight(320))).
 				ScrollbarInsets(s.Pad(4, 2, 4, 0)).Children(func() {
-				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8))).Children(func() {
+				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(0, 12, 0, 0))).Children(func() {
 					ui.For(results, func(r domain.FeedCheckResult) string { return r.Feed }, func(r domain.FeedCheckResult) {
 						ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(2))).Children(func() {
 							ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
