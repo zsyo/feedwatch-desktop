@@ -1048,6 +1048,15 @@ func (a *App) SetNotifySoundEnabled(enabled bool) error {
 	return nil
 }
 
+// LogFilePath returns the path of the live log file shown by the log viewer
+// and file-manager shortcut in Settings.
+func (a *App) LogFilePath() string {
+	a.mu.RLock()
+	logger := a.logFile
+	a.mu.RUnlock()
+	return logger.LatestPath()
+}
+
 // SetLogEnabled implements ui.Controller. The switch is persisted first, then
 // applied to the live file log without touching the polling loop.
 func (a *App) SetLogEnabled(enabled bool) error {

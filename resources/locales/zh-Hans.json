@@ -112,6 +112,20 @@
   "settingsLogLevelLabel": "日志等级",
   "settingsLogLevelFailed": "日志等级设置失败: {message}",
   "settingsLogArchivesNote": "日志按启动和每天零点归档，超过 7 天的归档自动清理。",
+  "settingsLogViewTitle": "查看日志",
+  "settingsLogViewSubtitle": "在文件管理器中定位日志文件，或打开浏览窗口实时查看。",
+  "settingsLogOpenButton": "打开窗口",
+  "settingsLogLocateButton": "定位日志文件",
+  "settingsLogLocateFailed": "定位日志文件失败: {message}",
+  "logWindowTitle": "运行日志",
+  "logWindowLevelLabel": "显示级别",
+  "logWindowAutoScroll": "自动滚动",
+  "logWindowPin": "窗口置顶",
+  "logWindowFilterLabel": "过滤",
+  "logWindowFilterPlaceholder": "关键字过滤（大小写不敏感）",
+  "logWindowClear": "清空",
+  "logWindowEmpty": "暂无日志",
+  "logWindowNoMatch": "无匹配日志",
   "settingsCardProxy": "网络代理",
   "settingsProxyTitle": "代理地址",
   "settingsProxySubtitle": "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。",
@@ -472,6 +486,13 @@
     }
   },
   "@settingsLogLevelFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "@settingsLogLocateFailed": {
     "placeholders": {
       "message": {
         "type": "String"

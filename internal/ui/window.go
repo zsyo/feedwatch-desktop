@@ -42,6 +42,7 @@ type Controller interface {
 	DiscoverFeed(string) ([]domain.FeedCandidate, error)
 	ReloadLocales() ([]string, error)
 	LocalesDir() string
+	LogFilePath() string
 	GitHubToken() string
 	SetGitHubToken(string) error
 	SetNotifyChannel(string) error
@@ -1682,6 +1683,18 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 							})
 						}, func() string {
 							return locales.SettingsLogArchivesNote()
+						})
+						settingRow(locales.SettingsLogViewTitle(), locales.SettingsLogViewSubtitle(), func() {
+							ui.Row().Style(s.Of(s.Gap(8), s.Align(s.Center))).Children(func() {
+								ui.Button(locales.SettingsLogOpenButton()).Style(primaryBtn).OnClick(func() {
+									OpenLogWindow(ctrl.LogFilePath())
+								})
+								ui.Button(locales.SettingsLogLocateButton()).Style(primaryBtn).OnClick(func() {
+									if err := LocateLogFile(ctrl.LogFilePath()); err != nil {
+										ui.Current().Toast(locales.SettingsLogLocateFailed(err.Error()))
+									}
+								})
+							})
 						})
 					})
 

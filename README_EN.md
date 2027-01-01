@@ -94,7 +94,7 @@ The app does not write to `%APPDATA%`; all runtime data stays beside the executa
 - Chosen UI language: `<exe dir>/data/locale`
 - External language files: `<exe dir>/locales/<BCP 47>.json`
 
-Runtime logs use JSON Lines, one record per line with `time`, `level`, `msg` and structured fields for scripts or log systems; logging is enabled by default at `info`. On each start and at daily midnight, the current `latest.log` is renamed to `2006-01-02_15-04-05.log` and a new `latest.log` is created; archives older than 7 days are removed automatically, while `crash.log` is never removed. Logging can be disabled or set to `debug` / `info` / `warn` / `error` under Settings - Logs.
+Runtime logs use JSON Lines, one record per line with `time`, `level`, `msg` and structured fields for scripts or log systems; logging is enabled by default at `info`. On each start and at daily midnight, the current `latest.log` is renamed to `2006-01-02_15-04-05.log` and a new `latest.log` is created; archives older than 7 days are removed automatically, while `crash.log` is never removed. Logging can be disabled or set to `debug` / `info` / `warn` / `error` under Settings - Logs; the "View logs" entry in the Logs card opens a live viewer window for `latest.log` (with show level, auto scroll, keyword filter, clear and pin on top) or locates the log file directly in the file manager.
 
 Main configuration fields:
 
@@ -133,7 +133,7 @@ Notes: `zh-Hans.json` and `en.json` are built-in language templates; an external
 5. New-release notifications use the bubble deck and show for 5 seconds by default; the notification method can be switched to a system notification under Settings - Notifications. In bubble mode, hovering over the notification deck expands the cards and pauses the countdown; clicking "View" opens the main window and focuses the matching subscription, while "Close" removes only that card. Clicking a system notification also opens the main window and focuses the matching subscription. Notification rules can set the notification mode while a fullscreen window or listed processes are running.
 6. Click a release row to view the full release notes and mark it read; read releases can be marked unread again, and the release list can be switched to "Unread only" or searched by title.
 7. Export or import settings and state under Settings - Backup and migration; importing replaces the current settings and read records and restarts the app automatically.
-8. For troubleshooting, set the level to `debug` under Settings - Logs and inspect `logs/latest.log`; disable logging when it is not needed.
+8. For troubleshooting, set the level to `debug` under Settings - Logs and inspect `logs/latest.log` (use "View logs" to open the live log window or locate the file); disable logging when it is not needed.
 
 ## Development
 

@@ -63,6 +63,14 @@ func (l *Logger) Slog() *slog.Logger {
 	return l.slog
 }
 
+// LatestPath returns the full path of the live log file.
+func (l *Logger) LatestPath() string {
+	if l == nil {
+		return ""
+	}
+	return filepath.Join(l.dir, LatestFile)
+}
+
 // Reconfigure applies the persisted log switch and level at runtime.
 func (l *Logger) Reconfigure(enabled bool, level string) {
 	if l == nil {

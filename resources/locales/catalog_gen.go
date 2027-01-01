@@ -1362,6 +1362,174 @@ func (msgs Messages) SettingsLogArchivesNote() string {
 	return Catalog.Format(msgs.locale, "settingsLogArchivesNote", nil)
 }
 
+// SettingsLogViewTitle says "查看日志"
+// in the language the app shows.
+func SettingsLogViewTitle() string {
+	return Catalog.Say("settingsLogViewTitle", nil)
+}
+
+// SettingsLogViewTitle says "查看日志"
+// in the language of msgs.
+func (msgs Messages) SettingsLogViewTitle() string {
+	return Catalog.Format(msgs.locale, "settingsLogViewTitle", nil)
+}
+
+// SettingsLogViewSubtitle says "在文件管理器中定位日志文件，或打开浏览窗口实时查看。"
+// in the language the app shows.
+func SettingsLogViewSubtitle() string {
+	return Catalog.Say("settingsLogViewSubtitle", nil)
+}
+
+// SettingsLogViewSubtitle says "在文件管理器中定位日志文件，或打开浏览窗口实时查看。"
+// in the language of msgs.
+func (msgs Messages) SettingsLogViewSubtitle() string {
+	return Catalog.Format(msgs.locale, "settingsLogViewSubtitle", nil)
+}
+
+// SettingsLogOpenButton says "打开窗口"
+// in the language the app shows.
+func SettingsLogOpenButton() string {
+	return Catalog.Say("settingsLogOpenButton", nil)
+}
+
+// SettingsLogOpenButton says "打开窗口"
+// in the language of msgs.
+func (msgs Messages) SettingsLogOpenButton() string {
+	return Catalog.Format(msgs.locale, "settingsLogOpenButton", nil)
+}
+
+// SettingsLogLocateButton says "定位日志文件"
+// in the language the app shows.
+func SettingsLogLocateButton() string {
+	return Catalog.Say("settingsLogLocateButton", nil)
+}
+
+// SettingsLogLocateButton says "定位日志文件"
+// in the language of msgs.
+func (msgs Messages) SettingsLogLocateButton() string {
+	return Catalog.Format(msgs.locale, "settingsLogLocateButton", nil)
+}
+
+// SettingsLogLocateFailed says "定位日志文件失败: {message}"
+// in the language the app shows.
+func SettingsLogLocateFailed(message string) string {
+	return Catalog.Say("settingsLogLocateFailed", map[string]any{"message": message})
+}
+
+// SettingsLogLocateFailed says "定位日志文件失败: {message}"
+// in the language of msgs.
+func (msgs Messages) SettingsLogLocateFailed(message string) string {
+	return Catalog.Format(msgs.locale, "settingsLogLocateFailed", map[string]any{"message": message})
+}
+
+// LogWindowTitle says "运行日志"
+// in the language the app shows.
+func LogWindowTitle() string {
+	return Catalog.Say("logWindowTitle", nil)
+}
+
+// LogWindowTitle says "运行日志"
+// in the language of msgs.
+func (msgs Messages) LogWindowTitle() string {
+	return Catalog.Format(msgs.locale, "logWindowTitle", nil)
+}
+
+// LogWindowLevelLabel says "显示级别"
+// in the language the app shows.
+func LogWindowLevelLabel() string {
+	return Catalog.Say("logWindowLevelLabel", nil)
+}
+
+// LogWindowLevelLabel says "显示级别"
+// in the language of msgs.
+func (msgs Messages) LogWindowLevelLabel() string {
+	return Catalog.Format(msgs.locale, "logWindowLevelLabel", nil)
+}
+
+// LogWindowAutoScroll says "自动滚动"
+// in the language the app shows.
+func LogWindowAutoScroll() string {
+	return Catalog.Say("logWindowAutoScroll", nil)
+}
+
+// LogWindowAutoScroll says "自动滚动"
+// in the language of msgs.
+func (msgs Messages) LogWindowAutoScroll() string {
+	return Catalog.Format(msgs.locale, "logWindowAutoScroll", nil)
+}
+
+// LogWindowPin says "窗口置顶"
+// in the language the app shows.
+func LogWindowPin() string {
+	return Catalog.Say("logWindowPin", nil)
+}
+
+// LogWindowPin says "窗口置顶"
+// in the language of msgs.
+func (msgs Messages) LogWindowPin() string {
+	return Catalog.Format(msgs.locale, "logWindowPin", nil)
+}
+
+// LogWindowFilterLabel says "过滤"
+// in the language the app shows.
+func LogWindowFilterLabel() string {
+	return Catalog.Say("logWindowFilterLabel", nil)
+}
+
+// LogWindowFilterLabel says "过滤"
+// in the language of msgs.
+func (msgs Messages) LogWindowFilterLabel() string {
+	return Catalog.Format(msgs.locale, "logWindowFilterLabel", nil)
+}
+
+// LogWindowFilterPlaceholder says "关键字过滤（大小写不敏感）"
+// in the language the app shows.
+func LogWindowFilterPlaceholder() string {
+	return Catalog.Say("logWindowFilterPlaceholder", nil)
+}
+
+// LogWindowFilterPlaceholder says "关键字过滤（大小写不敏感）"
+// in the language of msgs.
+func (msgs Messages) LogWindowFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "logWindowFilterPlaceholder", nil)
+}
+
+// LogWindowClear says "清空"
+// in the language the app shows.
+func LogWindowClear() string {
+	return Catalog.Say("logWindowClear", nil)
+}
+
+// LogWindowClear says "清空"
+// in the language of msgs.
+func (msgs Messages) LogWindowClear() string {
+	return Catalog.Format(msgs.locale, "logWindowClear", nil)
+}
+
+// LogWindowEmpty says "暂无日志"
+// in the language the app shows.
+func LogWindowEmpty() string {
+	return Catalog.Say("logWindowEmpty", nil)
+}
+
+// LogWindowEmpty says "暂无日志"
+// in the language of msgs.
+func (msgs Messages) LogWindowEmpty() string {
+	return Catalog.Format(msgs.locale, "logWindowEmpty", nil)
+}
+
+// LogWindowNoMatch says "无匹配日志"
+// in the language the app shows.
+func LogWindowNoMatch() string {
+	return Catalog.Say("logWindowNoMatch", nil)
+}
+
+// LogWindowNoMatch says "无匹配日志"
+// in the language of msgs.
+func (msgs Messages) LogWindowNoMatch() string {
+	return Catalog.Format(msgs.locale, "logWindowNoMatch", nil)
+}
+
 // SettingsCardProxy says "网络代理"
 // in the language the app shows.
 func SettingsCardProxy() string {
