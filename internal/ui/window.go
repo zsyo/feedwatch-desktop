@@ -474,12 +474,6 @@ func (n *mainNav) bind(open func(string), openSettings func()) {
 	}
 }
 
-// NewMainView builds the main window's view. The view runs once; signals keep
-// the pages reactive afterwards.
-func NewMainView(ctrl Controller, cfg config.Config) func() {
-	return newMainView(ctrl, cfg, nil, nil)
-}
-
 func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *mygo.Window) func() {
 	return func() {
 		ctx := ui.Current()
