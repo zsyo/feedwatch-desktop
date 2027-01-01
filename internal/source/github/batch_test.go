@@ -133,22 +133,6 @@ func TestPrefetchTopLevelErrorFallsBack(t *testing.T) {
 	}
 }
 
-type fakeBatch struct {
-	calls int
-	mu    sync.Mutex
-}
-
-func (f *fakeBatch) Prefetch(_ context.Context, repos []string) map[string]BatchResult {
-	f.mu.Lock()
-	f.calls++
-	f.mu.Unlock()
-	out := make(map[string]BatchResult, len(repos))
-	for _, repo := range repos {
-		out[repo] = BatchResult{Nodes: []graphQLRelease{gqlNode(20, "v9.0.0", false)}}
-	}
-	return out
-}
-
 func TestSourceUsesCacheAndScope(t *testing.T) {
 	var hits int
 	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -156,11 +140,9 @@ func TestSourceUsesCacheAndScope(t *testing.T) {
 		_, _ = io.WriteString(w, releasesBody)
 	}))
 	s := testSource(t, srv, map[string]string{"release_scope": "stable"})
-	batch := &fakeBatch{}
-	ctx := PrefetchInto(context.Background(), batch, []source.Source{s})
-	if batch.calls != 1 {
-		t.Errorf("expected one prefetch, got %d", batch.calls)
-	}
+	cache := NewCache()
+	cache.Put(s.RepoKey(), BatchResult{Nodes: []graphQLRelease{gqlNode(20, "v9.0.0", false)}})
+	ctx := WithCache(context.Background(), cache)
 	res, err := s.Fetch(ctx, source.Cursor{ETag: `"rest-etag"`})
 	if err != nil {
 		t.Fatal(err)

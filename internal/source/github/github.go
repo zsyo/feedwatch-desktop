@@ -158,15 +158,6 @@ func (s *Source) Token() string { return s.token }
 // can apply the same filtering to GraphQL results.
 func (s *Source) Scope() ReleaseScope { return s.scope }
 
-// ContentPolicy returns the configured body policy for the batch layer.
-func (s *Source) ContentPolicy() contentPolicy { return s.policy }
-
-// Limit returns the maximum number of releases to emit (0 means no limit).
-func (s *Source) Limit() int { return s.limit }
-
-// APIPath returns the REST releases endpoint, exposed for tests.
-func (s *Source) APIPath() string { return s.url }
-
 func (s *Source) Fetch(ctx context.Context, since source.Cursor) (source.Result, error) {
 	// Optional GraphQL batch channel: when this cycle prefetched our repo, use
 	// those nodes instead of a REST request. A missing or errored entry falls

@@ -62,8 +62,3 @@ func Repo(normalized string) (owner, name string) {
 	}
 	return parts[0], parts[1]
 }
-
-// IsValidSourceType reports whether typ is a source type this package handles.
-func IsValidSourceType(typ string) bool {
-	return strings.EqualFold(strings.TrimSpace(typ), SourceType)
-}
