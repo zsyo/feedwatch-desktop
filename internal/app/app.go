@@ -546,7 +546,13 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 
 // newWatcher assembles a watcher for a config snapshot.
 func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
-	tasks := a.buildTasks(cfg)
+	return a.newWatcherFor(a.buildTasks(cfg), cfg), nil
+}
+
+// newWatcherFor assembles a watcher for the given tasks. It is shared by the
+// full watcher and single-feed manual checks so both use the same notifier,
+// options and GraphQL prefetch hook.
+func (a *App) newWatcherFor(tasks []watcher.FeedTask, cfg config.Config) *watcher.Watcher {
 	n := notifier.NewDesktop(a.notificationShow(), a.log)
 	n.SetPlay(a.playNotifySound)
 	n.SetMode(a.notifyModeForFeed)
@@ -567,7 +573,7 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 	if hook := a.githubPrefetchHook(tasks, cfg); hook != nil {
 		w.SetPrefetch(hook)
 	}
-	return w, nil
+	return w
 }
 
 // githubBatchSource is the capability a GitHub source exposes for the
@@ -688,6 +694,40 @@ func (a *App) CheckNow() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
+		if err := w.RunOnce(ctx); err != nil {
+			a.log.Error("manual check failed", "err", err)
+		}
+	}()
+}
+
+// CheckFeed implements ui.Controller: it runs a one-off cycle for a single
+// subscription and leaves the other feeds untouched.
+func (a *App) CheckFeed(name string) {
+	a.log.Info("manual check requested", "feed", name)
+	cfg := a.Config()
+	tasks := make([]watcher.FeedTask, 0, 1)
+	for _, t := range a.buildTasks(cfg) {
+		if t.Name == name {
+			tasks = append(tasks, t)
+			break
+		}
+	}
+	if len(tasks) == 0 {
+		a.log.Warn("manual check skipped: feed missing or disabled", "feed", name)
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		w := a.newWatcherFor(tasks, cfg)
+		if _, err := a.st.Load(ctx); errors.Is(err, store.ErrNotFound) {
+			// Without a stored state the first cycle is a baseline over every
+			// feed. A single-feed baseline would save a partial state and make
+			// the other feeds notify their whole history on the next poll, so
+			// fall back to the full baseline cycle here.
+			a.log.Info("manual feed check needs a full baseline; checking all feeds", "feed", name)
+			w = a.newWatcherFor(a.buildTasks(cfg), cfg)
+		}
 		if err := w.RunOnce(ctx); err != nil {
 			a.log.Error("manual check failed", "err", err)
 		}

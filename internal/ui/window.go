@@ -57,6 +57,7 @@ type Controller interface {
 	SetUpdateChannel(string) error
 	CheckUpdate(channel, currentVersion string, done func(domain.UpdateInfo, error))
 	CheckNow()
+	CheckFeed(name string)
 	CheckProgress() domain.CheckProgress
 	FeedSnapshot(name string) domain.FeedSnapshot
 	MarkReleaseRead(feed, id string) error
@@ -1344,7 +1345,11 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 									return locales.ReleasesEmptyOther()
 								}).Style(subStyle)
 								ui.Button(locales.NavCheckNow()).Style(primaryBtn).OnClick(func() {
-									ctrl.CheckNow()
+									name := currentRepo().Name
+									if name == "" {
+										return
+									}
+									ctrl.CheckFeed(name)
 									ui.Current().Toast(locales.ToastCheckStarted())
 								})
 							})
