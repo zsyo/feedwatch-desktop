@@ -18,25 +18,31 @@ func TestTrayMenuPosition(t *testing.T) {
 		{
 			name:   "opens below when there is room",
 			anchor: mygo.Rectangle{X: 500, Y: 100, Width: 32, Height: 32},
-			wantX:  500 + 16 - w/2,
+			wantX:  500 + 32 - w,
 			wantY:  100 + 32 + trayMenuGap,
 		},
 		{
 			name:   "flips above near the bottom taskbar",
 			anchor: mygo.Rectangle{X: 1850, Y: 950, Width: 24, Height: 24},
-			wantX:  1920 - w,
+			wantX:  1850 + 24 - w,
 			wantY:  950 - trayMenuGap - h,
 		},
 		{
 			name:   "cursor point near the corner",
 			anchor: mygo.Rectangle{X: 1900, Y: 1020},
-			wantX:  1920 - w,
+			wantX:  1900 - w,
 			wantY:  1020 - trayMenuGap - h,
 		},
 		{
 			name:   "taskbar icon below the work area",
 			anchor: mygo.Rectangle{X: 1800, Y: 1055, Width: 32, Height: 32},
-			wantX:  1800 + 16 - w/2,
+			wantX:  1800 + 32 - w,
+			wantY:  1040 - trayMenuGap - h,
+		},
+		{
+			name:   "icon at the right edge stays inside the work area",
+			anchor: mygo.Rectangle{X: 1900, Y: 1055, Width: 32, Height: 32},
+			wantX:  1920 - w,
 			wantY:  1040 - trayMenuGap - h,
 		},
 	}
