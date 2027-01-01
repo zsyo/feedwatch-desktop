@@ -12,11 +12,11 @@ import (
 )
 
 const (
-	trayMenuWidth           = 212
-	trayMenuItemHeight      = 32
-	trayMenuSeparatorHeight = 9
-	trayMenuEdge            = 4
-	trayMenuGap             = 8
+	trayMenuWidth           = 188
+	trayMenuItemHeight      = 26
+	trayMenuSeparatorHeight = 5
+	trayMenuEdge            = 3
+	trayMenuGap             = 6
 	trayMenuReopenGuard     = 500 * time.Millisecond
 )
 
@@ -28,27 +28,27 @@ var (
 	)
 	trayMenuRowStyle = s.Of(
 		s.Width(s.Fill), s.Height(trayMenuItemHeight), s.Align(s.Center),
-		s.Gap(8), s.Padding(0, 10), s.Radius(6),
+		s.Gap(6), s.Padding(0, 8), s.Radius(5),
 		s.Cursor(s.CursorPointer),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
 	trayMenuCheckRowStyle = s.Of(
-		trayMenuRowStyle, s.Padding(0, 10, 0, 24),
+		trayMenuRowStyle, s.Padding(0, 8, 0, 20),
 	)
 	trayMenuTextStyle = s.Of(
-		s.FontSize(13), s.TextColor(s.Palette.Text), s.NoWrap(true),
+		s.FontSize(12), s.TextColor(s.Palette.Text), s.NoWrap(true),
 	)
 	trayMenuMarkStyle = s.Of(
-		s.Width(16), s.NoShrink(true), s.FontSize(13),
+		s.Width(14), s.NoShrink(true), s.FontSize(12),
 		s.TextColor(s.Palette.Accent), s.NoWrap(true),
 	)
 	trayMenuChevronStyle = s.Of(
-		s.Width(14), s.NoShrink(true), s.FontSize(13),
+		s.Width(12), s.NoShrink(true), s.FontSize(12),
 		s.TextColor(s.Palette.TextMuted), s.NoWrap(true),
 	)
 	trayMenuSeparatorStyle = s.Of(
 		s.Width(s.Fill), s.Height(trayMenuSeparatorHeight),
-		s.Align(s.Center), s.Padding(4, 0),
+		s.Align(s.Center), s.Padding(2, 0),
 	)
 	trayMenuSeparatorLine = s.Of(
 		s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border),

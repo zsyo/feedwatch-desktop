@@ -36,7 +36,7 @@ func TestTrayMenuPosition(t *testing.T) {
 		{
 			name:   "taskbar icon below the work area",
 			anchor: mygo.Rectangle{X: 1800, Y: 1055, Width: 32, Height: 32},
-			wantX:  1920 - w,
+			wantX:  1800 + 16 - w/2,
 			wantY:  1040 - trayMenuGap - h,
 		},
 	}
