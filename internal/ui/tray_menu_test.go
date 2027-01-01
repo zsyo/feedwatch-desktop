@@ -16,14 +16,14 @@ func TestTrayMenuPosition(t *testing.T) {
 		wantY  int
 	}{
 		{
-			name:   "opens above from the icon's left edge",
-			anchor: mygo.Rectangle{X: 500, Y: 500, Width: 32, Height: 32},
+			name:   "opens above from the click point",
+			anchor: mygo.Rectangle{X: 500, Y: 500},
 			wantX:  500,
 			wantY:  500 - trayMenuGap - h,
 		},
 		{
 			name:   "clamps at the right edge of the work area",
-			anchor: mygo.Rectangle{X: 1850, Y: 950, Width: 24, Height: 24},
+			anchor: mygo.Rectangle{X: 1850, Y: 950},
 			wantX:  1920 - w,
 			wantY:  950 - trayMenuGap - h,
 		},
@@ -34,16 +34,16 @@ func TestTrayMenuPosition(t *testing.T) {
 			wantY:  1020 - trayMenuGap - h,
 		},
 		{
-			name:   "taskbar icon below the work area",
-			anchor: mygo.Rectangle{X: 1800, Y: 1055, Width: 32, Height: 32},
+			name:   "click in the taskbar below the work area",
+			anchor: mygo.Rectangle{X: 1800, Y: 1055},
 			wantX:  1920 - w,
 			wantY:  1040 - trayMenuGap - h,
 		},
 		{
 			name:   "flips below when there is no room above",
-			anchor: mygo.Rectangle{X: 500, Y: 50, Width: 32, Height: 32},
+			anchor: mygo.Rectangle{X: 500, Y: 50},
 			wantX:  500,
-			wantY:  50 + 32 + trayMenuGap,
+			wantY:  50 + trayMenuGap,
 		},
 	}
 	for _, tt := range tests {

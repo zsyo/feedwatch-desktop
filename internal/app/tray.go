@@ -85,9 +85,9 @@ func SetupTray(a *App, log *slog.Logger, actions TrayActions) *Tray {
 	var pending bool
 
 	captureAnchor := func() mygo.Rectangle {
-		if b := tray.Bounds(); b.Width > 0 && b.Height > 0 {
-			return b
-		}
+		// Anchor to the pointer: Shell_NotifyIconGetRect reports the icon's
+		// position inconsistently when it lives in the notification overflow
+		// drawer, while the pointer is exactly where the user clicked.
 		p := mygo.Screen.CursorScreenPoint()
 		return mygo.Rectangle{X: p.X, Y: p.Y}
 	}

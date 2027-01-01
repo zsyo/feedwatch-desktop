@@ -207,9 +207,10 @@ func (m *TrayMenu) layout() {
 	m.window.SetBounds(mygo.Rectangle{X: x, Y: y, Width: trayMenuWidth, Height: h})
 }
 
-// trayMenuPosition places the menu above the anchor's left edge in the work
-// area of the display nearest to it, flipping below when there is no room
-// above, as Windows opens tray menus from the icon's top right.
+// trayMenuPosition places the menu above the click point, with its bottom-left
+// corner near anchor, in the work area of the display nearest to it. It flips
+// below when there is no room above, as Windows opens tray menus from the
+// pointer's top right.
 func trayMenuPosition(anchor mygo.Rectangle, width, height int) (int, int) {
 	center := mygo.Point{
 		X: anchor.X + anchor.Width/2,
@@ -232,7 +233,7 @@ func trayMenuPositionIn(anchor, area mygo.Rectangle, width, height int) (int, in
 	if y >= area.Y {
 		return x, y
 	}
-	y = anchor.Y + anchor.Height + trayMenuGap
+	y = anchor.Y + trayMenuGap
 	if y+height > bottom {
 		y = bottom - height
 	}
