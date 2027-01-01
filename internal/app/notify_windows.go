@@ -3,6 +3,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"unsafe"
 
@@ -34,6 +36,57 @@ type monitorInfo struct {
 	rect   windows.Rect
 	_      windows.Rect // rcWork, required for the Win32 MONITORINFO layout
 	_      uint32       // dwFlags, required for the Win32 MONITORINFO layout
+}
+
+type systemProcess struct {
+	pid      uint32
+	parentID uint32
+	name     string
+}
+
+func snapshotProcesses() ([]systemProcess, string, error) {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil, "", err
+	}
+	defer windows.CloseHandle(snap)
+
+	var entry windows.ProcessEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	if err := windows.Process32First(snap, &entry); err != nil {
+		return nil, "", err
+	}
+	exe, err := os.Executable()
+	appDir := ""
+	if err == nil {
+		appDir = filepath.Dir(exe)
+	}
+	var procs []systemProcess
+	for {
+		procs = append(procs, systemProcess{
+			pid:      entry.ProcessID,
+			parentID: entry.ParentProcessID,
+			name:     windows.UTF16ToString(entry.ExeFile[:]),
+		})
+		if err := windows.Process32Next(snap, &entry); err != nil {
+			break
+		}
+	}
+	return procs, appDir, nil
+}
+
+func processImagePath(pid uint32) string {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, windows.MAX_PATH)
+	size := uint32(len(buf))
+	if err := windows.QueryFullProcessImageName(h, 0, &buf[0], &size); err != nil {
+		return ""
+	}
+	return windows.UTF16ToString(buf[:size])
 }
 
 // notifyProcessRunning reports whether any configured process name or full

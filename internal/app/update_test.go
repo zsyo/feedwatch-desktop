@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"log/slog"
-	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -98,102 +97,5 @@ func TestLogSubscriptionChange(t *testing.T) {
 	}
 	if bytes.Contains(buf.Bytes(), []byte("secret-token")) {
 		t.Error("token must not appear in the log")
-	}
-}
-
-func TestIsInstallerProcess(t *testing.T) {
-	appDir := filepath.Join(`C:\Program Files`, "FeedWatch")
-	tests := []struct {
-		name      string
-		exe       string
-		path      string
-		appDir    string
-		installer bool
-	}{
-		{
-			name:      "installer executable",
-			exe:       "feedwatch-setup-0.4.0-amd64.exe",
-			path:      filepath.Join(`C:\Users\me\Downloads`, "feedwatch-setup-0.4.0-amd64.exe"),
-			appDir:    appDir,
-			installer: true,
-		},
-		{
-			name:      "installer executable case insensitive",
-			exe:       "FEEDWATCH-SETUP-0.4.0-AMD64.EXE",
-			path:      filepath.Join(`C:\Users\me\Downloads`, "FEEDWATCH-SETUP-0.4.0-AMD64.EXE"),
-			appDir:    appDir,
-			installer: true,
-		},
-		{
-			name:      "uninstaller in app dir",
-			exe:       "Uninstall.exe",
-			path:      filepath.Join(appDir, "Uninstall.exe"),
-			appDir:    appDir,
-			installer: true,
-		},
-		{
-			name:      "uninstaller outside app dir",
-			exe:       "unins000.exe",
-			path:      filepath.Join(`C:\Other`, "unins000.exe"),
-			appDir:    appDir,
-			installer: false,
-		},
-		{
-			name:      "app executable",
-			exe:       "FeedWatch.exe",
-			path:      filepath.Join(appDir, "FeedWatch.exe"),
-			appDir:    appDir,
-			installer: false,
-		},
-		{
-			name:      "uninstaller without app dir",
-			exe:       "Uninstall.exe",
-			path:      filepath.Join(appDir, "Uninstall.exe"),
-			appDir:    "",
-			installer: false,
-		},
-		{
-			name:      "uninstaller without path",
-			exe:       "Uninstall.exe",
-			path:      "",
-			appDir:    appDir,
-			installer: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := isInstallerProcess(tt.exe, tt.path, tt.appDir); got != tt.installer {
-				t.Fatalf("isInstallerProcess(%q, %q, %q) = %v, want %v", tt.exe, tt.path, tt.appDir, got, tt.installer)
-			}
-		})
-	}
-}
-
-func TestIsInstallerCloser(t *testing.T) {
-	installers := map[uint32]bool{100: true, 200: true}
-	tests := []struct {
-		name      string
-		exe       string
-		parentPID uint32
-		closer    bool
-	}{
-		{name: "powershell spawned by installer", exe: "powershell.exe", parentPID: 100, closer: true},
-		{name: "powershell case insensitive", exe: "POWERSHELL.EXE", parentPID: 200, closer: true},
-		{name: "powershell spawned by unrelated process", exe: "powershell.exe", parentPID: 300, closer: false},
-		{name: "other process spawned by installer", exe: "cmd.exe", parentPID: 100, closer: false},
-		{name: "no installers", exe: "powershell.exe", parentPID: 100, closer: false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			pids := installers
-			if tt.name == "no installers" {
-				pids = map[uint32]bool{}
-			}
-			if got := isInstallerCloser(tt.exe, tt.parentPID, pids); got != tt.closer {
-				t.Fatalf("isInstallerCloser(%q, %d) = %v, want %v", tt.exe, tt.parentPID, got, tt.closer)
-			}
-		})
 	}
 }

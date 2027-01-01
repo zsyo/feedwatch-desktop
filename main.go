@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -106,32 +105,18 @@ func main() {
 		}
 
 		var win *desktopui.MainWindow
-		var quitOnce sync.Once
-		quitForInstaller := func(installer string) {
-			quitOnce.Do(func() {
-				logf.Info("installer closing app; quitting instead of hiding to tray", "installer_process", installer)
-				mygo.App.Quit()
-			})
-		}
-
 		showWindow = func() {
 			if win == nil || win.IsDestroyed() {
 				win = desktopui.NewMainWindow(a, a.Config())
 				win.OnClose(func(e *mygo.CloseEvent) {
-					// beta.14 reports quit-driven closes directly, so a normal
-					// close hides to the tray while an app quit can proceed.
-					installer := app.InstallerClosingProcess()
-					logf.Debug("close requested", "quitting", e.Quitting, "installer_process", installer)
+					// mygo beta.20's installer sends WM_ENDSESSION with
+					// ENDSESSION_CLOSEAPP to the app window even when all
+					// windows are hidden to the tray, with e.Quitting set and
+					// PreventDefault ignored. A normal close hides instead.
 					if e.Quitting {
 						return
 					}
 					e.PreventDefault()
-					// The first MYGO_APP_CHECK run never sends WM_CLOSE, so a
-					// close with a helper present is the confirmed second run.
-					if installer != "" {
-						quitForInstaller(installer)
-						return
-					}
 					win.Hide()
 				})
 			}
@@ -175,45 +160,6 @@ func main() {
 			tray.SetUnread(a.HasUnread())
 			a.OnUnreadChange(func() { tray.SetUnread(a.HasUnread()) })
 		}
-
-		// mygo's installer runs close-app.ps1 twice: first with MYGO_APP_CHECK=1
-		// to decide whether to ask the user, then after they confirm. Quitting
-		// during the first run would skip the confirmation dialog; its duration
-		// depends on how long Get-CimInstance takes, so do not use a timeout to
-		// guess when it ended. Wait for the helper to disappear and reappear.
-		go func() {
-			ticker := time.NewTicker(150 * time.Millisecond)
-			defer ticker.Stop()
-			const (
-				waiting = iota
-				checking
-				checkDone
-			)
-			phase := waiting
-			for range ticker.C {
-				installer := app.InstallerClosingProcess()
-				switch phase {
-				case waiting:
-					if installer != "" {
-						phase = checking
-						logf.Debug("installer check started", "installer_process", installer)
-					}
-				case checking:
-					if installer == "" {
-						phase = checkDone
-						logf.Debug("installer check finished; waiting for confirmation")
-					}
-				case checkDone:
-					if installer != "" {
-						quitForInstaller(installer)
-						return
-					}
-					if app.InstallerProcess() == "" {
-						phase = waiting
-					}
-				}
-			}
-		}()
 
 		// A launch caused by the login item starts in the tray without showing
 		// the main window; manual launches still open it.
