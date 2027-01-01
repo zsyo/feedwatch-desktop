@@ -110,15 +110,24 @@ func NewLogWindow(path string) *LogWindow {
 		stop:       make(chan struct{}),
 	}
 	lw := &LogWindow{state: st}
-	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:           locales.LogWindowTitle(),
-		Width:           780,
-		Height:          520,
-		MinWidth:        640,
-		MinHeight:       420,
-		StateKey:        "log-viewer",
-		AutoHideMenuBar: true,
-		Content:         ui.View(st.view()),
+	// The view runs once NewWindow returns; pass a getter so the custom title
+	// bar reaches the live window instead of the nil value captured here.
+	var win *mygo.Window
+	win = mygo.NewWindow(mygo.WindowOptions{
+		Title:             locales.LogWindowTitle(),
+		Width:             780,
+		Height:            520,
+		MinWidth:          640,
+		MinHeight:         420,
+		StateKey:          "log-viewer",
+		TitleBarStyle:     mygo.TitleBarHidden,
+		HideWindowButtons: true,
+		AutoHideMenuBar:   true,
+		// The same combination as the main window keeps the native UI on the
+		// DirectComposition path, which avoids NVIDIA overlay flicker and
+		// stutter on Windows 11.
+		Vibrancy: mygo.VibrancySidebar,
+		Content:  ui.View(st.view(func() *mygo.Window { return win })),
 	})
 	if err := win.SetIcon(assets.WindowIcon()); err != nil {
 		log.Println("window icon:", err)
@@ -338,12 +347,31 @@ type scrollKey struct {
 	filter string
 }
 
-// view builds the log viewer's content.
-func (st *logWindowState) view() func() {
+// view builds the log viewer's content. win returns the live window for the
+// custom title bar's controls.
+func (st *logWindowState) view(win func() *mygo.Window) func() {
 	return func() {
 		ctx := ui.Current()
+		appIcon, err := ui.DecodeBitmap(assets.WindowIcon())
+		if err != nil {
+			log.Println("app icon:", err)
+		}
 		ctx.SetThemes(appThemes())
-		ctx.Root().Style(s.Background(s.Palette.Background))
+		ctx.SetTooltipStyle(s.Of(
+			s.Background(s.Palette.Surface),
+			s.TextColor(s.Palette.Text),
+			s.BorderWidth(1),
+			s.BorderColor(s.Palette.Border),
+			s.Radius(10),
+			s.Shadow(s.BoxShadow{Y: 2, Blur: 8, Color: s.RGBA(0, 0, 0, 0.08)}),
+		))
+		vibrant := ctx.Vibrancy()
+		ctx.Root().Style(s.Dynamic(func() s.Attr {
+			if vibrant.Get() {
+				return s.Background(s.Transparent)
+			}
+			return s.Attr{}
+		}))
 		st.start(ctx)
 
 		scroll := ui.NewScrollState()
@@ -373,7 +401,7 @@ func (st *logWindowState) view() func() {
 			return key
 		}, func(key, _ scrollKey) {
 			if key.auto && key.seq > 0 {
-				scroll.ScrollTo(0, math.MaxFloat32, ui.Smooth)
+				scroll.ScrollTo(0, math.MaxFloat32)
 			}
 		})
 
@@ -386,46 +414,49 @@ func (st *logWindowState) view() func() {
 		}
 
 		labelStyle := s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoWrap(true), s.NoShrink(true))
-		ui.Column().Style(s.Of(
-			s.Width(s.Fill), s.Height(s.Fill),
-			s.Padding(12, 14), s.Gap(10),
-			s.Background(s.Palette.Background),
-		)).Children(func() {
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.NoShrink(true))).Children(func() {
-				ui.Text(locales.LogWindowLevelLabel()).Style(labelStyle)
-				ui.SelectNamed(st.level, logLevelOptions, logLevelName).Style(s.Width(110)).Label(locales.LogWindowLevelLabel())
-				ui.Checkbox(st.autoScroll, locales.LogWindowAutoScroll())
-				ui.Button(locales.LogWindowClear()).Style(primaryBtn).OnClick(func() { st.entries.Set(nil) })
-				ui.Text(locales.LogWindowFilterLabel()).Style(labelStyle)
-				ui.TextInput(st.filter).Placeholder(locales.LogWindowFilterPlaceholder()).Style(s.Grow(1))
-				ui.Show(func() bool { return st.pin.Get() }, func() {
-					ui.PrimaryButton(locales.LogWindowPin()).Style(primaryBtn).OnClick(togglePin)
-				}, func() {
-					ui.Button(locales.LogWindowPin()).Style(primaryBtn).OnClick(togglePin)
+		ui.Column().Style(rootStyle).Children(func() {
+			customTitleBar(win, func() string { return locales.LogWindowTitle() }, appIcon)
+			ui.Column().Style(s.Of(
+				s.Width(s.Fill), s.Grow(1), s.Height(s.Fill),
+				s.Padding(12, 14), s.Gap(10),
+				s.Background(s.Palette.Background),
+			)).Children(func() {
+				ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.NoShrink(true))).Children(func() {
+					ui.Text(locales.LogWindowLevelLabel()).Style(labelStyle)
+					ui.SelectNamed(st.level, logLevelOptions, logLevelName).Style(s.Width(110)).Label(locales.LogWindowLevelLabel())
+					ui.Checkbox(st.autoScroll, locales.LogWindowAutoScroll())
+					ui.Button(locales.LogWindowClear()).Style(primaryBtn).OnClick(func() { st.entries.Set(nil) })
+					ui.Text(locales.LogWindowFilterLabel()).Style(labelStyle)
+					ui.TextInput(st.filter).Placeholder(locales.LogWindowFilterPlaceholder()).Style(s.Grow(1))
+					ui.Show(func() bool { return st.pin.Get() }, func() {
+						ui.PrimaryButton(locales.LogWindowPin()).Style(primaryBtn).OnClick(togglePin)
+					}, func() {
+						ui.Button(locales.LogWindowPin()).Style(primaryBtn).OnClick(togglePin)
+					})
 				})
-			})
 
-			ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
-				ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
-					ui.Text(func() string {
-						if len(st.entries.Get()) == 0 {
-							return locales.LogWindowEmpty()
-						}
-						return locales.LogWindowNoMatch()
-					}).Style(s.Of(s.FontSize(14), s.TextColor(s.Palette.TextMuted)))
-				})
-			}, func() {
-				ui.ScrollView().Style(s.Of(
-					s.Width(s.Fill), s.Grow(1), s.Radius(10),
-					s.Background(s.Palette.Surface),
-					s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-				)).TrackScroll(scroll).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
-					ui.Column().Style(s.Of(
-						s.Width(s.Fill), s.Gap(4),
-						s.Padding(8, 12, 8, 14),
-					)).Children(func() {
-						ui.For(visible, func(e logEntry) int64 { return e.seq }, func(e logEntry) {
-							logRowView(e)
+				ui.Show(func() bool { return len(visible.Get()) == 0 }, func() {
+					ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center))).Children(func() {
+						ui.Text(func() string {
+							if len(st.entries.Get()) == 0 {
+								return locales.LogWindowEmpty()
+							}
+							return locales.LogWindowNoMatch()
+						}).Style(s.Of(s.FontSize(14), s.TextColor(s.Palette.TextMuted)))
+					})
+				}, func() {
+					ui.ScrollView().Style(s.Of(
+						s.Width(s.Fill), s.Grow(1), s.Radius(10),
+						s.Background(s.Palette.Surface),
+						s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+					)).TrackScroll(scroll).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
+						ui.Column().Style(s.Of(
+							s.Width(s.Fill), s.Gap(4),
+							s.Padding(8, 12, 8, 14),
+						)).Children(func() {
+							ui.For(visible, func(e logEntry) int64 { return e.seq }, func(e logEntry) {
+								logRowView(e)
+							})
 						})
 					})
 				})
