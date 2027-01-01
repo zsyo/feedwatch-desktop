@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -196,6 +197,40 @@ func TestFetchRetriesRateLimit(t *testing.T) {
 func TestFetchRejectsBadScope(t *testing.T) {
 	if _, err := ParseScope("nightly"); err == nil {
 		t.Fatal("invalid release_scope must fail")
+	}
+}
+
+// A repository with many build artifacts (as Caddy has) returns a response
+// well above the old 4 MiB guard. Decoding must skip the unused assets
+// metadata instead of rejecting the page.
+func TestFetchSkipsLargeAssets(t *testing.T) {
+	pad := strings.Repeat("x", 200<<10)
+	var b strings.Builder
+	b.WriteString("[")
+	const count = 25
+	for i := range count {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"id":%d,"tag_name":"v1.%d.0","body":"notes","html_url":"https://example.test/v1.%d.0","updated_at":"2026-11-01T00:00:00Z","draft":false,"prerelease":false,"assets":[{"name":"artefact-%d","url":"%s"}]}`, 100+i, i, i, i, pad)
+	}
+	b.WriteString("]")
+	if b.Len() <= 4<<20 {
+		t.Fatalf("fixture must exceed 4 MiB, got %d", b.Len())
+	}
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, b.String())
+	}))
+	s := testSource(t, srv, map[string]string{"release_scope": "stable"})
+	res, err := s.Fetch(context.Background(), source.Cursor{})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(res.Releases) != count {
+		t.Fatalf("got %d releases, want %d", len(res.Releases), count)
+	}
+	if res.Releases[0].Version != "v1.0.0" || res.Releases[0].Message != "notes" {
+		t.Errorf("unexpected first release: %+v", res.Releases[0])
 	}
 }
 

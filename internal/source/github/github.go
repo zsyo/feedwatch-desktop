@@ -3,7 +3,6 @@ package github
 import (
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -14,7 +13,7 @@ import (
 )
 
 const (
-	maxBodyBytes = 4 << 20 // 4 MiB guard against an abnormal response
+	maxBodyBytes = 16 << 20 // 16 MiB guard against an abnormal response
 	apiBase      = "https://api.github.com"
 )
 
@@ -273,14 +272,7 @@ func (s *Source) fetchOnce(ctx context.Context, since source.Cursor) (source.Res
 		return zero, false, 0, &source.HTTPStatusError{Code: resp.StatusCode}
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
-	if err != nil {
-		return zero, true, 0, fmt.Errorf("github: read body: %w", err)
-	}
-	if len(body) > maxBodyBytes {
-		return zero, false, 0, fmt.Errorf("github: body exceeds %d bytes", maxBodyBytes)
-	}
-	releases, err := parseREST(body, s.name, s.scope, s.policy, s.limit)
+	releases, err := parseREST(resp.Body, s.name, s.scope, s.policy, s.limit)
 	if err != nil {
 		return zero, false, 0, err
 	}

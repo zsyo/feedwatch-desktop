@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -218,12 +219,32 @@ func makeRelease(id, title, version, url, body, feedName string, published, upda
 	return r
 }
 
-// parseREST maps a GitHub REST releases response. The numeric release id is a
-// durable, globally unique identity, so it is preferred over the tag name
-// (which can be retagged or renamed).
-func parseREST(data []byte, feedName string, scope ReleaseScope, policy contentPolicy, limit int) ([]domain.Release, error) {
+// countingReader tracks how many bytes the decoder consumed, so an oversized
+// stream can still be reported with the familiar body-exceeds error.
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// parseREST maps a GitHub REST releases response read from r. The response is
+// decoded as a stream into restRelease, so unused per-release assets metadata
+// is skipped instead of being buffered; maxBodyBytes only guards against an
+// abnormal stream. The numeric release id is a durable, globally unique
+// identity, so it is preferred over the tag name (which can be retagged or
+// renamed).
+func parseREST(r io.Reader, feedName string, scope ReleaseScope, policy contentPolicy, limit int) ([]domain.Release, error) {
+	counter := &countingReader{r: r}
 	var rows []restRelease
-	if err := json.Unmarshal(data, &rows); err != nil {
+	if err := json.NewDecoder(io.LimitReader(counter, maxBodyBytes+1)).Decode(&rows); err != nil {
+		if counter.n > maxBodyBytes {
+			return nil, fmt.Errorf("github: body exceeds %d bytes", maxBodyBytes)
+		}
 		return nil, fmt.Errorf("github: parse releases response: %w", err)
 	}
 	out := make([]domain.Release, 0, len(rows))
