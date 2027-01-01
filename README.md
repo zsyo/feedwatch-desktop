@@ -99,7 +99,7 @@ git push origin v0.5.0
 配置中的主要字段包括：
 
 - `repos`：订阅列表、独立 Token、发布范围与过滤规则
-- `github_token`：全局 GitHub Token
+- `github_token`：全局 GitHub Token；GitHub 订阅会使用全局或订阅自己的 Token 通过 GraphQL 批量抓取，未配置 Token 的订阅继续走 REST
 - `http.proxy`：代理地址
 - `notify.channel`：通知方式（`bubble` 自绘气泡 / `native` 系统原生通知）
 - `notify.duration`：自绘气泡的展示时长

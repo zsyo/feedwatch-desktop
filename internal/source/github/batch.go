@@ -26,7 +26,7 @@ import (
 const (
 	graphQLEndpoint = "https://api.github.com/graphql"
 	batchSize       = 30 // aliases per POST; keeps payload and node count small
-	graphQLFirst    = 10 // releases fetched per repository
+	graphQLFirst    = 30 // releases fetched per repository, matching the REST page
 )
 
 // BatchResult is one repository's outcome from a prefetch. Nodes are the raw

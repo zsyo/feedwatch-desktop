@@ -99,7 +99,7 @@ Runtime logs use JSON Lines, one record per line with `time`, `level`, `msg` and
 Main configuration fields:
 
 - `repos`: subscription list, per-subscription token, release scope and filter rules
-- `github_token`: global GitHub token
+- `github_token`: global GitHub token; GitHub subscriptions with a global or per-subscription token are fetched in batches through GraphQL, and subscriptions without a token keep using REST
 - `http.proxy`: proxy address
 - `notify.channel`: notification method (`bubble` self-drawn deck / `native` system notification)
 - `notify.duration`: bubble deck display duration

@@ -150,6 +150,10 @@ func (s *Source) Type() string { return SourceType }
 // RepoKey returns the normalised "owner/repo" for batch prefetch collection.
 func (s *Source) RepoKey() string { return s.repo }
 
+// Token returns the resolved API token used by this source (the subscription
+// token, or the global fallback supplied by the composition root).
+func (s *Source) Token() string { return s.token }
+
 // Scope returns the configured release scope; used by the batch layer so it
 // can apply the same filtering to GraphQL results.
 func (s *Source) Scope() ReleaseScope { return s.scope }

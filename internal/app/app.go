@@ -550,7 +550,7 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 	n := notifier.NewDesktop(a.notificationShow(), a.log)
 	n.SetPlay(a.playNotifySound)
 	n.SetMode(a.notifyModeForFeed)
-	return watcher.New(tasks, a.st, n, watcher.Options{
+	w := watcher.New(tasks, a.st, n, watcher.Options{
 		Interval:         cfg.Poll.Interval.D(),
 		Timeout:          2 * time.Minute,
 		RunOnStart:       cfg.Poll.RunOnStart,
@@ -563,7 +563,75 @@ func (a *App) newWatcher(cfg config.Config) (*watcher.Watcher, error) {
 		OnCheckFeed:      a.checkFeed,
 		OnCheckFinish:    a.checkFinish,
 		CycleLock:        &a.pollMu,
-	}, a.log), nil
+	}, a.log)
+	if hook := a.githubPrefetchHook(tasks, cfg); hook != nil {
+		w.SetPrefetch(hook)
+	}
+	return w, nil
+}
+
+// githubBatchSource is the capability a GitHub source exposes for the
+// per-cycle GraphQL prefetch: its repo key and the token it resolved.
+type githubBatchSource interface {
+	RepoKey() string
+	Token() string
+}
+
+// githubPrefetchHook groups GitHub tasks by their effective token and returns
+// a per-cycle prefetch hook that fills the GraphQL batch cache. Sources
+// without a token stay on REST; a repository missing from the batch response
+// or an errored batch entry also falls back to REST inside the source.
+func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) func(context.Context) context.Context {
+	client, err := buildHTTPClient(cfg)
+	if err != nil {
+		a.log.Error("build http client for graphql batch", "err", err)
+		return nil
+	}
+	type batchGroup struct {
+		fetcher *github.GraphQLBatchFetcher
+		repos   []string
+		seen    map[string]struct{}
+	}
+	var groups []*batchGroup
+	byToken := make(map[string]*batchGroup)
+	for _, t := range tasks {
+		src, ok := t.Source.(githubBatchSource)
+		if !ok {
+			continue
+		}
+		token := strings.TrimSpace(src.Token())
+		repo := src.RepoKey()
+		if token == "" || repo == "" {
+			continue
+		}
+		g, ok := byToken[token]
+		if !ok {
+			fetcher := github.NewGraphQLBatchFetcher(token, client, a.log)
+			if fetcher == nil {
+				continue
+			}
+			g = &batchGroup{fetcher: fetcher, seen: make(map[string]struct{})}
+			byToken[token] = g
+			groups = append(groups, g)
+		}
+		if _, dup := g.seen[repo]; dup {
+			continue
+		}
+		g.seen[repo] = struct{}{}
+		g.repos = append(g.repos, repo)
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	return func(ctx context.Context) context.Context {
+		cache := github.NewCache()
+		for _, g := range groups {
+			for repo, res := range g.fetcher.Prefetch(ctx, g.repos) {
+				cache.Put(repo, res)
+			}
+		}
+		return github.WithCache(ctx, cache)
+	}
 }
 
 // restartWatcher stops the current loop and starts a fresh one with the
