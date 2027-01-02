@@ -17,6 +17,7 @@ import (
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"feedwatch/internal/assets"
@@ -47,6 +48,13 @@ type logEntry struct {
 	time    string
 	level   string
 	message string
+}
+
+// logRow is one visible log line and its position among the visible lines,
+// which gives it its stripe.
+type logRow struct {
+	entry logEntry
+	index int
 }
 
 // logWindowState holds the window's controls and the tailing lifecycle.
@@ -295,6 +303,82 @@ func parseLogLine(raw string, seq int64) logEntry {
 	return entry
 }
 
+// logCopyJSON renders one log line as the three-key JSON object copied when
+// the row is double-clicked. Non-JSON lines have an empty time and level.
+func logCopyJSON(e logEntry) string {
+	b, err := json.Marshal(struct {
+		Time    string `json:"time"`
+		Level   string `json:"level"`
+		Message string `json:"message"`
+	}{
+		Time:    e.time,
+		Level:   e.level,
+		Message: e.message,
+	})
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// logCopyPart is one selected text part with the row it belongs to.
+type logCopyPart struct {
+	text string
+	row  int64
+	ok   bool
+}
+
+// logCopyText builds the clipboard text of a selection over the log lines:
+// the time, level and message of one row stay on one line separated by
+// spaces, and rows are joined by newlines.
+func logCopyText(parts []ui.SelectedText, rowOf map[uint64]int64) string {
+	items := make([]logCopyPart, 0, len(parts))
+	for _, p := range parts {
+		seq, ok := rowOf[p.Element.ID()]
+		items = append(items, logCopyPart{
+			text: logSelectionSlice(p.Text, p.Start, p.End),
+			row:  seq,
+			ok:   ok,
+		})
+	}
+	return joinLogSelection(items)
+}
+
+func logSelectionSlice(text string, start, end int) string {
+	runes := []rune(text)
+	start = max(0, min(start, len(runes)))
+	end = max(0, min(end, len(runes)))
+	if start > end {
+		start, end = end, start
+	}
+	return string(runes[start:end])
+}
+
+func joinLogSelection(parts []logCopyPart) string {
+	var b strings.Builder
+	var prevRow int64
+	haveRow := false
+	for _, p := range parts {
+		if p.text == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			if p.ok && haveRow && p.row == prevRow {
+				b.WriteByte(' ')
+			} else {
+				b.WriteByte('\n')
+			}
+		}
+		b.WriteString(p.text)
+		if p.ok {
+			prevRow, haveRow = p.row, true
+		} else {
+			haveRow = false
+		}
+	}
+	return b.String()
+}
+
 // logLevelRank maps a level name to its severity for the "show level"
 // threshold. Unknown levels, including non-JSON lines, count as info.
 func logLevelRank(level string) int {
@@ -375,11 +459,11 @@ func (st *logWindowState) view(win func() *mygo.Window) func() {
 		st.start(ctx)
 
 		scroll := ui.NewScrollState()
-		visible := ui.NewMemoFunc(func() []logEntry {
+		visible := ui.NewMemoFunc(func() []logRow {
 			list := st.entries.Get()
 			threshold := logLevelRank(st.level.Get())
 			needle := strings.ToLower(strings.TrimSpace(st.filter.Get()))
-			rows := make([]logEntry, 0, len(list))
+			rows := make([]logRow, 0, len(list))
 			for _, e := range list {
 				if logLevelRank(e.level) < threshold {
 					continue
@@ -387,16 +471,16 @@ func (st *logWindowState) view(win func() *mygo.Window) func() {
 				if needle != "" && !strings.Contains(strings.ToLower(e.message), needle) {
 					continue
 				}
-				rows = append(rows, e)
+				rows = append(rows, logRow{entry: e, index: len(rows)})
 			}
 			return rows
-		}, func(a, b []logEntry) bool { return slices.Equal(a, b) })
+		}, func(a, b []logRow) bool { return slices.Equal(a, b) })
 
 		ui.Watch(func() scrollKey {
 			rows := visible.Get()
 			key := scrollKey{auto: st.autoScroll.Get(), level: st.level.Get(), filter: st.filter.Get()}
 			if len(rows) > 0 {
-				key.seq = rows[len(rows)-1].seq
+				key.seq = rows[len(rows)-1].entry.seq
 			}
 			return key
 		}, func(key, _ scrollKey) {
@@ -445,6 +529,7 @@ func (st *logWindowState) view(win func() *mygo.Window) func() {
 						}).Style(s.Of(s.FontSize(14), s.TextColor(s.Palette.TextMuted)))
 					})
 				}, func() {
+					rowOf := make(map[uint64]int64)
 					ui.ScrollView().Style(s.Of(
 						s.Width(s.Fill), s.Grow(1), s.Radius(10),
 						s.Background(s.Palette.Surface),
@@ -453,9 +538,11 @@ func (st *logWindowState) view(win func() *mygo.Window) func() {
 						ui.Column().Style(s.Of(
 							s.Width(s.Fill), s.Gap(4),
 							s.Padding(8, 12, 8, 14),
-						)).Children(func() {
-							ui.For(visible, func(e logEntry) int64 { return e.seq }, func(e logEntry) {
-								logRowView(e)
+						)).Selectable().CopyData(func(parts []ui.SelectedText) transfer.Data {
+							return transfer.TextData(logCopyText(parts, rowOf))
+						}).Children(func() {
+							ui.For(visible, func(r logRow) int64 { return r.entry.seq }, func(r logRow) {
+								logRowView(r, ctx, rowOf)
 							})
 						})
 					})
@@ -467,20 +554,42 @@ func (st *logWindowState) view(win func() *mygo.Window) func() {
 
 // logRowView renders one log line with its time, level and message. All
 // three texts share one font size and line height so their first lines sit
-// on the same baseline when the message wraps.
-func logRowView(e logEntry) {
+// on the same baseline when the message wraps. Double-clicking a row copies
+// it as JSON; rowOf records each text's row so a copied selection keeps a
+// row's parts on one line.
+func logRowView(r logRow, ctx *ui.Context, rowOf map[uint64]int64) {
+	e := r.entry
 	color := logLevelColor(e.level)
-	ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Start))).Children(func() {
-		ui.Text(e.time).Style(s.Of(
+	style := s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Start))
+	if r.index%2 == 1 {
+		style = s.Of(style, s.Radius(6), s.Background(s.LightDark(
+			s.RGBA(0, 0, 0, 0.03), s.RGBA(255, 255, 255, 0.035),
+		)))
+	}
+	ui.Row().Style(style).ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown && ev.Button == 0 && ev.Clicks == 2 {
+			ctx.WriteClipboard(logCopyJSON(e))
+		}
+	}).Children(func() {
+		timeEl := ui.Text(e.time).Style(s.Of(
 			s.FontSize(12), s.TextColor(s.Palette.TextMuted),
 			s.Width(60), s.NoShrink(true), s.NoWrap(true),
 		))
-		ui.Text(logLevelCell(e.level)).Style(s.Of(
+		levelEl := ui.Text(logLevelCell(e.level)).Style(s.Of(
 			s.FontSize(12), s.TextColor(color),
 			s.Width(46), s.NoShrink(true), s.NoWrap(true),
 		))
-		ui.Text(e.message).Style(s.Of(
+		msgEl := ui.Text(e.message).Style(s.Of(
 			s.FontSize(12), s.TextColor(s.Palette.Text), s.Grow(1),
 		))
+		ids := []uint64{timeEl.ID(), levelEl.ID(), msgEl.ID()}
+		for _, id := range ids {
+			rowOf[id] = e.seq
+		}
+		ui.OnCleanup(func() {
+			for _, id := range ids {
+				delete(rowOf, id)
+			}
+		})
 	})
 }
