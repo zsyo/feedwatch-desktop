@@ -552,7 +552,9 @@ type bubbleViewActions struct {
 // NewBubbleView builds the content of a notification deck. It shows a
 // collapsed stack of cards by default and expands into a scrollable card list
 // on hover; hovering also pauses the dismiss timer through onHover. Each card
-// has view and close actions that remove only that card from the deck.
+// has view and close actions that remove only that card from the deck, and an
+// open action that opens the release page and closes the deck when that card
+// was the last one left.
 func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 	return func() {
 		ctx := ui.Current()
@@ -561,13 +563,6 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 		ctx.Root().Style(s.Background(s.Transparent))
 		expanded := ui.NewSignal(false)
 		remaining := ui.NewSignalFunc(append([]sourceCard(nil), cards...), sameSourceCards)
-		openCard := func(c sourceCard) func() {
-			if c.url == "" || actions.onOpenURL == nil {
-				return nil
-			}
-			feed, url := c.feed, c.url
-			return func() { actions.onOpenURL(feed, url) }
-		}
 
 		removeCard := func(feed string, openMain bool) {
 			list := remaining.Peek()
@@ -586,6 +581,20 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 			}
 			if openMain && actions.onView != nil {
 				actions.onView(feed)
+			}
+		}
+		openCard := func(c sourceCard) func() {
+			if c.url == "" || actions.onOpenURL == nil {
+				return nil
+			}
+			feed, url := c.feed, c.url
+			return func() {
+				actions.onOpenURL(feed, url)
+				// Opening the last remaining card closes the deck; with more
+				// cards left it stays up so the others can still be opened.
+				if len(remaining.Peek()) <= 1 {
+					removeCard(feed, false)
+				}
 			}
 		}
 
