@@ -553,8 +553,8 @@ type bubbleViewActions struct {
 // collapsed stack of cards by default and expands into a scrollable card list
 // on hover; hovering also pauses the dismiss timer through onHover. Each card
 // has view and close actions that remove only that card from the deck, and an
-// open action that opens the release page and closes the deck when that card
-// was the last one left.
+// open action that opens the release page and closes the card when the source
+// found a single new release.
 func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 	return func() {
 		ctx := ui.Current()
@@ -588,11 +588,13 @@ func NewBubbleView(cards []sourceCard, actions bubbleViewActions) func() {
 				return nil
 			}
 			feed, url := c.feed, c.url
+			// A single new release means the source is done once opened, so
+			// its card closes; with several releases the card stays so the
+			// others can still be looked at.
+			single := len(c.versions) <= 1
 			return func() {
 				actions.onOpenURL(feed, url)
-				// Opening the last remaining card closes the deck; with more
-				// cards left it stays up so the others can still be opened.
-				if len(remaining.Peek()) <= 1 {
+				if single {
 					removeCard(feed, false)
 				}
 			}
