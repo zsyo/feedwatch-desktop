@@ -110,6 +110,34 @@
       "description": "Kubernetes 主仓库的版本标签与发布说明。",
       "homepage": "https://github.com/kubernetes/kubernetes",
       "enabled": true
+    },
+    {
+      "preset_key": "devops-dbx",
+      "version": 1,
+      "name": "DBX",
+      "sources": [
+        {
+          "type": "cnb.cool",
+          "url": "dbxio.com/dbx"
+        }
+      ],
+      "description": "DBX 数据库管理工具的版本发布。",
+      "homepage": "https://cnb.cool/dbxio.com/dbx",
+      "enabled": true
+    },
+    {
+      "preset_key": "devops-tubatool",
+      "version": 1,
+      "name": "图吧工具箱",
+      "sources": [
+        {
+          "type": "gitcode",
+          "url": "luolangaga/tubatool"
+        }
+      ],
+      "description": "图吧工具箱（TubaTool）Windows 硬件与系统工具的版本发布。",
+      "homepage": "https://gitcode.com/luolangaga/tubatool",
+      "enabled": true
     }
   ]
 }

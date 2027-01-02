@@ -74,6 +74,20 @@
       "description": "高性能协作编辑器 Zed 的发布动态。",
       "homepage": "https://github.com/zed-industries/zed",
       "enabled": true
+    },
+    {
+      "preset_key": "editor-notepad",
+      "version": 1,
+      "name": "Notepad--",
+      "sources": [
+        {
+          "type": "gitee",
+          "url": "cxasm/notepad--"
+        }
+      ],
+      "description": "跨平台文本编辑器 Notepad-- 的版本发布。",
+      "homepage": "https://gitee.com/cxasm/notepad--",
+      "enabled": true
     }
   ]
 }
