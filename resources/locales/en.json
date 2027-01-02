@@ -126,6 +126,7 @@
   "logWindowClear": "Clear",
   "logWindowEmpty": "No logs yet",
   "logWindowNoMatch": "No matching logs",
+  "logWindowCopied": "Copied log line",
   "settingsCardProxy": "Network proxy",
   "settingsProxyTitle": "Proxy address",
   "settingsProxySubtitle": "Supports http:// and socks5h:// proxies (also compatible with https:// and socks5://); leave empty for no proxy.",

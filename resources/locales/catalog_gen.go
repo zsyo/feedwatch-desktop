@@ -1530,6 +1530,18 @@ func (msgs Messages) LogWindowNoMatch() string {
 	return Catalog.Format(msgs.locale, "logWindowNoMatch", nil)
 }
 
+// LogWindowCopied says "已复制该行日志"
+// in the language the app shows.
+func LogWindowCopied() string {
+	return Catalog.Say("logWindowCopied", nil)
+}
+
+// LogWindowCopied says "已复制该行日志"
+// in the language of msgs.
+func (msgs Messages) LogWindowCopied() string {
+	return Catalog.Format(msgs.locale, "logWindowCopied", nil)
+}
+
 // SettingsCardProxy says "网络代理"
 // in the language the app shows.
 func SettingsCardProxy() string {

@@ -563,12 +563,13 @@ func logRowView(r logRow, ctx *ui.Context, rowOf map[uint64]int64) {
 	style := s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Start))
 	if r.index%2 == 1 {
 		style = s.Of(style, s.Radius(6), s.Background(s.LightDark(
-			s.RGBA(0, 0, 0, 0.03), s.RGBA(255, 255, 255, 0.035),
+			s.RGBA(0, 0, 0, 0.07), s.RGBA(255, 255, 255, 0.10),
 		)))
 	}
 	ui.Row().Style(style).ObserveInput(func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputPointerDown && ev.Button == 0 && ev.Clicks == 2 {
 			ctx.WriteClipboard(logCopyJSON(e))
+			ctx.Toast(locales.LogWindowCopied())
 		}
 	}).Children(func() {
 		timeEl := ui.Text(e.time).Style(s.Of(

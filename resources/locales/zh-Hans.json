@@ -126,6 +126,7 @@
   "logWindowClear": "清空",
   "logWindowEmpty": "暂无日志",
   "logWindowNoMatch": "无匹配日志",
+  "logWindowCopied": "已复制该行日志",
   "settingsCardProxy": "网络代理",
   "settingsProxyTitle": "代理地址",
   "settingsProxySubtitle": "支持 http:// 与 socks5h:// 代理（兼容 https://、socks5://）；留空表示不使用代理。",
