@@ -600,18 +600,22 @@ func (a *App) newWatcherFor(tasks []watcher.FeedTask, cfg config.Config) *watche
 }
 
 // githubBatchSource is the capability a GitHub source exposes for the
-// per-cycle GraphQL prefetch: its repo key and the token it resolved.
+// per-cycle GraphQL prefetch: its repo key, token, scope and limit.
 type githubBatchSource interface {
 	RepoKey() string
 	Token() string
+	Scope() github.ReleaseScope
+	Limit() int
 }
 
-// githubPrefetchHook builds a per-cycle hook that fills the GraphQL batch
-// cache for the GitHub tasks due in that cycle only. Fetchers are kept per
-// token for the watcher's lifetime so repeated cycles reuse them. Sources
-// without a token stay on REST; a repository missing from the batch response
-// or an errored batch entry also falls back to REST inside the source.
-func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) func(context.Context, []watcher.FeedTask) context.Context {
+// githubPrefetchHook builds a per-cycle hook that prefetches GitHub release
+// metadata for the tasks due in that cycle only. Fetchers are kept per token
+// for the watcher's lifetime so repeated cycles reuse them. The metadata
+// carries no release bodies, so a repo is cached as Unchanged only when every
+// subscription watching it already has all its release IDs in the seen state;
+// otherwise it stays out of the cache and each source falls through to REST
+// for the full list with bodies. Sources without a token stay on REST.
+func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) func(context.Context, []watcher.FeedTask, domain.SeenState) context.Context {
 	client, err := buildHTTPClient(cfg)
 	if err != nil {
 		a.log.Error("build http client for graphql batch", "err", err)
@@ -628,11 +632,11 @@ func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) fu
 		return nil
 	}
 	fetchers := make(map[string]*github.GraphQLBatchFetcher)
-	return func(ctx context.Context, due []watcher.FeedTask) context.Context {
+	return func(ctx context.Context, due []watcher.FeedTask, state domain.SeenState) context.Context {
 		type batchGroup struct {
 			fetcher *github.GraphQLBatchFetcher
 			repos   []string
-			seen    map[string]struct{}
+			tasks   map[string][]watcher.FeedTask // repo -> due tasks watching it
 		}
 		var groups []*batchGroup
 		byToken := make(map[string]*batchGroup)
@@ -656,15 +660,14 @@ func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) fu
 					}
 					fetchers[token] = fetcher
 				}
-				g = &batchGroup{fetcher: fetcher, seen: make(map[string]struct{})}
+				g = &batchGroup{fetcher: fetcher, tasks: make(map[string][]watcher.FeedTask)}
 				byToken[token] = g
 				groups = append(groups, g)
 			}
-			if _, dup := g.seen[repo]; dup {
-				continue
+			if _, exists := g.tasks[repo]; !exists {
+				g.repos = append(g.repos, repo)
 			}
-			g.seen[repo] = struct{}{}
-			g.repos = append(g.repos, repo)
+			g.tasks[repo] = append(g.tasks[repo], t)
 		}
 		if len(groups) == 0 {
 			return ctx
@@ -672,11 +675,39 @@ func (a *App) githubPrefetchHook(tasks []watcher.FeedTask, cfg config.Config) fu
 		cache := github.NewCache()
 		for _, g := range groups {
 			for repo, res := range g.fetcher.Prefetch(ctx, g.repos) {
-				cache.Put(repo, res)
+				if res.Err != nil {
+					continue // REST fallback inside the source
+				}
+				if allMetadataKnown(res.Nodes, g.tasks[repo], state) {
+					cache.Put(repo, github.BatchResult{Unchanged: true})
+				}
 			}
 		}
 		return github.WithCache(ctx, cache)
 	}
+}
+
+// allMetadataKnown reports whether every subscription watching the repo
+// already has every release from the metadata batch in its seen state. Any
+// missing feed state, unseen release or history that still needs its message
+// refilled returns false so the source fetches the full list over REST.
+func allMetadataKnown(nodes []github.ReleaseNode, tasks []watcher.FeedTask, state domain.SeenState) bool {
+	for _, t := range tasks {
+		src, ok := t.Source.(githubBatchSource)
+		if !ok {
+			return false
+		}
+		fs := state.Feeds[t.Name]
+		if fs == nil || len(fs.SeenIDs) == 0 || fs.NeedsMessageRefresh() {
+			return false
+		}
+		for _, id := range github.MetadataIDs(nodes, src.Scope(), src.Limit()) {
+			if _, seen := fs.SeenIDs[id]; !seen {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // restartWatcher stops the current loop and starts a fresh one with the

@@ -75,6 +75,20 @@ type FeedState struct {
 	ErrorAt   time.Time `json:"error_at,omitzero"`
 }
 
+// NeedsMessageRefresh reports whether the cached releases predate the full
+// Message field and need a fresh fetch to fill it.
+func (fs *FeedState) NeedsMessageRefresh() bool {
+	if fs == nil || len(fs.Releases) == 0 {
+		return false
+	}
+	for _, r := range fs.Releases {
+		if r.Summary != "" && r.Message == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // Feed error kinds shown as red badges in the UI.
 const (
 	FeedErrorNotFound = "not_found"

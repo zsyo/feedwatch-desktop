@@ -53,32 +53,33 @@ type restRelease struct {
 }
 
 // graphQLResponse is the envelope for a batched aliases query. Each key in
-// Repositories is an alias like "r0"; a null value means the repository does
-// not exist or the token cannot see it.
+// Data is an alias like "r0" whose value is the aliased repository object
+// itself; a null value means the repository does not exist or the token
+// cannot see it.
 type graphQLResponse struct {
-	Data map[string]struct {
-		Repository *struct {
-			Releases struct {
-				Nodes []graphQLRelease `json:"nodes"`
-			} `json:"releases"`
-		} `json:"repository"`
+	Data map[string]*struct {
+		Releases struct {
+			Nodes []ReleaseNode `json:"nodes"`
+		} `json:"releases"`
 	} `json:"data"`
 	Errors []struct {
 		Message string `json:"message"`
 	} `json:"errors"`
 }
 
-type graphQLRelease struct {
-	DatabaseID      *int64     `json:"databaseId"`
-	Name            string     `json:"name"`
-	TagName         string     `json:"tagName"`
-	Description     string     `json:"description"`
-	DescriptionHTML string     `json:"descriptionHTML"`
-	URL             string     `json:"url"`
-	PublishedAt     *time.Time `json:"publishedAt"`
-	UpdatedAt       time.Time  `json:"updatedAt"`
-	IsPrerelease    bool       `json:"isPrerelease"`
-	IsDraft         bool       `json:"isDraft"`
+// ReleaseNode is the metadata of one release returned by the GraphQL batch
+// query. The batch deliberately omits the body fields: requesting them made
+// GitHub's GraphQL gateway time out, so bodies come from REST when a release
+// is new.
+type ReleaseNode struct {
+	DatabaseID   *int64     `json:"databaseId"`
+	Name         string     `json:"name"`
+	TagName      string     `json:"tagName"`
+	URL          string     `json:"url"`
+	PublishedAt  *time.Time `json:"publishedAt"`
+	UpdatedAt    time.Time  `json:"updatedAt"`
+	IsPrerelease bool       `json:"isPrerelease"`
+	IsDraft      bool       `json:"isDraft"`
 }
 
 var (
@@ -275,9 +276,11 @@ func parseREST(r io.Reader, feedName string, scope ReleaseScope, policy contentP
 	return out, nil
 }
 
-// parseGraphQL maps one alias's nodes from a batched response.
-func parseGraphQL(nodes []graphQLRelease, feedName string, scope ReleaseScope, policy contentPolicy, limit int) []domain.Release {
-	out := make([]domain.Release, 0, len(nodes))
+// MetadataIDs returns the release IDs a metadata batch exposes for the given
+// scope and limit, matching the IDs parseREST yields. It is used to compare
+// the batch against what the watcher has already seen.
+func MetadataIDs(nodes []ReleaseNode, scope ReleaseScope, limit int) []string {
+	out := make([]string, 0, len(nodes))
 	for _, node := range nodes {
 		if node.IsDraft || !inScope(node.IsPrerelease, scope) {
 			continue
@@ -286,18 +289,7 @@ func parseGraphQL(nodes []graphQLRelease, feedName string, scope ReleaseScope, p
 		if node.DatabaseID != nil {
 			id = fmt.Sprintf("github:%d", *node.DatabaseID)
 		}
-		pub := time.Time{}
-		if node.PublishedAt != nil {
-			pub = *node.PublishedAt
-		}
-		body := node.DescriptionHTML
-		if body == "" {
-			body = node.Description
-		}
-		out = append(out, makeRelease(
-			id, node.Name, node.TagName, node.URL, body, feedName,
-			pub, node.UpdatedAt, node.IsPrerelease, policy,
-		))
+		out = append(out, id)
 		if limit > 0 && len(out) >= limit {
 			break
 		}

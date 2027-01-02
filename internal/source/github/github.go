@@ -158,16 +158,19 @@ func (s *Source) Token() string { return s.token }
 // can apply the same filtering to GraphQL results.
 func (s *Source) Scope() ReleaseScope { return s.scope }
 
+// Limit returns the configured release limit; used by the batch layer to
+// compare metadata against seen releases with the same truncation as Fetch.
+func (s *Source) Limit() int { return s.limit }
+
 func (s *Source) Fetch(ctx context.Context, since source.Cursor) (source.Result, error) {
-	// Optional GraphQL batch channel: when this cycle prefetched our repo, use
-	// those nodes instead of a REST request. A missing or errored entry falls
-	// through to REST. GraphQL has no ETag/304, so the result deliberately
-	// leaves the cursor untouched rather than clearing a valid REST validator.
+	// Optional GraphQL metadata batch: the cache only records repositories
+	// whose metadata contains nothing new, so they report NotModified without
+	// a REST request. A miss or an entry with new releases falls through to
+	// REST, which fetches release bodies and refreshes the ETag validator.
 	if cache := CacheFrom(ctx); cache != nil {
-		if res, _, ok := cache.Get(s.repo); ok {
-			releases := parseGraphQL(res.Nodes, s.name, s.scope, s.policy, s.limit)
-			s.log.Debug("github releases served from batch cache", "repo", s.repo, "releases", len(releases))
-			return source.Result{Releases: releases}, nil
+		if res, _, ok := cache.Get(s.repo); ok && res.Unchanged {
+			s.log.Debug("github releases unchanged in metadata batch", "repo", s.repo)
+			return source.Result{NotModified: true}, nil
 		}
 	}
 	var lastErr error

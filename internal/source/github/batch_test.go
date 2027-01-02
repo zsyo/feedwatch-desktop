@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -15,28 +16,28 @@ import (
 )
 
 // graphQLBody builds a GraphQL response with one alias per repo. A nil entry
-// means the repository node was null (missing or inaccessible).
-func graphQLBody(repos []string, releases map[string][]graphQLRelease) string {
+// means the repository node was null (missing or inaccessible). The aliased
+// repository object sits directly under the alias, without a "repository"
+// wrapper.
+func graphQLBody(repos []string, releases map[string][]ReleaseNode) string {
 	data := make(map[string]any)
 	for i, repo := range repos {
 		alias := aliasFor(i)
 		if nodes, ok := releases[repo]; ok {
 			data[alias] = map[string]any{
-				"repository": map[string]any{
-					"releases": map[string]any{"nodes": nodes},
-				},
+				"releases": map[string]any{"nodes": nodes},
 			}
 		} else {
-			data[alias] = map[string]any{"repository": nil}
+			data[alias] = nil
 		}
 	}
 	b, _ := json.Marshal(map[string]any{"data": data})
 	return string(b)
 }
 
-func gqlNode(id int64, tag string, prerelease bool) graphQLRelease {
-	return graphQLRelease{
-		DatabaseID: &id, Name: tag, TagName: tag, DescriptionHTML: tag + " notes",
+func gqlNode(id int64, tag string, prerelease bool) ReleaseNode {
+	return ReleaseNode{
+		DatabaseID: &id, Name: tag, TagName: tag,
 		URL:          "https://github.com/acme/app/releases/tag/" + tag,
 		IsPrerelease: prerelease,
 	}
@@ -53,6 +54,31 @@ func TestBuildQueryUsesAliasesAndBoundsFirst(t *testing.T) {
 	}
 	if strings.Contains(q, "first: 500") {
 		t.Errorf("unbounded first:\n%s", q)
+	}
+	if !strings.Contains(q, "tagName") {
+		t.Errorf("metadata fields missing:\n%s", q)
+	}
+	if strings.Contains(q, "description") {
+		t.Errorf("batch query must not request release bodies:\n%s", q)
+	}
+}
+
+func TestMetadataIDsFiltersScopeDraftsAndLimit(t *testing.T) {
+	id10, id11, id12 := int64(10), int64(11), int64(12)
+	nodes := []ReleaseNode{
+		{DatabaseID: &id10, TagName: "v1.0.0"},
+		{DatabaseID: &id11, TagName: "v1.1.0-rc1", IsPrerelease: true},
+		{DatabaseID: &id12, TagName: "v1.2.0", IsDraft: true},
+		{TagName: "v1.3.0"},
+	}
+	if got := MetadataIDs(nodes, ScopeAll, 0); !slices.Equal(got, []string{"github:10", "github:11", "github-gql:v1.3.0"}) {
+		t.Errorf("ScopeAll ids = %v", got)
+	}
+	if got := MetadataIDs(nodes, ScopeStable, 0); !slices.Equal(got, []string{"github:10", "github-gql:v1.3.0"}) {
+		t.Errorf("ScopeStable ids = %v", got)
+	}
+	if got := MetadataIDs(nodes, ScopeAll, 1); !slices.Equal(got, []string{"github:10"}) {
+		t.Errorf("limit ids = %v", got)
 	}
 }
 
@@ -80,7 +106,7 @@ func TestPrefetchMapsNodesAndPartialFailures(t *testing.T) {
 		if !strings.Contains(req.Query, "r0:") || !strings.Contains(req.Query, "r1:") {
 			t.Errorf("query missing aliases: %s", req.Query)
 		}
-		_, _ = io.WriteString(w, graphQLBody(repos, map[string][]graphQLRelease{
+		_, _ = io.WriteString(w, graphQLBody(repos, map[string][]ReleaseNode{
 			"acme/app": {gqlNode(10, "v1.0.0", false), gqlNode(11, "v1.1.0-rc1", true)},
 		}))
 	}))
@@ -108,8 +134,8 @@ func TestPrefetchBatchesLargeRepoLists(t *testing.T) {
 	b := NewGraphQLBatchFetcher("token", srv.Client(), quietLogger())
 	b.endpoint = srv.URL
 	got := b.Prefetch(context.Background(), repos)
-	if hits != 2 {
-		t.Errorf("expected 2 POSTs for 35 repos at 30/batch, got %d", hits)
+	if hits != 3 {
+		t.Errorf("expected 3 POSTs for 35 repos at 15/batch, got %d", hits)
 	}
 	if len(got) != len(repos) {
 		t.Errorf("expected a result per repo, got %d", len(got))
@@ -133,7 +159,7 @@ func TestPrefetchTopLevelErrorFallsBack(t *testing.T) {
 	}
 }
 
-func TestSourceUsesCacheAndScope(t *testing.T) {
+func TestSourceReportsNotModifiedForUnchangedMetadata(t *testing.T) {
 	var hits int
 	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits++
@@ -141,20 +167,39 @@ func TestSourceUsesCacheAndScope(t *testing.T) {
 	}))
 	s := testSource(t, srv, map[string]string{"release_scope": "stable"})
 	cache := NewCache()
-	cache.Put(s.RepoKey(), BatchResult{Nodes: []graphQLRelease{gqlNode(20, "v9.0.0", false)}})
+	cache.Put(s.RepoKey(), BatchResult{Unchanged: true})
 	ctx := WithCache(context.Background(), cache)
 	res, err := s.Fetch(ctx, source.Cursor{ETag: `"rest-etag"`})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if hits != 0 {
-		t.Errorf("cached fetch must not hit REST, got %d requests", hits)
+		t.Errorf("unchanged metadata must not hit REST, got %d requests", hits)
 	}
-	if len(res.Releases) != 1 || res.Releases[0].ID != "github:20" {
-		t.Errorf("unexpected cached releases: %+v", res.Releases)
+	if !res.NotModified || len(res.Releases) != 0 {
+		t.Errorf("unexpected result: %+v", res)
 	}
-	if res.ETag != "" || res.LastModified != "" {
-		t.Errorf("GraphQL results must not overwrite the REST cursor: %+v", res)
+}
+
+func TestSourceFetchesRESTWhenMetadataHasNewReleases(t *testing.T) {
+	var hits int
+	srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		_, _ = io.WriteString(w, releasesBody)
+	}))
+	s := testSource(t, srv, nil)
+	cache := NewCache()
+	cache.Put(s.RepoKey(), BatchResult{Nodes: []ReleaseNode{gqlNode(20, "v9.0.0", false)}})
+	ctx := WithCache(context.Background(), cache)
+	res, err := s.Fetch(ctx, source.Cursor{ETag: `"rest-etag"`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hits != 1 {
+		t.Errorf("new releases must be fetched over REST, got %d requests", hits)
+	}
+	if len(res.Releases) == 0 || res.NotModified {
+		t.Errorf("unexpected REST result: %+v", res)
 	}
 }
 
@@ -178,7 +223,7 @@ func TestSourceFallsBackToRESTOnCacheError(t *testing.T) {
 
 func TestCacheConcurrentReadSafe(t *testing.T) {
 	c := NewCache()
-	c.Put("acme/app", BatchResult{Nodes: []graphQLRelease{gqlNode(1, "v1", false)}})
+	c.Put("acme/app", BatchResult{Nodes: []ReleaseNode{gqlNode(1, "v1", false)}})
 	var wg sync.WaitGroup
 	for range 20 {
 		wg.Go(func() {

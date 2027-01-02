@@ -71,15 +71,15 @@ type Watcher struct {
 	now       func() time.Time // injectable for deterministic tests
 	fetchGate *pace.Gate       // shared by every feed in every cycle
 	// prefetch, when set, runs once at the start of every cycle before the
-	// parallel fetch loop. It gets the cycle context and the tasks due in this
-	// cycle, and returns a derived context (typically carrying a per-cycle
-	// batch cache). The composition root wires this so watcher stays unaware
-	// of any concrete source implementation.
-	prefetch func(context.Context, []FeedTask) context.Context
+	// parallel fetch loop. It gets the cycle context, the tasks due in this
+	// cycle and the stored seen state, and returns a derived context (typically
+	// carrying a per-cycle batch cache). The composition root wires this so
+	// watcher stays unaware of any concrete source implementation.
+	prefetch func(context.Context, []FeedTask, domain.SeenState) context.Context
 }
 
 // SetPrefetch installs an optional per-cycle prefetch hook.
-func (w *Watcher) SetPrefetch(f func(context.Context, []FeedTask) context.Context) {
+func (w *Watcher) SetPrefetch(f func(context.Context, []FeedTask, domain.SeenState) context.Context) {
 	w.prefetch = f
 }
 
@@ -181,7 +181,7 @@ func (w *Watcher) runTasks(ctx context.Context, tasks []FeedTask) error {
 	// Releases cached before Message existed only carry the truncated Summary.
 	// Drop validators once so the next fetch refills them with full messages.
 	for _, fs := range state.Feeds {
-		if needsMessageRefresh(fs) {
+		if fs.NeedsMessageRefresh() {
 			fs.ETag = ""
 			fs.LastModified = ""
 		}
@@ -190,7 +190,7 @@ func (w *Watcher) runTasks(ctx context.Context, tasks []FeedTask) error {
 
 	// Prefetch runs before the fetch workers and outside any store transaction.
 	if w.prefetch != nil {
-		pollCtx = w.prefetch(pollCtx, tasks)
+		pollCtx = w.prefetch(pollCtx, tasks, state)
 	}
 	outs := w.fetchAll(pollCtx, tasks, state)
 	if firstRun {
@@ -534,20 +534,6 @@ func (w *Watcher) commit(state *domain.SeenState, outs []outcome, now time.Time,
 // defaultHistoryLimit caps how many releases are kept per feed for the UI
 // when Options.HistoryLimit is not set.
 const defaultHistoryLimit = 100
-
-// needsMessageRefresh reports whether a feed's cached releases predate the
-// full Message field and need a fresh fetch to fill it.
-func needsMessageRefresh(fs *domain.FeedState) bool {
-	if fs == nil || len(fs.Releases) == 0 {
-		return false
-	}
-	for _, r := range fs.Releases {
-		if r.Summary != "" && r.Message == "" {
-			return true
-		}
-	}
-	return false
-}
 
 // droppedTitles returns up to limit titles present in all but absent from
 // kept, in feed order. It is only used for diagnostic logging.

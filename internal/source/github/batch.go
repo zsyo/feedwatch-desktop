@@ -18,25 +18,32 @@ import (
 )
 
 // This file implements the optional GraphQL batch channel. It deliberately
-// does not touch source.Source: each poll cycle prefetches every GitHub repo
-// once into a context-carried cache, and individual Source.Fetch calls read
-// from that cache (falling back to REST on a miss or an error). This keeps the
-// watcher/orchestrator diff logic completely source-agnostic.
+// does not touch source.Source: each poll cycle prefetches the release
+// metadata of every GitHub repo once into a context-carried cache. The
+// metadata carries no release bodies, because asking GraphQL for them makes
+// GitHub's gateway time out (502/504) or respond too slowly. The app compares
+// the metadata against the watcher's seen releases: repos with nothing new are
+// marked Unchanged and their sources report NotModified without a request;
+// repos with new releases are left out of the cache so Source.Fetch falls
+// through to REST for the full release list with bodies.
 
 const (
 	graphQLEndpoint = "https://api.github.com/graphql"
-	batchSize       = 30 // aliases per POST; keeps payload and node count small
+	batchSize       = 15 // aliases per POST; keeps one metadata request well inside the HTTP timeout
 	graphQLFirst    = 30 // releases fetched per repository, matching the REST page
 )
 
-// BatchResult is one repository's outcome from a prefetch. Nodes are the raw
-// GraphQL release nodes: each subscription may apply a different scope and
-// body policy, so filtering stays in the source, not here. Err is set for a
+// BatchResult is one repository's outcome from a metadata prefetch. Nodes are
+// the raw GraphQL release nodes; each subscription may apply a different scope
+// and limit, so filtering stays in the source, not here. Err is set for a
 // missing/inaccessible repository or a query error; the source then falls
-// back to REST so one bad repo cannot poison the whole batch.
+// back to REST so one bad repo cannot poison the whole batch. Unchanged is set
+// on cache entries whose releases are all already seen by the watcher, so the
+// source returns NotModified instead of fetching bodies.
 type BatchResult struct {
-	Nodes []graphQLRelease
-	Err   error
+	Nodes     []ReleaseNode
+	Err       error
+	Unchanged bool
 }
 
 // BatchFetcher prefetches a batch of repositories in one (or a few) calls.
@@ -45,9 +52,8 @@ type BatchFetcher interface {
 }
 
 // GraphQLBatchFetcher talks to GitHub's GraphQL endpoint with aliased
-// repository queries. GraphQL requires a token and has no ETag/304, so every
-// cycle is a full fetch of the most recent releases; REST stays the primary
-// path for cheap conditional polling when this channel is disabled.
+// metadata-only repository queries. GraphQL requires a token and has no
+// ETag/304, so bodies and conditional polling stay on REST.
 type GraphQLBatchFetcher struct {
 	token    string
 	client   *http.Client
@@ -150,19 +156,21 @@ func (b *GraphQLBatchFetcher) prefetchBatch(ctx context.Context, repos []string)
 	for i, repo := range repos {
 		alias := aliasFor(i)
 		entry, ok := parsed.Data[alias]
-		if !ok || entry.Repository == nil {
+		if !ok || entry == nil {
 			out[repo] = BatchResult{Err: fmt.Errorf("github graphql: repository %s not found or inaccessible", repo)}
 			continue
 		}
-		out[repo] = BatchResult{Nodes: entry.Repository.Releases.Nodes}
+		out[repo] = BatchResult{Nodes: entry.Releases.Nodes}
 	}
 	return out, nil
 }
 
 func aliasFor(i int) string { return "r" + strconv.Itoa(i) }
 
-// buildQuery emits one aliased repository connection per repo. first is
-// bounded to GitHub's 1..100 connection limit.
+// buildQuery emits one aliased metadata-only repository connection per repo.
+// first is bounded to GitHub's 1..100 connection limit. Release bodies are
+// deliberately omitted: requesting description or descriptionHTML here makes
+// GitHub's GraphQL gateway time out.
 func buildQuery(repos []string, first int) string {
 	if first < 1 {
 		first = 1
@@ -176,8 +184,7 @@ func buildQuery(repos []string, first int) string {
 		owner, name := Repo(repo)
 		fmt.Fprintf(&b, "  %s: repository(owner: %q, name: %q) {\n", aliasFor(i), owner, name)
 		fmt.Fprintf(&b, "    releases(first: %d) {\n      nodes {\n", first)
-		b.WriteString("        databaseId name tagName description descriptionHTML url\n")
-		b.WriteString("        isPrerelease isDraft publishedAt updatedAt\n")
+		b.WriteString("        databaseId name tagName url isPrerelease isDraft publishedAt updatedAt\n")
 		b.WriteString("      }\n    }\n  }\n")
 	}
 	b.WriteString("}")
