@@ -331,7 +331,6 @@
   "catalogOpenHomepage": "打开项目主页",
   "catalogSubscribedBadge": "已订阅",
   "catalogSubscribeButton": "订阅",
-  "catalogSubscribeSource": "订阅 {type}",
   "titleMinimize": "最小化",
   "titleMaximizeRestore": "最大化或还原",
   "notifyTitleNew": "发现新版本",
@@ -853,13 +852,6 @@
   "@catalogSubscribed": {
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "@catalogSubscribeSource": {
-    "placeholders": {
-      "type": {
         "type": "String"
       }
     }

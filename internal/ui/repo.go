@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"feedwatch/internal/catalog"
 	"feedwatch/internal/config"
 	"feedwatch/internal/domain"
 	"feedwatch/internal/filter"
@@ -334,15 +335,22 @@ func candidateLabel(c domain.FeedCandidate) string {
 }
 
 // repoForm renders the add/edit subscription form, shown inside a dialog.
+// When catalogPreset is non-nil the form edits a catalog subscription: the
+// source type is limited to the preset's options and the address stays in
+// sync with the chosen type as a read-only field without discovery controls.
 func repoForm(
 	formOpen *ui.Signal[bool],
 	formEdit strSignal,
+	catalogPreset *ui.Signal[*catalog.Preset],
 	fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, fGroup strSignal,
 	formErr *ui.Memo[string],
 	groups *ui.Memo[[]string],
 	discover discoverFormState,
 	saveForm func(*ui.Context),
 ) {
+	preset := catalogPreset.Get()
+	catalogMode := preset != nil
+
 	ui.Row().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Gap(8))).Children(func() {
 		ui.Icon(func() *ui.SVG { return svgRss }).Style(s.Size(18, 18), s.TextColor(s.Palette.Accent))
 		ui.Text(func() string {
@@ -361,41 +369,57 @@ func repoForm(
 					ui.TextInput(fName).Placeholder(locales.FormNamePlaceholder())
 				})
 				ui.Field(locales.FormFieldType(), func() {
+					if catalogMode {
+						ui.Select(fType, catalogSourceTypes(*preset)).OnChange(func() {
+							fURL.Set(catalogSourceURL(*preset, fType.Get()))
+						})
+						return
+					}
 					ui.Select(fType, []string{"github", "atom", "gitee", "gitcode", "cnb.cool"}).OnChange(discover.onChange)
 				})
 				ui.Field(locales.FormFieldURL(), func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 						ui.Show(func() bool { return config.IsReleasesSource(fType.Get()) }, func() {
-							ui.TextInput(fURL).Placeholder(locales.FormURLGitHubPlaceholder()).
-								OnFocusLeave(discover.onAuto).
-								OnChange(discover.onChange)
-						}, func() {
-							ui.TextInput(fURL).Placeholder(locales.FormURLAtomPlaceholder()).
-								OnFocusLeave(discover.onAuto).
-								OnChange(discover.onChange)
-						})
-						ui.Text(func() string {
-							if config.IsReleasesSource(fType.Get()) {
-								return locales.FormURLGitHubNote()
+							input := ui.TextInput(fURL).Placeholder(locales.FormURLGitHubPlaceholder())
+							if catalogMode {
+								input.ReadOnly(true)
+							} else {
+								input.OnFocusLeave(discover.onAuto).OnChange(discover.onChange)
 							}
-							return locales.FormURLAtomNote()
-						}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
-						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
-							ui.Button(locales.FormDiscover()).Style(primaryBtn).OnClick(discover.onRun)
-							ui.Text(func() string { return discover.note.Get() }).Style(s.Of(
-								s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1),
-							))
+						}, func() {
+							input := ui.TextInput(fURL).Placeholder(locales.FormURLAtomPlaceholder())
+							if catalogMode {
+								input.ReadOnly(true)
+							} else {
+								input.OnFocusLeave(discover.onAuto).OnChange(discover.onChange)
+							}
 						})
-						ui.Show(func() bool { return len(discover.results.Get()) > 0 }, func() {
-							ui.Row().Style(s.Of(
-								s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true),
-							)).Children(func() {
-								ui.For(discover.results,
-									func(c domain.FeedCandidate) string { return c.Type + "|" + c.URL },
-									func(c domain.FeedCandidate) {
-										ui.Button(candidateLabel(c)).Style(primaryBtn).
-											OnClick(func() { discover.onPick(c) })
+						ui.Show(func() bool { return !catalogMode }, func() {
+							ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+								ui.Text(func() string {
+									if config.IsReleasesSource(fType.Get()) {
+										return locales.FormURLGitHubNote()
+									}
+									return locales.FormURLAtomNote()
+								}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
+								ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
+									ui.Button(locales.FormDiscover()).Style(primaryBtn).OnClick(discover.onRun)
+									ui.Text(func() string { return discover.note.Get() }).Style(s.Of(
+										s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1),
+									))
+								})
+								ui.Show(func() bool { return len(discover.results.Get()) > 0 }, func() {
+									ui.Row().Style(s.Of(
+										s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true),
+									)).Children(func() {
+										ui.For(discover.results,
+											func(c domain.FeedCandidate) string { return c.Type + "|" + c.URL },
+											func(c domain.FeedCandidate) {
+												ui.Button(candidateLabel(c)).Style(primaryBtn).
+													OnClick(func() { discover.onPick(c) })
+											})
 									})
+								})
 							})
 						})
 					})

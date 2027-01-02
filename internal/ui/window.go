@@ -637,6 +637,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		viewing := ui.NewSignal[*domain.Release](nil)
 		formOpen := ui.NewSignal(false)
 		formEdit := ui.NewSignal("") // "" means a new repo
+		catalogPreset := ui.NewSignal[*catalog.Preset](nil)
 		fName := ui.NewSignal("")
 		fType := ui.NewSignal("github")
 		fURL := ui.NewSignal("")
@@ -665,7 +666,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					return locales.FormErrDuplicateName()
 				}
 			}
-			if strings.TrimSpace(fURL.Get()) == "" {
+			if catalogPreset.Get() == nil && strings.TrimSpace(fURL.Get()) == "" {
 				if config.IsReleasesSource(fType.Get()) {
 					return locales.FormErrURLRequiredGitHub()
 				}
@@ -995,6 +996,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		})
 
 		openNew := func() {
+			catalogPreset.Set(nil)
 			formEdit.Set("")
 			fName.Set("")
 			fType.Set("github")
@@ -1012,6 +1014,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			formOpen.Set(true)
 		}
 		openEdit := func(r config.RepoConfig) {
+			catalogPreset.Set(nil)
 			formEdit.Set(r.Name)
 			fName.Set(r.Name)
 			fType.Set(r.Type)
@@ -1032,11 +1035,57 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			resetDiscover()
 			formOpen.Set(true)
 		}
+		openCatalogForm := func(p catalog.Preset) {
+			preset := p
+			catalogPreset.Set(&preset)
+			if existing, ok := findCatalogSubscription(repos.Get(), preset); ok {
+				formEdit.Set(existing.Name)
+				fName.Set(existing.Name)
+				fType.Set(existing.Type)
+				fURL.Set(existing.URL)
+				fToken.Set(existing.Token)
+				if existing.Type == "atom" {
+					fScope.Set(config.ReleaseScopeAll)
+				} else {
+					fScope.Set(existing.EffectiveReleaseScope())
+				}
+				fInclude.Set(strings.Join(existing.Filter.Include, "\n"))
+				fExclude.Set(strings.Join(existing.Filter.Exclude, "\n"))
+				fVersionPattern.Set(existing.Filter.VersionPattern)
+				fTestTitle.Set("")
+				fNotifyMode.Set(strings.TrimSpace(existing.NotifyMode))
+				fInterval.Set(intervalOptionValue(existing.Interval.D()))
+				fGroup.Set(strings.TrimSpace(existing.Group))
+			} else {
+				formEdit.Set("")
+				fName.Set(preset.Name)
+				srcType, srcURL := "", ""
+				if len(preset.Sources) > 0 {
+					srcType = preset.Sources[0].Type
+					srcURL = preset.Sources[0].URL
+				}
+				fType.Set(srcType)
+				fURL.Set(srcURL)
+				fToken.Set("")
+				fScope.Set(config.ReleaseScopeAll)
+				fInclude.Set("")
+				fExclude.Set("")
+				fVersionPattern.Set("")
+				fTestTitle.Set("")
+				fNotifyMode.Set("")
+				fInterval.Set("")
+				fGroup.Set("")
+			}
+			resetDiscover()
+			formOpen.Set(true)
+		}
 		saveForm := func(c *ui.Context) {
 			if errMsg := formErr.Get(); errMsg != "" {
 				c.Toast(errMsg)
 				return
 			}
+			preset := catalogPreset.Get()
+			inCatalog := preset != nil
 			r := config.RepoConfig{
 				Name:       strings.TrimSpace(fName.Get()),
 				Type:       fType.Get(),
@@ -1044,6 +1093,9 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				Enabled:    true,
 				NotifyMode: strings.TrimSpace(fNotifyMode.Get()),
 				Group:      strings.TrimSpace(fGroup.Get()),
+			}
+			if inCatalog {
+				r.URL = catalogSourceURL(*preset, r.Type)
 			}
 			if raw := strings.TrimSpace(fInterval.Get()); raw != "" {
 				d, err := time.ParseDuration(raw)
@@ -1086,19 +1138,30 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			}
 			// Editing an existing repo preserves its enabled flag; renaming
 			// updates that same entry instead of adding another subscription.
+			failToast := func(err error) {
+				if inCatalog {
+					c.Toast(locales.CatalogSubscribeFailed(err.Error()))
+					return
+				}
+				c.Toast(locales.ToastSaveFailed(err.Error()))
+			}
 			if oldName != "" {
 				r.Enabled = old.Enabled
 				if err := ctrl.UpdateRepo(oldName, r); err != nil {
-					c.Toast(locales.ToastSaveFailed(err.Error()))
+					failToast(err)
 					return
 				}
 			} else if err := ctrl.UpsertRepo(r); err != nil {
-				c.Toast(locales.ToastSaveFailed(err.Error()))
+				failToast(err)
 				return
 			}
 			refresh()
 			selectRepo(r.Name)
 			formOpen.Set(false)
+			if inCatalog {
+				c.Toast(locales.CatalogSubscribed(r.Name))
+				return
+			}
 			c.Toast(locales.ToastSaved())
 		}
 
@@ -1793,7 +1856,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					ui.Show(func() bool { return page.Get() == pageSubs }, subsPage)
 					ui.Show(func() bool { return page.Get() == pageCatalog }, func() {
 						ui.ScrollView().Style(pageStyle).ScrollbarInsets(s.Pad(8, 2, 8, 0)).Children(func() {
-							catalogView(ctrl, repos, categories)
+							catalogView(repos, categories, openCatalogForm)
 						})
 					})
 					ui.Show(func() bool { return page.Get() == pageSettings }, settingsPage)
@@ -1804,7 +1867,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 		// Add/edit subscription dialog.
 		ui.Dialog(formOpen, func(panel ui.Element) {
 			panel.Style(s.Width(460), s.Radius(16))
-			repoForm(formOpen, formEdit, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, fGroup, formErr, groups, discoverForm, saveForm)
+			repoForm(formOpen, formEdit, catalogPreset, fName, fType, fURL, fToken, fScope, fInclude, fExclude, fVersionPattern, fTestTitle, fNotifyMode, fInterval, fGroup, formErr, groups, discoverForm, saveForm)
 		})
 
 		checkProgressDialog(checkOpen, checkProgress, checkResults)

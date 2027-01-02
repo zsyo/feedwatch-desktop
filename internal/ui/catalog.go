@@ -12,43 +12,16 @@ import (
 )
 
 // catalogView builds the read-only subscription center. Presets come from the
-// embedded catalog; a click subscribes by copying a preset into the watched
-// repos via the controller. Subscription state follows the repos signal so it
-// stays in sync when repos change on the "my subscriptions" page.
-func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categories []catalog.Category) {
+// embedded catalog; a click opens the subscribe form prefilled from the preset
+// and saves through the callback. Subscription state follows the repos signal
+// so it stays in sync when repos change on the "my subscriptions" page.
+func catalogView(repos *ui.Signal[[]config.RepoConfig], categories []catalog.Category, openSubscribe func(catalog.Preset)) {
 	keyword := ui.NewSignal("")
 	category := ui.NewSignal("") // "" means all
 
 	names := make([]string, 0, len(categories))
 	for _, c := range categories {
 		names = append(names, c.Name)
-	}
-
-	subscribed := func(src catalog.Source) bool {
-		for _, r := range repos.Get() {
-			if sameCatalogSource(r, src) {
-				return true
-			}
-		}
-		return false
-	}
-	subscribe := func(p catalog.Preset, src catalog.Source) {
-		if subscribed(src) {
-			return
-		}
-		err := ctrl.UpsertRepo(config.RepoConfig{
-			Name:         p.Key,
-			Type:         src.Type,
-			URL:          src.URL,
-			Enabled:      true,
-			ReleaseScope: config.ReleaseScopeAll,
-		})
-		if err != nil {
-			ui.Current().Toast(locales.CatalogSubscribeFailed(err.Error()))
-			return
-		}
-		repos.Set(append([]config.RepoConfig(nil), ctrl.Repos()...))
-		ui.Current().Toast(locales.CatalogSubscribed(p.Name))
 	}
 
 	ui.Column().Style(contentStyle).Children(func() {
@@ -93,7 +66,7 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 						ui.Show(func() bool {
 							return catalogMatches(preset, strings.ToLower(strings.TrimSpace(keyword.Get())))
 						}, func() {
-							catalogRow(preset, subscribed, subscribe)
+							catalogRow(preset, repos, openSubscribe)
 						})
 					}
 				})
@@ -134,13 +107,51 @@ func sameCatalogSource(r config.RepoConfig, src catalog.Source) bool {
 	return r.URL == src.URL
 }
 
-// catalogRow renders one preset as a card with its detail and one subscribe
-// button per source option. Each option flips to its own subscribed state
-// once that type and URL are watched.
+// catalogSourceTypes returns the source types a preset offers in declaration
+// order without duplicates.
+func catalogSourceTypes(p catalog.Preset) []string {
+	seen := make(map[string]bool, len(p.Sources))
+	types := make([]string, 0, len(p.Sources))
+	for _, src := range p.Sources {
+		if seen[src.Type] {
+			continue
+		}
+		seen[src.Type] = true
+		types = append(types, src.Type)
+	}
+	return types
+}
+
+// catalogSourceURL returns the preset address for the given source type.
+func catalogSourceURL(p catalog.Preset, typ string) string {
+	for _, src := range p.Sources {
+		if strings.EqualFold(src.Type, typ) {
+			return src.URL
+		}
+	}
+	return ""
+}
+
+// findCatalogSubscription returns the existing subscription whose source
+// matches any option of the preset.
+func findCatalogSubscription(repos []config.RepoConfig, p catalog.Preset) (config.RepoConfig, bool) {
+	for _, r := range repos {
+		for _, src := range p.Sources {
+			if sameCatalogSource(r, src) {
+				return r, true
+			}
+		}
+	}
+	return config.RepoConfig{}, false
+}
+
+// catalogRow renders one preset as a card with its detail and a single
+// subscribe entry: a subscribe button, or a clickable subscribed badge that
+// opens the same form to edit the existing subscription or switch source.
 func catalogRow(
 	p catalog.Preset,
-	subscribed func(catalog.Source) bool,
-	subscribe func(catalog.Preset, catalog.Source),
+	repos *ui.Signal[[]config.RepoConfig],
+	openSubscribe func(catalog.Preset),
 ) {
 	ui.Row().Style(s.Of(
 		releaseRowStyle, s.Align(s.Center), s.Gap(12),
@@ -174,19 +185,22 @@ func catalogRow(
 		ui.Row().Style(s.Of(
 			s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Gap(8),
 		)).Children(func() {
-			for _, src := range p.Sources {
-				source := src
-				ui.Show(func() bool { return subscribed(source) }, func() {
-					ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Children(func() {
-						ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
-						ui.Text(typeLabel(source.Type) + " · " + locales.CatalogSubscribedBadge()).
-							Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
-					})
-				}, func() {
-					ui.PrimaryButton(locales.CatalogSubscribeSource(typeLabel(source.Type))).Style(primaryBtn).
-						OnClick(func() { subscribe(p, source) })
+			ui.Show(func() bool {
+				_, ok := findCatalogSubscription(repos.Get(), p)
+				return ok
+			}, func() {
+				ui.Row().Style(s.Of(
+					s.Gap(5), s.Align(s.Center), s.NoShrink(true), s.Padding(5, 10), s.Radius(9),
+					s.Background(s.LightDark(s.RGBA(0, 0, 0, 0.03), s.RGBA(255, 255, 255, 0.05))),
+				)).OnClick(func() { openSubscribe(p) }).Children(func() {
+					ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
+					ui.Text(locales.CatalogSubscribedBadge()).
+						Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
 				})
-			}
+			}, func() {
+				ui.PrimaryButton(locales.CatalogSubscribeButton()).Style(primaryBtn).
+					OnClick(func() { openSubscribe(p) })
+			})
 		})
 	})
 }
