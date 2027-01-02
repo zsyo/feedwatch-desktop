@@ -3990,6 +3990,18 @@ func (msgs Messages) CatalogSubscribeButton() string {
 	return Catalog.Format(msgs.locale, "catalogSubscribeButton", nil)
 }
 
+// CatalogSubscribeSource says "订阅 {type}"
+// in the language the app shows.
+func CatalogSubscribeSource(type_ string) string {
+	return Catalog.Say("catalogSubscribeSource", map[string]any{"type": type_})
+}
+
+// CatalogSubscribeSource says "订阅 {type}"
+// in the language of msgs.
+func (msgs Messages) CatalogSubscribeSource(type_ string) string {
+	return Catalog.Format(msgs.locale, "catalogSubscribeSource", map[string]any{"type": type_})
+}
+
 // TitleMinimize says "最小化"
 // in the language the app shows.
 func TitleMinimize() string {

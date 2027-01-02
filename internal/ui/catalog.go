@@ -24,25 +24,24 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 		names = append(names, c.Name)
 	}
 
-	subscribed := func(url string) bool {
+	subscribed := func(src catalog.Source) bool {
 		for _, r := range repos.Get() {
-			if r.URL == url {
+			if sameCatalogSource(r, src) {
 				return true
 			}
 		}
 		return false
 	}
-	subscribe := func(p catalog.Preset) {
-		if subscribed(p.URL) {
+	subscribe := func(p catalog.Preset, src catalog.Source) {
+		if subscribed(src) {
 			return
 		}
 		err := ctrl.UpsertRepo(config.RepoConfig{
 			Name:         p.Key,
-			Type:         "atom",
-			URL:          p.URL,
+			Type:         src.Type,
+			URL:          src.URL,
 			Enabled:      true,
-			ReleaseScope: config.ReleaseScopeStable,
-			Filter:       config.FilterConfig{StableOnly: true},
+			ReleaseScope: config.ReleaseScopeAll,
 		})
 		if err != nil {
 			ui.Current().Toast(locales.CatalogSubscribeFailed(err.Error()))
@@ -92,13 +91,7 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 					for _, p := range presets {
 						preset := p
 						ui.Show(func() bool {
-							needle := strings.ToLower(strings.TrimSpace(keyword.Get()))
-							if needle == "" {
-								return true
-							}
-							return strings.Contains(strings.ToLower(preset.Name), needle) ||
-								strings.Contains(strings.ToLower(preset.Description), needle) ||
-								strings.Contains(strings.ToLower(preset.URL), needle)
+							return catalogMatches(preset, strings.ToLower(strings.TrimSpace(keyword.Get())))
 						}, func() {
 							catalogRow(preset, subscribed, subscribe)
 						})
@@ -109,12 +102,45 @@ func catalogView(ctrl Controller, repos *ui.Signal[[]config.RepoConfig], categor
 	})
 }
 
-// catalogRow renders one preset as a card with its detail and a subscribe
-// button that flips to "已订阅" once the URL is watched.
+// catalogMatches reports whether a preset matches the lower-cased search
+// keyword, checking its name, description and every subscription option.
+func catalogMatches(p catalog.Preset, needle string) bool {
+	if needle == "" {
+		return true
+	}
+	if strings.Contains(strings.ToLower(p.Name), needle) ||
+		strings.Contains(strings.ToLower(p.Description), needle) {
+		return true
+	}
+	for _, src := range p.Sources {
+		if strings.Contains(strings.ToLower(src.Type), needle) ||
+			strings.Contains(strings.ToLower(src.URL), needle) {
+			return true
+		}
+	}
+	return false
+}
+
+// sameCatalogSource reports whether a subscription already uses the given
+// preset source. GitHub owner/repo addresses compare case-insensitively
+// because the GitHub source normalises them.
+func sameCatalogSource(r config.RepoConfig, src catalog.Source) bool {
+	if !strings.EqualFold(r.Type, src.Type) {
+		return false
+	}
+	if src.Type == "github" {
+		return strings.EqualFold(r.URL, src.URL)
+	}
+	return r.URL == src.URL
+}
+
+// catalogRow renders one preset as a card with its detail and one subscribe
+// button per source option. Each option flips to its own subscribed state
+// once that type and URL are watched.
 func catalogRow(
 	p catalog.Preset,
-	subscribed func(string) bool,
-	subscribe func(catalog.Preset),
+	subscribed func(catalog.Source) bool,
+	subscribe func(catalog.Preset, catalog.Source),
 ) {
 	ui.Row().Style(s.Of(
 		releaseRowStyle, s.Align(s.Center), s.Gap(12),
@@ -132,7 +158,7 @@ func catalogRow(
 			if p.Description != "" {
 				ui.Text(p.Description).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 			}
-			ui.Text(p.URL).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
+			ui.Text(p.Sources[0].URL).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
 		})
 
 		if p.Homepage != "" {
@@ -146,17 +172,21 @@ func catalogRow(
 		}
 
 		ui.Row().Style(s.Of(
-			s.Width(80), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.End),
+			s.NoShrink(true), s.Align(s.Center), s.Justify(s.End), s.Gap(8),
 		)).Children(func() {
-			ui.Show(func() bool { return subscribed(p.URL) }, func() {
-				ui.Row().Style(s.Of(s.Gap(6), s.Align(s.Center))).Children(func() {
-					ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
-					ui.Text(locales.CatalogSubscribedBadge()).Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
+			for _, src := range p.Sources {
+				source := src
+				ui.Show(func() bool { return subscribed(source) }, func() {
+					ui.Row().Style(s.Of(s.Gap(5), s.Align(s.Center))).Children(func() {
+						ui.Icon(func() *ui.SVG { return svgCheck }).Style(s.Size(15, 15), s.TextColor(s.Palette.Success))
+						ui.Text(typeLabel(source.Type) + " · " + locales.CatalogSubscribedBadge()).
+							Style(s.Of(s.FontSize(13), s.TextColor(s.Palette.Success)))
+					})
+				}, func() {
+					ui.PrimaryButton(locales.CatalogSubscribeSource(typeLabel(source.Type))).Style(primaryBtn).
+						OnClick(func() { subscribe(p, source) })
 				})
-			}, func() {
-				ui.PrimaryButton(locales.CatalogSubscribeButton()).Style(primaryBtn).OnClick(func() { subscribe(p) })
-			})
+			}
 		})
 	})
 }

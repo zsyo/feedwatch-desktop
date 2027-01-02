@@ -9,16 +9,29 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
+
+	"feedwatch/internal/config"
 )
 
 //go:embed presets/*.json
 var files embed.FS
 
-// Preset is one subscribable entry in the catalog.
+// Source is one subscription option of a preset. Type is a source type such
+// as "github", "atom", "gitcode", "gitee" or "cnb.cool"; URL is the address
+// that source type expects (owner/repo for repository sources, a feed URL for
+// atom).
+type Source struct {
+	Type string `json:"type"`
+	URL  string `json:"url"`
+}
+
+// Preset is one subscribable entry in the catalog. Sources lists the
+// alternative subscription options users can choose from.
 type Preset struct {
 	Key         string `json:"preset_key"`
 	Name        string `json:"name"`
-	URL         string `json:"url"`
+	Sources     []Source
 	Description string `json:"description"`
 	Homepage    string `json:"homepage"`
 	Category    string
@@ -41,12 +54,12 @@ type manifest struct {
 type categoryFile struct {
 	Category string `json:"category"`
 	Presets  []struct {
-		Key         string `json:"preset_key"`
-		Name        string `json:"name"`
-		URL         string `json:"url"`
-		Description string `json:"description"`
-		Homepage    string `json:"homepage"`
-		Enabled     bool   `json:"enabled"`
+		Key         string   `json:"preset_key"`
+		Name        string   `json:"name"`
+		Sources     []Source `json:"sources"`
+		Description string   `json:"description"`
+		Homepage    string   `json:"homepage"`
+		Enabled     bool     `json:"enabled"`
 	} `json:"presets"`
 }
 
@@ -82,10 +95,17 @@ func Load() ([]Category, error) {
 			if !p.Enabled {
 				continue
 			}
+			if strings.TrimSpace(p.Key) == "" {
+				return nil, fmt.Errorf("catalog: %s: preset_key is required", entry.Name)
+			}
+			sources, err := normalizeSources(p.Sources)
+			if err != nil {
+				return nil, fmt.Errorf("catalog: %s: preset %q: %w", entry.Name, p.Key, err)
+			}
 			cat.Presets = append(cat.Presets, Preset{
 				Key:         p.Key,
 				Name:        p.Name,
-				URL:         p.URL,
+				Sources:     sources,
 				Description: p.Description,
 				Homepage:    p.Homepage,
 				Category:    name,
@@ -97,4 +117,38 @@ func Load() ([]Category, error) {
 		out = append(out, cat)
 	}
 	return out, nil
+}
+
+// normalizeSources validates and deduplicates a preset's subscription
+// options. An omitted source type defaults to Atom.
+func normalizeSources(raw []Source) ([]Source, error) {
+	out := make([]Source, 0, len(raw))
+	seen := make(map[string]bool, len(raw))
+	for _, s := range raw {
+		typ := strings.ToLower(strings.TrimSpace(s.Type))
+		u := strings.TrimSpace(s.URL)
+		if typ == "" {
+			typ = "atom"
+		}
+		if !knownSourceType(typ) {
+			return nil, fmt.Errorf("unsupported source type %q", s.Type)
+		}
+		if u == "" {
+			return nil, fmt.Errorf("source url is required for %s", typ)
+		}
+		key := typ + "\x00" + u
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, Source{Type: typ, URL: u})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("at least one source is required")
+	}
+	return out, nil
+}
+
+func knownSourceType(typ string) bool {
+	return typ == "atom" || config.IsReleasesSource(typ)
 }
