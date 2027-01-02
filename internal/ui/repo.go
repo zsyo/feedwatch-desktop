@@ -366,6 +366,12 @@ func repoForm(
 								OnFocusLeave(discover.onAuto).
 								OnChange(discover.onChange)
 						})
+						ui.Text(func() string {
+							if fType.Get() == "github" {
+								return locales.FormURLGitHubNote()
+							}
+							return locales.FormURLAtomNote()
+						}).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted)))
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Gap(8), s.Align(s.Center))).Children(func() {
 							ui.Button(locales.FormDiscover()).Style(primaryBtn).OnClick(discover.onRun)
 							ui.Text(func() string { return discover.note.Get() }).Style(s.Of(

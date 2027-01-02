@@ -3318,28 +3318,52 @@ func (msgs Messages) FormNamePlaceholder() string {
 	return Catalog.Format(msgs.locale, "formNamePlaceholder", nil)
 }
 
-// FormURLGitHubPlaceholder says "owner/repo 或 https://github.com/owner/repo"
+// FormURLGitHubPlaceholder says "owner/repo 或仓库链接"
 // in the language the app shows.
 func FormURLGitHubPlaceholder() string {
 	return Catalog.Say("formURLGitHubPlaceholder", nil)
 }
 
-// FormURLGitHubPlaceholder says "owner/repo 或 https://github.com/owner/repo"
+// FormURLGitHubPlaceholder says "owner/repo 或仓库链接"
 // in the language of msgs.
 func (msgs Messages) FormURLGitHubPlaceholder() string {
 	return Catalog.Format(msgs.locale, "formURLGitHubPlaceholder", nil)
 }
 
-// FormURLAtomPlaceholder says "https://github.com/owner/repo/releases.atom 或站点地址"
+// FormURLAtomPlaceholder says "https://example.com/feed.atom"
 // in the language the app shows.
 func FormURLAtomPlaceholder() string {
 	return Catalog.Say("formURLAtomPlaceholder", nil)
 }
 
-// FormURLAtomPlaceholder says "https://github.com/owner/repo/releases.atom 或站点地址"
+// FormURLAtomPlaceholder says "https://example.com/feed.atom"
 // in the language of msgs.
 func (msgs Messages) FormURLAtomPlaceholder() string {
 	return Catalog.Format(msgs.locale, "formURLAtomPlaceholder", nil)
+}
+
+// FormURLGitHubNote says "支持 owner/repo 或完整仓库地址；自动发现可粘贴项目主页"
+// in the language the app shows.
+func FormURLGitHubNote() string {
+	return Catalog.Say("formURLGitHubNote", nil)
+}
+
+// FormURLGitHubNote says "支持 owner/repo 或完整仓库地址；自动发现可粘贴项目主页"
+// in the language of msgs.
+func (msgs Messages) FormURLGitHubNote() string {
+	return Catalog.Format(msgs.locale, "formURLGitHubNote", nil)
+}
+
+// FormURLAtomNote says "支持 releases.atom 地址或站点地址，可点击自动发现探测"
+// in the language the app shows.
+func FormURLAtomNote() string {
+	return Catalog.Say("formURLAtomNote", nil)
+}
+
+// FormURLAtomNote says "支持 releases.atom 地址或站点地址，可点击自动发现探测"
+// in the language of msgs.
+func (msgs Messages) FormURLAtomNote() string {
+	return Catalog.Format(msgs.locale, "formURLAtomNote", nil)
 }
 
 // FormGroupPlaceholder says "例如 开发工具；留空表示未分组"
