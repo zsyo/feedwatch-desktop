@@ -53,6 +53,16 @@ func Discover(ctx context.Context, client *http.Client, userAgent, raw string) (
 			Title: feedTitle(body),
 		}}, nil
 	}
+	// Gitea and Forgejo serve a repository's release feed at
+	// /<owner>/<repo>/releases.atom, while their repository pages also
+	// negotiate an activity feed (commits) on the plain repository URL.
+	if isGiteaPage(body) {
+		if repo := repoPageURL(baseURL); repo != "" {
+			if c, ok := probeFeed(ctx, client, userAgent, repo+"/releases.atom"); ok {
+				return []domain.FeedCandidate{c}, nil
+			}
+		}
+	}
 	if candidates := htmlFeedLinks(baseURL, body); len(candidates) > 0 {
 		return candidates, nil
 	}
@@ -133,6 +143,54 @@ func githubCandidate(raw string) (domain.FeedCandidate, bool) {
 	return domain.FeedCandidate{Type: "github", URL: owner + "/" + repo}, true
 }
 
+// isGiteaPage reports whether an HTML page looks like a Gitea or Forgejo
+// instance from its first bytes, where the generator meta tag appears.
+func isGiteaPage(body []byte) bool {
+	head := body
+	if len(head) > 64<<10 {
+		head = head[:64<<10]
+	}
+	lower := strings.ToLower(string(head))
+	return strings.Contains(lower, "gitea") || strings.Contains(lower, "forgejo")
+}
+
+// repoPageURL returns the base URL of a repository page (exactly two path
+// segments, as /owner/repo), or "" when u is not one.
+func repoPageURL(u *url.URL) string {
+	if u == nil || u.Host == "" {
+		return ""
+	}
+	p := strings.TrimSuffix(strings.TrimRight(u.Path, "/"), ".git")
+	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
+	if len(segs) != 2 || segs[0] == "" || segs[1] == "" {
+		return ""
+	}
+	repo := strings.ToLower(segs[1])
+	for _, ext := range []string{".atom", ".rss", ".xml", ".json"} {
+		if strings.HasSuffix(repo, ext) {
+			return ""
+		}
+	}
+	cp := *u
+	cp.Path = "/" + segs[0] + "/" + segs[1]
+	cp.RawQuery = ""
+	cp.Fragment = ""
+	return cp.String()
+}
+
+// probeFeed fetches rawURL and returns it as an Atom candidate when the
+// response is a feed.
+func probeFeed(ctx context.Context, client *http.Client, userAgent, rawURL string) (domain.FeedCandidate, bool) {
+	body, header, finalURL, err := fetch(ctx, client, userAgent, rawURL)
+	if err != nil {
+		return domain.FeedCandidate{}, false
+	}
+	if !looksLikeFeed(header.Get("Content-Type"), body) {
+		return domain.FeedCandidate{}, false
+	}
+	return domain.FeedCandidate{Type: "atom", URL: finalURL, Title: feedTitle(body)}, true
+}
+
 func parseInput(raw string) (*url.URL, error) {
 	s := strings.TrimSpace(raw)
 	if !strings.Contains(s, "://") {
@@ -158,7 +216,10 @@ func fetch(ctx context.Context, client *http.Client, userAgent, rawURL string) (
 	if ua := strings.TrimSpace(userAgent); ua != "" {
 		req.Header.Set("User-Agent", ua)
 	}
-	req.Header.Set("Accept", "application/atom+xml, application/rss+xml, application/xml;q=0.9, text/html;q=0.8, */*;q=0.5")
+	// Prefer HTML so pages on servers that negotiate feeds by Accept, such as
+	// Gitea and Forgejo repositories, are read as pages and can advertise or
+	// expose their feed URLs instead of returning the page's activity feed.
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/atom+xml;q=0.9,application/rss+xml;q=0.9,application/xml;q=0.9,*/*;q=0.8")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("discover: GET %s: %w", rawURL, err)

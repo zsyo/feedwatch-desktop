@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -72,6 +73,63 @@ func TestDiscoverDirectFeed(t *testing.T) {
 		t.Fatalf("Discover: %v", err)
 	}
 	if len(candidates) != 1 || candidates[0].URL != server.URL || candidates[0].Title != "Demo Feed" {
+		t.Fatalf("candidates = %+v", candidates)
+	}
+}
+
+func TestDiscoverGiteaReleases(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/owner/repo":
+			// Forgejo and Gitea negotiate the repository activity feed
+			// (commits) when Atom is preferred over HTML.
+			if strings.HasPrefix(r.Header.Get("Accept"), "application/atom+xml") {
+				w.Header().Set("Content-Type", "application/atom+xml; charset=utf-8")
+				_, _ = w.Write([]byte(`<?xml version="1.0"?><feed><title>Recent activity</title></feed>`))
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><meta name="generator" content="Forgejo 9.0">
+<link rel="alternate" type="application/atom+xml" href="/owner/repo.atom"><title>repo</title></head><body></body></html>`))
+		case "/owner/repo/releases.atom":
+			w.Header().Set("Content-Type", "application/atom+xml; charset=utf-8")
+			_, _ = w.Write([]byte(`<?xml version="1.0"?><feed><title>Releases for owner/repo</title></feed>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	candidates, err := Discover(context.Background(), server.Client(), "test", server.URL+"/owner/repo")
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(candidates) != 1 {
+		t.Fatalf("got %d candidates, want 1: %+v", len(candidates), candidates)
+	}
+	if candidates[0].URL != server.URL+"/owner/repo/releases.atom" || candidates[0].Type != "atom" || candidates[0].Title != "Releases for owner/repo" {
+		t.Errorf("candidate = %+v", candidates[0])
+	}
+}
+
+func TestDiscoverGiteaWithoutReleasesFallsBackToAtomLink(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/owner/repo":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!DOCTYPE html><html><head><meta name="generator" content="Gitea 1.22">
+<link rel="alternate" type="application/atom+xml" href="/owner/repo.atom"><title>repo</title></head><body></body></html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	candidates, err := Discover(context.Background(), server.Client(), "test", server.URL+"/owner/repo")
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(candidates) != 1 || candidates[0].URL != server.URL+"/owner/repo.atom" || candidates[0].Type != "atom" {
 		t.Fatalf("candidates = %+v", candidates)
 	}
 }
