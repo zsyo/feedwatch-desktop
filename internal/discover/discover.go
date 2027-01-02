@@ -1,6 +1,8 @@
 // Package discover finds subscription feed addresses from a pasted URL. It
-// recognises GitHub repositories, direct Atom/RSS feeds, HTML pages that
-// advertise feeds through <link rel="alternate">, and common feed paths.
+// recognises GitHub, Gitee, GitCode and CNB repositories, direct Atom/RSS
+// feeds, fine-grained Git hosting pages that expose a release feed
+// (GitLab, Gitea and Forgejo), HTML pages that advertise feeds through
+// <link rel="alternate">, and common feed paths.
 package discover
 
 import (
@@ -34,6 +36,9 @@ func Discover(ctx context.Context, client *http.Client, userAgent, raw string) (
 	if c, ok := githubCandidate(raw); ok {
 		return []domain.FeedCandidate{c}, nil
 	}
+	if c, ok := forgeCandidate(raw); ok {
+		return []domain.FeedCandidate{c}, nil
+	}
 	base, err := parseInput(raw)
 	if err != nil {
 		return nil, err
@@ -61,6 +66,13 @@ func Discover(ctx context.Context, client *http.Client, userAgent, raw string) (
 			if c, ok := probeFeed(ctx, client, userAgent, repo+"/releases.atom"); ok {
 				return []domain.FeedCandidate{c}, nil
 			}
+		}
+	}
+	// GitLab serves a project's releases feed at /<project>/-/releases.atom;
+	// nested groups keep the full namespace path in <project>.
+	if isGitLabPage(baseURL, body) {
+		if c, ok := probeGitLabReleases(ctx, client, userAgent, baseURL); ok {
+			return []domain.FeedCandidate{c}, nil
 		}
 	}
 	if candidates := htmlFeedLinks(baseURL, body); len(candidates) > 0 {
@@ -141,6 +153,100 @@ func githubCandidate(raw string) (domain.FeedCandidate, bool) {
 		}
 	}
 	return domain.FeedCandidate{Type: "github", URL: owner + "/" + repo}, true
+}
+
+// forgeHosts maps repository hosting domains to the source type used for
+// their JSON releases API.
+var forgeHosts = []struct {
+	host string
+	typ  string
+}{
+	{"gitee.com", "gitee"},
+	{"gitcode.com", "gitcode"},
+	{"cnb.cool", "cnb.cool"},
+}
+
+var forgePartRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+func validForgePart(s string) bool {
+	if s == "" || s == "." || s == ".." {
+		return false
+	}
+	return forgePartRe.MatchString(s)
+}
+
+// forgeCandidate resolves a Gitee, GitCode or CNB repository URL without a
+// network request. Repository pages, release pages and sub paths all yield
+// the owner/repo address consumed by the corresponding source type.
+func forgeCandidate(raw string) (domain.FeedCandidate, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return domain.FeedCandidate{}, false
+	}
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimRight(s, "/")
+	lower := strings.ToLower(s)
+	for _, fh := range forgeHosts {
+		var rest string
+		switch {
+		case strings.HasPrefix(lower, "https://"+fh.host+"/"):
+			rest = s[len("https://")+len(fh.host)+1:]
+		case strings.HasPrefix(lower, "http://"+fh.host+"/"):
+			rest = s[len("http://")+len(fh.host)+1:]
+		case strings.HasPrefix(lower, fh.host+"/"):
+			rest = s[len(fh.host)+1:]
+		default:
+			continue
+		}
+		segs := strings.Split(rest, "/")
+		if len(segs) < 2 {
+			return domain.FeedCandidate{}, false
+		}
+		owner, repo := segs[0], strings.TrimSuffix(segs[1], ".git")
+		if !validForgePart(owner) || !validForgePart(repo) {
+			return domain.FeedCandidate{}, false
+		}
+		return domain.FeedCandidate{Type: fh.typ, URL: owner + "/" + repo}, true
+	}
+	return domain.FeedCandidate{}, false
+}
+
+// isGitLabPage reports whether the URL host or the page content looks like a
+// GitLab instance.
+func isGitLabPage(u *url.URL, body []byte) bool {
+	if u != nil && u.Host != "" && strings.Contains(strings.ToLower(u.Hostname()), "gitlab") {
+		return true
+	}
+	head := body
+	if len(head) > 64<<10 {
+		head = head[:64<<10]
+	}
+	return strings.Contains(strings.ToLower(string(head)), "gitlab")
+}
+
+// probeGitLabReleases builds the project's /-/releases.atom URL and probes
+// it. A GitLab project path may contain nested groups and may be followed by
+// a /-/ route such as /-/tree/main, both of which are reduced to the project
+// root before probing.
+func probeGitLabReleases(ctx context.Context, client *http.Client, userAgent string, base *url.URL) (domain.FeedCandidate, bool) {
+	if base == nil || base.Host == "" {
+		return domain.FeedCandidate{}, false
+	}
+	p := strings.TrimSuffix(strings.TrimRight(base.Path, "/"), ".git")
+	if i := strings.Index(p, "/-/"); i >= 0 {
+		p = p[:i]
+	}
+	segs := strings.Split(strings.TrimPrefix(p, "/"), "/")
+	if len(segs) < 2 || segs[0] == "" || segs[1] == "" {
+		return domain.FeedCandidate{}, false
+	}
+	cp := *base
+	cp.Path = p + "/-/releases.atom"
+	cp.RawQuery = ""
+	cp.Fragment = ""
+	return probeFeed(ctx, client, userAgent, cp.String())
 }
 
 // isGiteaPage reports whether an HTML page looks like a Gitea or Forgejo
