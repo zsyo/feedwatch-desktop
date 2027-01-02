@@ -59,14 +59,14 @@ func TestPlatformDefaults(t *testing.T) {
 			"https://api.gitcode.com/api/v5",
 			"https://api.gitcode.com/api/v5/repos/acme/app/releases",
 			"page=1&per_page=30",
-			"https://gitcode.com/acme/app/releases/tag/v1.2.3",
+			"https://gitcode.com/acme/app/releases/v1.2.3",
 		},
 		{
 			CNBType,
 			"https://cnb.cool",
 			"https://cnb.cool/acme/app/-/releases",
 			"page=1&page_size=30",
-			"https://cnb.cool/acme/app/-/-/releases/v1.2.3",
+			"https://cnb.cool/acme/app/-/releases/tag/v1.2.3",
 		},
 	}
 	for _, tc := range cases {
@@ -250,7 +250,7 @@ func TestGitCodeFetchUsesTagIDAndSorts(t *testing.T) {
 	if r.Title != "更新社区" || r.Version != "v1.3.1" || r.CoreVersion != "1.3.1" {
 		t.Errorf("release = %+v", r)
 	}
-	if r.URL != "https://gitcode.com/acme/app/releases/tag/v1.3.1" {
+	if r.URL != "https://gitcode.com/acme/app/releases/v1.3.1" {
 		t.Errorf("URL = %q", r.URL)
 	}
 	if r.IsStable != true || r.PublishedAt.IsZero() {
@@ -305,7 +305,7 @@ func TestCNBFetchAndConditional(t *testing.T) {
 		t.Errorf("ids = [%s %s]", res.Releases[0].ID, res.Releases[1].ID)
 	}
 	stable := res.Releases[1]
-	if stable.URL != "https://cnb.cool/dbxio.com/dbx/-/-/releases/v0.6.85" || !stable.IsStable {
+	if stable.URL != "https://cnb.cool/dbxio.com/dbx/-/releases/tag/v0.6.85" || !stable.IsStable {
 		t.Errorf("stable release = %+v", stable)
 	}
 	wantCreated := time.Date(2026, 12, 20, 0, 0, 0, 0, time.FixedZone("CST", 8*3600))

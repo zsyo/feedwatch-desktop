@@ -81,10 +81,15 @@ func (p platform) releasePageURL(owner, repo, tag string) string {
 	if tag == "" {
 		return ""
 	}
-	if p.typ == CNBType {
-		return "https://" + p.host + "/" + owner + "/" + repo + "/-/-/releases/" + url.PathEscape(tag)
+	base := "https://" + p.host + "/" + owner + "/" + repo
+	switch p.typ {
+	case GitCodeType:
+		return base + "/releases/" + url.PathEscape(tag)
+	case CNBType:
+		return base + "/-/releases/tag/" + url.PathEscape(tag)
+	default:
+		return base + "/releases/tag/" + url.PathEscape(tag)
 	}
-	return "https://" + p.host + "/" + owner + "/" + repo + "/releases/tag/" + url.PathEscape(tag)
 }
 
 // Source fetches the releases of one repository on Gitee, GitCode or CNB.
