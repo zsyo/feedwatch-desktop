@@ -139,14 +139,14 @@ func IsReleasesSource(typ string) bool {
 }
 
 // EffectiveReleaseScope returns the release scope for the subscription.
-// Structured release sources default to stable; Atom subscriptions without an
+// Structured release sources default to all; Atom subscriptions without an
 // explicit scope use their legacy stable_only flag (true -> stable, false ->
 // all).
 func (r RepoConfig) EffectiveReleaseScope() string {
 	if scope, err := NormalizeReleaseScope(r.ReleaseScope); err == nil && scope != "" {
 		return scope
 	}
-	if IsReleasesSource(r.Type) || r.Filter.StableOnly {
+	if !IsReleasesSource(r.Type) && r.Filter.StableOnly {
 		return ReleaseScopeStable
 	}
 	return ReleaseScopeAll

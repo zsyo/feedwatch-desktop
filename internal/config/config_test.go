@@ -8,11 +8,11 @@ func TestEffectiveReleaseScope(t *testing.T) {
 		repo RepoConfig
 		want string
 	}{
-		{"github default", RepoConfig{Type: "github"}, ReleaseScopeStable},
+		{"github default", RepoConfig{Type: "github"}, ReleaseScopeAll},
 		{"github explicit", RepoConfig{Type: "github", ReleaseScope: ReleaseScopePrerelease}, ReleaseScopePrerelease},
-		{"gitee default", RepoConfig{Type: "gitee"}, ReleaseScopeStable},
-		{"gitcode default", RepoConfig{Type: "gitcode"}, ReleaseScopeStable},
-		{"cnb default", RepoConfig{Type: "cnb.cool"}, ReleaseScopeStable},
+		{"gitee default", RepoConfig{Type: "gitee"}, ReleaseScopeAll},
+		{"gitcode default", RepoConfig{Type: "gitcode"}, ReleaseScopeAll},
+		{"cnb default", RepoConfig{Type: "cnb.cool"}, ReleaseScopeAll},
 		{"gitee explicit", RepoConfig{Type: "gitee", ReleaseScope: ReleaseScopeAll}, ReleaseScopeAll},
 		{"atom legacy stable", RepoConfig{Type: "atom", Filter: FilterConfig{StableOnly: true}}, ReleaseScopeStable},
 		{"atom legacy all", RepoConfig{Type: "atom"}, ReleaseScopeAll},
