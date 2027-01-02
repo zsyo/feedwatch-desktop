@@ -184,10 +184,18 @@ func releaseRow(rel domain.Release, unread *ui.Signal[bool], viewing *ui.Signal[
 }
 
 func typeLabel(t string) string {
-	if t == "atom" {
+	switch t {
+	case "atom":
 		return "Atom"
+	case "gitee":
+		return "Gitee"
+	case "gitcode":
+		return "GitCode"
+	case "cnb.cool":
+		return "CNB"
+	default:
+		return "GitHub"
 	}
-	return "GitHub"
 }
 
 func errorBadgeLabel(kind string) string {
@@ -252,7 +260,7 @@ func parseRuleLines(raw string) []string {
 // filterTestMessage runs the form's current filter rules against a sample
 // release title and returns a human-readable result.
 func filterTestMessage(fType, title, include, exclude, versionPattern string) string {
-	if fType != "github" {
+	if !config.IsReleasesSource(fType) {
 		return ""
 	}
 	sample := strings.TrimSpace(title)
@@ -304,7 +312,7 @@ type discoverFormState struct {
 
 // candidateName suggests a subscription name for a discovered feed.
 func candidateName(c domain.FeedCandidate) string {
-	if c.Type == "github" {
+	if config.IsReleasesSource(c.Type) {
 		return c.URL
 	}
 	if title := strings.TrimSpace(c.Title); title != "" {
@@ -353,11 +361,11 @@ func repoForm(
 					ui.TextInput(fName).Placeholder(locales.FormNamePlaceholder())
 				})
 				ui.Field(locales.FormFieldType(), func() {
-					ui.Select(fType, []string{"github", "atom"}).OnChange(discover.onChange)
+					ui.Select(fType, []string{"github", "atom", "gitee", "gitcode", "cnb.cool"}).OnChange(discover.onChange)
 				})
 				ui.Field(locales.FormFieldURL(), func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-						ui.Show(func() bool { return fType.Get() == "github" }, func() {
+						ui.Show(func() bool { return config.IsReleasesSource(fType.Get()) }, func() {
 							ui.TextInput(fURL).Placeholder(locales.FormURLGitHubPlaceholder()).
 								OnFocusLeave(discover.onAuto).
 								OnChange(discover.onChange)
@@ -367,7 +375,7 @@ func repoForm(
 								OnChange(discover.onChange)
 						})
 						ui.Text(func() string {
-							if fType.Get() == "github" {
+							if config.IsReleasesSource(fType.Get()) {
 								return locales.FormURLGitHubNote()
 							}
 							return locales.FormURLAtomNote()
@@ -416,7 +424,7 @@ func repoForm(
 						})
 					})
 				})
-				ui.Show(func() bool { return fType.Get() == "github" }, func() {
+				ui.Show(func() bool { return config.IsReleasesSource(fType.Get()) }, func() {
 					ui.Field(locales.FormFieldReleaseScope(), func() {
 						ui.SelectNamed(fScope, []string{
 							config.ReleaseScopeStable,
@@ -424,8 +432,10 @@ func repoForm(
 							config.ReleaseScopeAll,
 						}, scopeName)
 					})
-					ui.Field(locales.FormFieldToken(), func() {
-						ui.TextInput(fToken).Placeholder(locales.FormTokenPlaceholder()).Password(true)
+					ui.Show(func() bool { return fType.Get() == "github" }, func() {
+						ui.Field(locales.FormFieldToken(), func() {
+							ui.TextInput(fToken).Placeholder(locales.FormTokenPlaceholder()).Password(true)
+						})
 					})
 					ui.Field(locales.FormFieldVersionPattern(), func() {
 						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {

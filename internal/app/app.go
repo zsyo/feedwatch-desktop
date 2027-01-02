@@ -24,6 +24,7 @@ import (
 	"feedwatch/internal/sound"
 	"feedwatch/internal/source"
 	"feedwatch/internal/source/atom"
+	"feedwatch/internal/source/forge"
 	"feedwatch/internal/source/github"
 	"feedwatch/internal/storage"
 	"feedwatch/internal/store"
@@ -501,6 +502,9 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 	srcReg := source.NewRegistry()
 	srcReg.Register(github.SourceType, github.New)
 	srcReg.Register("atom", atom.New)
+	for _, typ := range forge.Types {
+		srcReg.Register(typ, forge.New)
+	}
 
 	for _, r := range cfg.Repos {
 		if !r.Enabled {
@@ -509,14 +513,14 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		opts := make(map[string]string, len(baseOpts)+3)
 		maps.Copy(opts, baseOpts)
 		token := strings.TrimSpace(r.Token)
-		if token == "" {
+		if token == "" && r.Type == "github" {
 			token = strings.TrimSpace(cfg.GitHubToken)
 		}
 		if token != "" {
 			opts["token"] = token
 		}
 		scope := r.EffectiveReleaseScope()
-		if r.Type == "github" {
+		if config.IsReleasesSource(r.Type) {
 			opts["release_scope"] = scope
 		}
 
@@ -533,7 +537,7 @@ func (a *App) buildTasks(cfg config.Config) []watcher.FeedTask {
 		}
 
 		var rules filter.Rules
-		if r.Type == "github" {
+		if config.IsReleasesSource(r.Type) {
 			rules = filter.Rules{
 				TrustSourceStability: true,
 				Include:              r.Filter.Include,

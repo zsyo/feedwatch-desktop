@@ -666,7 +666,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 				}
 			}
 			if strings.TrimSpace(fURL.Get()) == "" {
-				if fType.Get() == "github" {
+				if config.IsReleasesSource(fType.Get()) {
 					return locales.FormErrURLRequiredGitHub()
 				}
 				return locales.FormErrURLRequiredAtom()
@@ -679,7 +679,7 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 			if len([]rune(strings.TrimSpace(fGroup.Get()))) > config.MaxGroupLength {
 				return locales.FormErrGroupTooLong(config.MaxGroupLength)
 			}
-			if fType.Get() == "github" {
+			if config.IsReleasesSource(fType.Get()) {
 				filterCfg := config.FilterConfig{
 					Include:        parseRuleLines(fInclude.Get()),
 					Exclude:        parseRuleLines(fExclude.Get()),
@@ -1063,12 +1063,16 @@ func newMainView(ctrl Controller, cfg config.Config, nav *mainNav, win func() *m
 					}
 				}
 			}
-			if r.Type == "github" {
+			if config.IsReleasesSource(r.Type) {
 				r.ReleaseScope = fScope.Get()
 				// Release scope already decides which stable/prerelease
 				// releases are fetched, so title-based stable-only filtering
 				// is not applied on top of it.
-				r.Token = strings.TrimSpace(fToken.Get())
+				if r.Type == "github" {
+					r.Token = strings.TrimSpace(fToken.Get())
+				} else if oldName != "" && old.Type == r.Type {
+					r.Token = old.Token
+				}
 				// Keep fields the form does not expose, then overlay the
 				// edited rules.
 				r.Filter = old.Filter

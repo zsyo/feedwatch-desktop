@@ -114,8 +114,12 @@ type FeedSnapshot struct {
 
 // FeedCandidate is one subscription address found by feed discovery.
 type FeedCandidate struct {
-	Type  string // "github" or "atom"
-	URL   string // owner/repo for GitHub, feed URL for Atom
+	// Type is a source type: "github", "gitee", "gitcode", "cnb.cool" or
+	// "atom".
+	Type string
+	// URL is owner/repo for repository release sources, or a feed URL for
+	// Atom.
+	URL   string
 	Title string
 }
 

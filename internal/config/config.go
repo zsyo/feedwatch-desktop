@@ -97,11 +97,12 @@ func NormalizeReleaseScope(raw string) (string, error) {
 	}
 }
 
-// RepoConfig describes one watched GitHub repository.
+// RepoConfig describes one watched repository or feed.
 type RepoConfig struct {
 	Name string `json:"name"`
-	// Type is "github" (REST, URL is owner/repo) or "atom" (URL is a full
-	// releases.atom feed URL).
+	// Type is "github", "gitee", "gitcode" or "cnb.cool" (structured release
+	// sources, URL is owner/repo or a repository URL on the platform host),
+	// or "atom" (URL is a full releases.atom feed URL).
 	Type         string       `json:"type"`
 	URL          string       `json:"url"`
 	Enabled      bool         `json:"enabled"`
@@ -125,15 +126,27 @@ type RepoConfig struct {
 // MaxGroupLength limits the subscription group name length.
 const MaxGroupLength = 40
 
+// IsReleasesSource reports whether a subscription type is a structured
+// release source whose entries carry an authoritative prerelease flag and
+// therefore support release scope and rule filtering.
+func IsReleasesSource(typ string) bool {
+	switch strings.ToLower(strings.TrimSpace(typ)) {
+	case "github", "gitee", "gitcode", "cnb.cool":
+		return true
+	default:
+		return false
+	}
+}
+
 // EffectiveReleaseScope returns the release scope for the subscription.
-// GitHub subscriptions default to stable; Atom subscriptions without an
+// Structured release sources default to stable; Atom subscriptions without an
 // explicit scope use their legacy stable_only flag (true -> stable, false ->
 // all).
 func (r RepoConfig) EffectiveReleaseScope() string {
 	if scope, err := NormalizeReleaseScope(r.ReleaseScope); err == nil && scope != "" {
 		return scope
 	}
-	if r.Type == "github" || r.Filter.StableOnly {
+	if IsReleasesSource(r.Type) || r.Filter.StableOnly {
 		return ReleaseScopeStable
 	}
 	return ReleaseScopeAll
@@ -482,7 +495,7 @@ func (c Config) Validate() error {
 		}
 		seen[name] = struct{}{}
 		switch strings.ToLower(strings.TrimSpace(r.Type)) {
-		case "github", "atom":
+		case "github", "gitee", "gitcode", "cnb.cool", "atom":
 		default:
 			return errors.New(locales.ConfigErrRepoUnknownType(name, r.Type))
 		}
