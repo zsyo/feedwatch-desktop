@@ -83,10 +83,11 @@ func TestDiscoverGiteaReleases(t *testing.T) {
 		switch r.URL.Path {
 		case "/owner/repo":
 			// Forgejo and Gitea negotiate the repository activity feed
-			// (commits) when Atom is preferred over HTML.
-			if strings.HasPrefix(r.Header.Get("Accept"), "application/atom+xml") {
-				w.Header().Set("Content-Type", "application/atom+xml; charset=utf-8")
-				_, _ = w.Write([]byte(`<?xml version="1.0"?><feed><title>Recent activity</title></feed>`))
+			// (commits) when the request accepts feed media types.
+			accept := r.Header.Get("Accept")
+			if strings.Contains(accept, "application/atom+xml") || strings.Contains(accept, "application/rss+xml") {
+				w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
+				_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Recent activity</title></channel></rss>`))
 				return
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")

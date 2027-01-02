@@ -325,7 +325,9 @@ func fetch(ctx context.Context, client *http.Client, userAgent, rawURL string) (
 	// Prefer HTML so pages on servers that negotiate feeds by Accept, such as
 	// Gitea and Forgejo repositories, are read as pages and can advertise or
 	// expose their feed URLs instead of returning the page's activity feed.
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/atom+xml;q=0.9,application/rss+xml;q=0.9,application/xml;q=0.9,*/*;q=0.8")
+	// Feed URLs still answer with feed content when asked for HTML, and
+	// looksLikeFeed inspects the body as well.
+	req.Header.Set("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("discover: GET %s: %w", rawURL, err)
